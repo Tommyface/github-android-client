@@ -85,6 +85,7 @@ fun RepoDetailScreen(
     val readmeState by viewModel.readme.collectAsStateWithLifecycle()
     val starHistory by viewModel.starHistory.collectAsStateWithLifecycle()
     val issues by viewModel.issues.collectAsStateWithLifecycle()
+    val issuesTruncated by viewModel.issuesTruncated.collectAsStateWithLifecycle()
     val issueDetail by viewModel.issueDetail.collectAsStateWithLifecycle()
     val languages by viewModel.languages.collectAsStateWithLifecycle()
     val contributors by viewModel.contributors.collectAsStateWithLifecycle()
@@ -205,6 +206,7 @@ fun RepoDetailScreen(
         item {
             IssueSection(
                 issues = issues,
+                truncated = issuesTruncated,
                 detail = issueDetail,
                 onOpenIssue = { viewModel.openIssue(it) },
                 onCloseIssue = { viewModel.closeIssue() },
@@ -289,10 +291,13 @@ fun RepoDetailScreen(
 /**
  * Issue / PR 只读区（v0.7.0 M11）：列表 + 点击展开详情/评论时间线。
  * 全部只读，不提供评论/关闭等写操作；正文复用 [renderInline] 轻量渲染。
+ *
+ * [truncated] 为真表示分页已达页数上限、`Link` 头还有下一页：此时必须显式提示，不能假装看全。
  */
 @Composable
 internal fun IssueSection(
     issues: List<IssueItem>,
+    truncated: Boolean,
     detail: IssueDetail?,
     onOpenIssue: (Int) -> Unit,
     onCloseIssue: () -> Unit,
@@ -329,6 +334,15 @@ internal fun IssueSection(
                         Text(issue.state, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+            }
+
+            if (truncated) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.repo_issues_truncated, issues.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
 
             if (detail != null) {

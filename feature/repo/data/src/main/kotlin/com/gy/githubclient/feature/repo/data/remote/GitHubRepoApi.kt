@@ -9,6 +9,7 @@ import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubJson
 import com.gy.githubclient.core.domain.network.Conditional
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CommitDetail
 import com.gy.githubclient.feature.repo.domain.model.CommitSummary
@@ -164,13 +165,16 @@ class GitHubRepoApi(
     /**
      * Issue / PR 只读列表（v0.7.0 M11）：GET /repos/{o}/{r}/issues?state=all。
      * GitHub 该端点同时返回 Issue 与 PR，由 DTO 依 pull_request 字段区分。
+     *
+     * 跟随 `Link` 头逐页取回（最多 5 页、每页 [ISSUES_PER_PAGE] 条），返回 [PageResult]：
+     * `truncated=true` 表示 `Link` 头还有下一页但已达页数上限，界面必须明确告知"结果被截断"。
      */
     suspend fun listIssues(
         owner: String,
         name: String,
         state: String = "all",
-    ): NetworkResult<List<IssueItem>> =
-        client.request(
+    ): NetworkResult<PageResult<IssueItem>> =
+        client.requestAllPages(
             path = "/repos/$owner/$name/issues?state=$state&per_page=$ISSUES_PER_PAGE",
             mapper = { response: HttpResponse ->
                 GitHubJson

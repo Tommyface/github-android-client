@@ -7,6 +7,7 @@ package com.gy.githubclient.feature.repo.domain
 
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
@@ -106,7 +107,7 @@ class CommitDomainTest {
                 owner: String,
                 name: String,
                 state: String,
-            ): NetworkResult<List<IssueItem>> = NetworkResult.Success(emptyList())
+            ): NetworkResult<PageResult<IssueItem>> = NetworkResult.Success(PageResult(emptyList(), truncated = false))
 
             override suspend fun getIssueDetail(
                 owner: String,

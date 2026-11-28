@@ -6,6 +6,7 @@
 package com.gy.githubclient.feature.repo.domain.usecase
 
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
@@ -120,7 +121,7 @@ class ListIssuesUseCase(
         owner: String,
         name: String,
         state: String = "all",
-    ): NetworkResult<List<IssueItem>> = repository.listIssues(owner, name, state)
+    ): NetworkResult<PageResult<IssueItem>> = repository.listIssues(owner, name, state)
 }
 
 /** Issue / PR 详情（含评论时间线）。 */

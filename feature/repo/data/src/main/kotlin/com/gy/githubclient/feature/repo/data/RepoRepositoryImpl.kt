@@ -8,6 +8,7 @@ package com.gy.githubclient.feature.repo.data
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.Conditional
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.repo.data.local.RepoDao
 import com.gy.githubclient.feature.repo.data.local.toDomain
@@ -219,7 +220,7 @@ class RepoRepositoryImpl(
         owner: String,
         name: String,
         state: String,
-    ): NetworkResult<List<IssueItem>> = api.listIssues(owner, name, state)
+    ): NetworkResult<PageResult<IssueItem>> = api.listIssues(owner, name, state)
 
     override suspend fun getIssueDetail(
         owner: String,

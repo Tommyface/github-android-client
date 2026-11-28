@@ -6,6 +6,7 @@
 package com.gy.githubclient.feature.repo.domain.repository
 
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
@@ -125,12 +126,12 @@ interface RepoRepository {
         name: String,
     ): NetworkResult<StarHistory>
 
-    /** Issue / PR 只读列表（v0.7.0 M11）。 */
+    /** Issue / PR 只读列表（v0.7.0 M11）：`truncated` 表示分页被截断、还有更多未取。 */
     suspend fun listIssues(
         owner: String,
         name: String,
         state: String = "all",
-    ): NetworkResult<List<IssueItem>>
+    ): NetworkResult<PageResult<IssueItem>>
 
     /** Issue / PR 详情（含评论时间线，v0.7.0 M11）。 */
     suspend fun getIssueDetail(

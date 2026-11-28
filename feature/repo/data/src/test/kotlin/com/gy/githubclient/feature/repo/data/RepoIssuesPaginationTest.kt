@@ -26,6 +26,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
+ * 与 `GitHubApiClient` 的 `DEFAULT_MAX_PAGES` 保持一致：那条常量在 private companion 里，
+ * 测试无法直接引用（CI 已因此红过一次），所以在此以字面量钉住；改上限时必须同步这里。
+ */
+private const val MAX_PAGES_EXPECTED = 5
+
+/**
  * T1b 数据层回归：`listIssues` 接上 `requestAllPages` 后必须如实给出 `truncated`。
  *
  * 覆盖两类容易写错的地方：
@@ -45,10 +51,9 @@ class RepoIssuesPaginationTest {
                             issuePage(number = 1, title = "first"),
                             HttpStatusCode.OK,
                             headersOf(
-                                HttpHeaders.ContentType,
-                                "application/json",
-                                HttpHeaders.Link,
-                                """<https://api.github.com/repos/o/r/issues?state=all&per_page=30&page=2>; rel="next"""",
+                                HttpHeaders.ContentType to listOf("application/json"),
+                                HttpHeaders.Link to
+                                    listOf("""<https://api.github.com/repos/o/r/issues?state=all&per_page=30&page=2>; rel="next""""),
                             ),
                         )
                     } else {
@@ -91,11 +96,11 @@ class RepoIssuesPaginationTest {
 
             assertTrue(result is NetworkResult.Success)
             val pageResult = (result as NetworkResult.Success).data
-            assertEquals(GitHubApiClient.DEFAULT_MAX_PAGES, requests)
-            assertEquals(GitHubApiClient.DEFAULT_MAX_PAGES, pageResult.items.size)
+            assertEquals(MAX_PAGES_EXPECTED, requests)
+            assertEquals(MAX_PAGES_EXPECTED, pageResult.items.size)
             assertTrue(pageResult.truncated)
             assertNotNull(pageResult.nextPath)
-            assertTrue(pageResult.nextPath!!.contains("page=${GitHubApiClient.DEFAULT_MAX_PAGES + 1}"))
+            assertTrue(pageResult.nextPath!!.contains("page=${MAX_PAGES_EXPECTED + 1}"))
         }
 
     /** 单条 Issue 的合法 JSON：DTO 字段全部有默认值，只给本用例关心的项。 */

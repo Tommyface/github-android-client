@@ -282,7 +282,7 @@ class RepoDataTest {
                 }
             val result = buildApi(engine).listIssues("o", "a")
             assertTrue(result is NetworkResult.Success)
-            assertEquals(1, (result as NetworkResult.Success).data.size)
+            assertEquals(1, (result as NetworkResult.Success).data.items.size)
             assertTrue(
                 engine.requestHistory
                     .first()

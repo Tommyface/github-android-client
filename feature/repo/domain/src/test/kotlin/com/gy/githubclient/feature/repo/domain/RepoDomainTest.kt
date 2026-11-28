@@ -211,7 +211,11 @@ private class StubRepoRepository(
         owner: String,
         name: String,
         state: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.IssueItem>> = NetworkResult.Success(emptyList())
+    ): NetworkResult<com.gy.githubclient.core.domain.network.PageResult<com.gy.githubclient.feature.repo.domain.model.IssueItem>> =
+        NetworkResult.Success(
+            com.gy.githubclient.core.domain.network
+                .PageResult(emptyList(), truncated = false),
+        )
 
     override suspend fun getIssueDetail(
         owner: String,

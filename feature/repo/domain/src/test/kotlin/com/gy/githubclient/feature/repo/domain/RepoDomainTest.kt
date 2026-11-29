@@ -318,7 +318,11 @@ private class StubRepoRepository(
     override suspend fun listForks(
         owner: String,
         name: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>> = NetworkResult.Success(emptyList())
+    ): NetworkResult<com.gy.githubclient.core.domain.network.PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
+        NetworkResult.Success(
+            com.gy.githubclient.core.domain.network
+                .PageResult(emptyList(), truncated = false),
+        )
 
     override suspend fun clearCache() = Unit
 }

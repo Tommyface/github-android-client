@@ -128,7 +128,10 @@ class P3DataTest {
 
             assertTrue(result is NetworkResult.Success)
             assertTrue(captured.contains("/repos/o/r/forks"))
-            assertEquals("someone", (result as NetworkResult.Success).data.first().ownerLogin)
+            val page = (result as NetworkResult.Success).data
+            assertEquals("someone", page.items.first().ownerLogin)
+            // 响应没带 Link 头 → 明确"没有更多"。
+            assertEquals(false, page.truncated)
         }
 
     private fun buildApi(engine: MockEngine): GitHubRepoApi =

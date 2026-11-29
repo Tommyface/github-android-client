@@ -332,7 +332,7 @@ class RepoRepositoryImpl(
     override suspend fun listForks(
         owner: String,
         name: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>> = api.listForks(owner, name)
+    ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> = api.listForks(owner, name)
 
     override suspend fun clearCache() {
         dao.clearAll()

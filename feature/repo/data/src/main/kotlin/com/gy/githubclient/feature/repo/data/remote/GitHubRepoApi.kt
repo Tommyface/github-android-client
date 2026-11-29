@@ -378,13 +378,19 @@ class GitHubRepoApi(
             },
         )
 
-    /** Fork 列表（v0.17.0 P3-c）：GET /repos/{o}/{r}/forks。 */
+    /**
+     * Fork 列表（v0.17.0 P3-c）：GET /repos/{o}/{r}/forks。
+     *
+     * 单页 + `truncated`：界面此处只做预览（最多显示 10 个），但仍须知道"是否还有更多"，
+     * 否则用户会把预览当成全量 fork 数。
+     */
     suspend fun listForks(
         owner: String,
         name: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
-        client.request(
+    ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
+        client.requestAllPages(
             path = "/repos/$owner/$name/forks?per_page=$FORKS_PER_PAGE",
+            maxPages = 1,
             mapper = { response: HttpResponse ->
                 GitHubJson
                     .decode(ListSerializer(ForkRepoDto.serializer()), response.bodyAsText())

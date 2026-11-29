@@ -17,4 +17,9 @@ class SearchRepositoryImpl(
     private val api: GitHubSearchApi,
 ) : SearchRepository {
     override suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>> = api.search(query)
+
+    override suspend fun searchNext(
+        path: String,
+        query: SearchQuery,
+    ): NetworkResult<SearchResult<SearchHit>> = api.searchNext(path, query)
 }

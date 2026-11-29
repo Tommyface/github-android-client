@@ -17,4 +17,16 @@ import com.gy.githubclient.feature.search.domain.model.SearchResult
 interface SearchRepository {
     /** 按条件搜索，返回该页结果。 */
     suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>>
+
+    /**
+     * 续拉：直接请求 [SearchResult.nextPagePath] 给出的那一页。
+     *
+     * 与 [search] 的区别是**页码不再由调用方推算**——`page * perPage` 这类算术在服务端
+     * 单页条数不等于 `perPage`（过滤、截断）时会错位，重复或跳过某一页。
+     * [query] 只用于让结果携带查询语义（类型、关键字），不参与路径拼接。
+     */
+    suspend fun searchNext(
+        path: String,
+        query: SearchQuery,
+    ): NetworkResult<SearchResult<SearchHit>>
 }

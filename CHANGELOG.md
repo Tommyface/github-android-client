@@ -5,7 +5,32 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [0.19.3] - 2026-11-29
+
 ### 修复
+
+- **网络层三项加固（P0）**：`CancellationException` 不再被 `catch (Exception)` 吞成"网络错误"（改
+  `runCatching` + 原样重抛，DOWNLOAD 取消也走前置分支）；`AuditSink` 改为必需注入，生产侧不再静默
+  降级成 `NoOpAuditSink`；5 处独立 `HttpClient(OkHttp)` 收归 `GitHubHttpClientFactory`，
+  `app/` 内 `api.github.com` 字面量清零。
+
+- **分页契约落地**：`core:domain` 新增 `PageResult<T>(items, truncated, nextPath)`，
+  `requestAllPages` 改为返回它、且 mapper 语义修正为"一页的元素列表"（原签名会把每页结果
+  整体塞进 list，得到 `List<List<T>>`，这也是它上线后一直没人接的原因）。
+
+- **仓库设置的危险操作补二次确认**：`GitHubWriteApi` 早已把可见性/归档变更标成 `dangerous`，
+  界面却只给"删除仓库"挂确认弹窗——改可见性只需按一次「保存设置」。现在保存前按方向弹
+  `DangerConfirmSheet`（写清「公开 ⇄ 私有」方向、归档后立即只读、以及可撤销性），
+  保存成功后推进基线，同一变更不会被要求确认第二次。
+
+- **Issue 列表接上分页契约**：跟随 `Link` 头最多取 5 页 × 30 条，被截断时以 error 色提示
+  「已加载前 N 条，还有更多未显示」，不再把首页当全量。
+
+- **星标 / 搜索的「还有下一页」改由 `Link` 头回答**：星标不再用"本页条数 == perPage"猜
+  （末页恰好满页会多出一个点不出内容的「加载更多」）；搜索不再拿 `total_count` 当分页信号
+  （它是全量命中数，与能否再取下一页不是一回事）。
 
 - **首页登录卡在「正在获取授权码」（真机首跑反馈）**：Device Flow 的端点在 `github.com`
   （不是 `api.github.com`），该域名在国内常被阻断；本次实测同一网络下
@@ -37,6 +62,13 @@
   「重试用尽请求次数必须正好等于 2」的回归用例，防止后续有人把次数调回去。
 
 ### 变更
+
+- **搜索「加载更多」跟随 `Link` 路径续拉**：删掉 `hits.size / PAGE_SIZE + 1` 的页码算术——
+  某页条数不等于 `PAGE_SIZE`（服务端过滤/截断）时会重复请求同一页或直接跳过一页；
+  `GitHubSearchApi` 新增 `searchNext(path, query)`，直接请求上一页 `rel="next"` 给出的相对路径。
+
+- **Fork 预览补截断信号**：`listForks` 返回 `PageResult<ForkItem>`，预览被截断时说明
+  「已加载前 N 个 Fork，GitHub 还有更多未取回」，不再把 10 个预览当全量。
 
 - **`.maestro/01` 登录页断言随卡片顺序更新**：Token 卡标题、授权码按钮文案、Device Flow 卡片标题
   三项断言改为当前代码字面量，并给两个第二屏入口补 `scrollUntilVisible`。

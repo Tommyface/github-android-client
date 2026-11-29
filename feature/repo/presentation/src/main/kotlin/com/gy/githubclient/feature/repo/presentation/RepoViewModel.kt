@@ -168,6 +168,10 @@ class RepoViewModel(
     private val _issues = MutableStateFlow<List<IssueItem>>(emptyList())
     val issues: StateFlow<List<IssueItem>> = _issues.asStateFlow()
 
+    /** Issue 列表是否被分页截断（T1b）：为真时界面必须提示"还有更多未加载"，不能假装看全了。 */
+    private val _issuesTruncated = MutableStateFlow(false)
+    val issuesTruncated: StateFlow<Boolean> = _issuesTruncated.asStateFlow()
+
     private val _issueDetail = MutableStateFlow<IssueDetail?>(null)
     val issueDetail: StateFlow<IssueDetail?> = _issueDetail.asStateFlow()
 
@@ -313,11 +317,18 @@ class RepoViewModel(
         currentRepo = name
         viewModelScope.launch {
             _issueDetail.value = null
-            _issues.value =
-                when (val result = listIssues(owner, name)) {
-                    is NetworkResult.Success -> result.data
-                    is NetworkResult.Failure -> emptyList()
+            when (val result = listIssues(owner, name)) {
+                is NetworkResult.Success -> {
+                    _issues.value = result.data.items
+                    // 截断标记必须跟着数据一起落地：列表非空但被截断时，界面不能假装"这就是全部"。
+                    _issuesTruncated.value = result.data.truncated
                 }
+
+                is NetworkResult.Failure -> {
+                    _issues.value = emptyList()
+                    _issuesTruncated.value = false
+                }
+            }
         }
     }
 

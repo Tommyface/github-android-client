@@ -28,6 +28,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -119,12 +120,44 @@ class SearchDataTest {
             assertTrue((result as NetworkResult.Failure).error is ApiError.RateLimited)
         }
 
-    private fun buildApi(json: String): GitHubSearchApi =
+    @Test
+    fun hasNextPageComesFromLinkHeaderNotFromTotalCount() =
+        runTest {
+            // total_count 报 1000，但响应没有 Link 头 → 服务端已给不出下一页，必须报"没有更多"。
+            val noMore =
+                (buildApi(repoPage(totalCount = 1000)).search(SearchQuery(term = "a")) as NetworkResult.Success)
+                    .data
+            assertFalse(noMore.hasNextPage)
+
+            // 同一份 body + Link 带 rel="next" → 才允许出现「加载更多」。
+            val more =
+                (buildApi(repoPage(totalCount = 1000), linkNext = true).search(SearchQuery(term = "a")) as NetworkResult.Success)
+                    .data
+            assertTrue(more.hasNextPage)
+            assertEquals(1000, more.totalCount)
+        }
+
+    private fun repoPage(totalCount: Int): String =
+        """{"total_count":$totalCount,"incomplete_results":false,"items":[{"id":1,"name":"a","full_name":"o/a","owner":{"login":"o"}}]}"""
+
+    private fun buildApi(
+        json: String,
+        linkNext: Boolean = false,
+    ): GitHubSearchApi =
         GitHubSearchApi(
             GitHubApiClient(
                 HttpClient(
                     MockEngine {
-                        respond(json, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                        val headers =
+                            if (linkNext) {
+                                headersOf(
+                                    HttpHeaders.ContentType to listOf("application/json"),
+                                    HttpHeaders.Link to listOf("""<https://api.github.com/search/repositories?q=a&page=2>; rel="next""""),
+                                )
+                            } else {
+                                headersOf(HttpHeaders.ContentType to listOf("application/json"))
+                            }
+                        respond(json, HttpStatusCode.OK, headers)
                     },
                 ) {
                     expectSuccess = false

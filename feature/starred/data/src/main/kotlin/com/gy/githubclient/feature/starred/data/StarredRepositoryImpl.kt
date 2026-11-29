@@ -32,8 +32,8 @@ class StarredRepositoryImpl(
             is NetworkResult.Failure -> NetworkResult.Failure(result.error)
 
             is NetworkResult.Success -> {
-                val items = result.data
-                val entities = items.map { it.toEntity(bucketOf(filter), filter.page) }
+                val page = result.data
+                val entities = page.items.map { it.toEntity(bucketOf(filter), filter.page) }
                 if (append) {
                     dao.upsertAll(entities)
                 } else {
@@ -41,8 +41,9 @@ class StarredRepositoryImpl(
                 }
                 NetworkResult.Success(
                     StarredPage(
-                        loaded = items.size,
-                        hasMore = items.size >= filter.perPage,
+                        loaded = page.items.size,
+                        // 真实 Link 头信号：truncated = GitHub 确实还有下一页，不再按"满页"猜。
+                        hasMore = page.truncated,
                     ),
                 )
             }

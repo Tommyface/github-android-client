@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,22 +86,26 @@ class StarredDataTest {
             val result = api.listStarred(StarredFilter())
 
             assertTrue(result is NetworkResult.Success)
-            assertEquals(
-                "o/a",
-                (result as NetworkResult.Success)
-                    .data
-                    .first()
-                    .fullName,
-            )
+            val page = (result as NetworkResult.Success).data
+            assertEquals("o/a", page.items.first().fullName)
+            // 响应没带 Link 头 → 明确"没有下一页"，不能靠条数猜。
+            assertFalse(page.truncated)
         }
 
     @Test
-    fun refreshReportsHasMoreWhenPageIsFull() =
+    fun refreshReportsHasMoreOnlyWhenLinkHeaderSaysSo() =
         runTest {
             val json = buildStarredJson(count = 30)
             val engine =
                 MockEngine {
-                    respond(json, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    respond(
+                        json,
+                        HttpStatusCode.OK,
+                        headersOf(
+                            HttpHeaders.ContentType to listOf("application/json"),
+                            HttpHeaders.Link to listOf("""<https://api.github.com/user/starred?page=2>; rel="next""""),
+                        ),
+                    )
                 }
             val dao = FakeStarredDao()
             val repo = StarredRepositoryImpl(dao, GitHubStarredApi(buildClient(engine)))
@@ -110,8 +115,27 @@ class StarredDataTest {
             assertTrue(result is NetworkResult.Success)
             val page = (result as NetworkResult.Success).data
             assertEquals(30, page.loaded)
+            // 满页 + Link 带 rel="next" → 确实还有下一页。
             assertTrue(page.hasMore)
             assertEquals(1, dao.replaceCalls)
+        }
+
+    @Test
+    fun fullLastPageWithoutLinkReportsNoMore() =
+        runTest {
+            // 末页恰好满 30 条、响应没有 Link 头：旧实现按"条数 == perPage"误报还有更多，
+            // 用户点「加载更多」只拿到空页。这条钉住以 Link 为准。
+            val json = buildStarredJson(count = 30)
+            val engine =
+                MockEngine {
+                    respond(json, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val repo = StarredRepositoryImpl(FakeStarredDao(), GitHubStarredApi(buildClient(engine)))
+
+            val result = repo.refreshStarred(StarredFilter(perPage = 30), append = false)
+
+            assertTrue(result is NetworkResult.Success)
+            assertFalse((result as NetworkResult.Success).data.hasMore)
         }
 
     @Test

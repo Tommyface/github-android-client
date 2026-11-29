@@ -195,6 +195,10 @@ class RepoViewModel(
     private val _forks = MutableStateFlow<List<ForkItem>>(emptyList())
     val forks: StateFlow<List<ForkItem>> = _forks.asStateFlow()
 
+    /** Fork 预览是否被分页截断：为真时界面要说明"只显示了前几个"。 */
+    private val _forksTruncated = MutableStateFlow(false)
+    val forksTruncated: StateFlow<Boolean> = _forksTruncated.asStateFlow()
+
     init {
         refresh()
     }
@@ -487,17 +491,23 @@ class RepoViewModel(
         }
     }
 
-    /** Fork 列表（v0.17.0 P3-c）：失败以空列表降级。 */
+    /** Fork 列表（v0.17.0 P3-c）：失败以空列表降级，并显式清掉截断标记。 */
     private fun loadForks(
         owner: String,
         name: String,
     ) {
         viewModelScope.launch {
-            _forks.value =
-                when (val result = listForks(owner, name)) {
-                    is NetworkResult.Success -> result.data
-                    is NetworkResult.Failure -> emptyList()
+            when (val result = listForks(owner, name)) {
+                is NetworkResult.Success -> {
+                    _forks.value = result.data.items
+                    _forksTruncated.value = result.data.truncated
                 }
+
+                is NetworkResult.Failure -> {
+                    _forks.value = emptyList()
+                    _forksTruncated.value = false
+                }
+            }
         }
     }
 

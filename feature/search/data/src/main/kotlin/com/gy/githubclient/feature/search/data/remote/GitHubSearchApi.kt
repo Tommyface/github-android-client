@@ -24,20 +24,33 @@ class GitHubSearchApi(
     private val client: GitHubApiClient,
 ) {
     /**
-     * 单页搜索（`maxPages = 1`），「还有下一页」以 `Link` 头为准。
-     *
-     * 原实现用 `query.page * perPage < totalCount` 推算有没有下一页：`total_count` 是 GitHub 的
-     * 全量命中数，与分页是否还能取到下一页并不是一回事（搜索结果会被服务端截断、也允许
-     * 排序后计数漂移），于是「加载更多」会偶尔点到空页、或明明还有却不显示。
+     * 单页搜索（`maxPages = 1`）：「还有下一页」以 `Link` 头为准（`total_count` 是全量命中数，
+     * 与"服务端还能给出下一页"不是一回事，旧实现因此会点到空页或该显示时不显示）。
      *
      * 响应体里除了 `items` 还有 `total_count` / `incomplete_results`，只能从 mapper 里带出来。
      */
-    suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>> {
+    suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>> = searchAt(searchPath(query), query)
+
+    /**
+     * 续拉下一页：路径直接来自上一页的 `Link: rel="next"`，**不重算页码**。
+     *
+     * 旧实现用 `hits.size / PAGE_SIZE + 1` 反推页码，一旦某页条数不等于 `PAGE_SIZE`
+     * （服务端过滤/截断），就会重复请求同一页或跳过一页。
+     */
+    suspend fun searchNext(
+        path: String,
+        query: SearchQuery,
+    ): NetworkResult<SearchResult<SearchHit>> = searchAt(path, query)
+
+    private suspend fun searchAt(
+        path: String,
+        query: SearchQuery,
+    ): NetworkResult<SearchResult<SearchHit>> {
         var totalCount = 0
         var incomplete = false
         val result =
             client.requestAllPages(
-                path = searchPath(query),
+                path = path,
                 maxPages = 1,
                 mapper = { response: HttpResponse ->
                     val page = parse(response, query)

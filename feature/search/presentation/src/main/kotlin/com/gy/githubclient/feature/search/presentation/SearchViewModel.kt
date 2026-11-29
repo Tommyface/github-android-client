@@ -45,6 +45,8 @@ data class SearchUiState(
     val isSearching: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasNextPage: Boolean = false,
+    /** 下一页的相对路径（来自 `Link: rel="next"`）；续拉直接用它，不再算页码。 */
+    val nextPagePath: String? = null,
     val hasSearched: Boolean = false,
     /** 输入框内容恰好是一条 GitHub 链接时识别出的目标（v0.16.0，ghlink 移植）。 */
     val detectedLink: GitHubLink? = null,
@@ -107,22 +109,21 @@ class SearchViewModel(
 
     fun loadMore() {
         val state = _uiState.value
-        if (state.isLoadingMore || !state.hasNextPage || state.term.isBlank()) return
-        val nextPageQuery =
-            SearchQuery(
-                term = state.term,
-                type = state.type,
-                page = (state.hits.size / PAGE_SIZE) + 1,
-            )
+        val nextPath = state.nextPagePath
+        if (state.isLoadingMore || nextPath == null || state.term.isBlank()) return
+        // 续拉跟随上一页 Link 给出的路径：页码算术（hits.size / PAGE_SIZE + 1）在单页条数
+        // 不等于 PAGE_SIZE 时会把同一页请求两次或直接跳过一页。
+        val query = SearchQuery(term = state.term, type = state.type)
         viewModelScope.launch {
             _uiState.value = state.copy(isLoadingMore = true)
-            when (val result = search(nextPageQuery)) {
+            when (val result = search.continueFrom(nextPath, query)) {
                 is NetworkResult.Success -> {
                     val data = result.data
                     _uiState.value =
                         _uiState.value.copy(
                             hits = _uiState.value.hits + data.items,
                             hasNextPage = data.hasNextPage,
+                            nextPagePath = data.nextPagePath,
                             isLoadingMore = false,
                         )
                 }
@@ -204,6 +205,7 @@ class SearchViewModel(
                     hits = emptyList(),
                     hasSearched = false,
                     isSearching = false,
+                    nextPagePath = null,
                     detectedLink = GitHubLinkParser.parse(term),
                 )
             return
@@ -218,12 +220,13 @@ class SearchViewModel(
                         hits = data.items,
                         totalCount = data.totalCount,
                         hasNextPage = data.hasNextPage,
+                        nextPagePath = data.nextPagePath,
                         isSearching = false,
                     )
             }
 
             is NetworkResult.Failure -> {
-                _uiState.value = _uiState.value.copy(isSearching = false, hits = emptyList())
+                _uiState.value = _uiState.value.copy(isSearching = false, hits = emptyList(), nextPagePath = null)
                 _events.trySend(SearchEvent.ShowMessage(errorMessage(result.error)))
             }
         }
@@ -233,7 +236,6 @@ class SearchViewModel(
 
     private companion object {
         const val DEBOUNCE_MS = 300L
-        const val PAGE_SIZE = SearchQuery.DEFAULT_PER_PAGE
     }
 }
 

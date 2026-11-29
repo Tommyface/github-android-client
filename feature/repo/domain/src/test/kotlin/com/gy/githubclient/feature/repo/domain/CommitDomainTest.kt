@@ -210,7 +210,8 @@ class CommitDomainTest {
             override suspend fun listForks(
                 owner: String,
                 name: String,
-            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>> = NetworkResult.Success(emptyList())
+            ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
+                NetworkResult.Success(PageResult(emptyList(), truncated = false))
 
             override suspend fun clearCache() = Unit
         }

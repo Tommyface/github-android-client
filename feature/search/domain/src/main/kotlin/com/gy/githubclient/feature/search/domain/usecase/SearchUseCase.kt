@@ -22,4 +22,10 @@ class SearchUseCase(
         }
         return repository.search(query)
     }
+
+    /** 续拉下一页：路径来自上一页的 `Link: rel="next"`，不做页码算术。 */
+    suspend fun continueFrom(
+        path: String,
+        query: SearchQuery,
+    ): NetworkResult<SearchResult<SearchHit>> = repository.searchNext(path, query)
 }

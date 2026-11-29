@@ -38,6 +38,9 @@
     <!-- Issue 列表分页（T1b）：被分页截断时界面必须告知，不能假装看全 -->
     <string name="repo_issues_truncated">已加载前 %1$d 条，还有更多未显示：缩小筛选范围可看到更完整的结果。</string>
 
+    <!-- Fork 预览分页（P1）：预览只显示 10 个，被截断时必须说明不是全部 -->
+    <string name="repo_forks_truncated">已加载前 %1$d 个 Fork，GitHub 还有更多未取回。</string>
+
     <!-- 新建仓库 -->
     <string name="create_repo_title">新建仓库</string>
     <string name="create_repo_entry">＋ 新建仓库</string>

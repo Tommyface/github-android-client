@@ -228,11 +228,11 @@ interface RepoRepository {
         name: String,
     ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.Milestone>>
 
-    /** Fork 列表（v0.17.0 P3-c）：GET /forks，只读。 */
+    /** Fork 列表（v0.17.0 P3-c）：GET /forks，只读。`truncated` 表示还有更多未取。 */
     suspend fun listForks(
         owner: String,
         name: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>>
+    ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>>
 
     /** 清空本地仓库缓存（登出时调用，防止串号）。 */
     suspend fun clearCache()

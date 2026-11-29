@@ -92,6 +92,7 @@ fun RepoDetailScreen(
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val milestones by viewModel.milestones.collectAsStateWithLifecycle()
     val forks by viewModel.forks.collectAsStateWithLifecycle()
+    val forksTruncated by viewModel.forksTruncated.collectAsStateWithLifecycle()
 
     LaunchedEffect(owner, name) {
         viewModel.openDetail(owner, name)
@@ -200,7 +201,7 @@ fun RepoDetailScreen(
         }
 
         item {
-            ForkCard(forks = forks)
+            ForkCard(forks = forks, truncated = forksTruncated)
         }
 
         item {
@@ -718,9 +719,16 @@ private fun MilestoneCard(milestones: List<Milestone>) {
     }
 }
 
-/** Fork 列表卡（v0.17.0 P3-c，只读）：派生仓库全名 + owner + star 数，最多显示 10 位。 */
+/**
+ * Fork 列表卡（v0.17.0 P3-c，只读）：派生仓库全名 + owner + star 数，最多显示 10 位。
+ *
+ * [truncated] 为真表示分页还有下一页：预览本身只显示 10 个，但必须说明"不是全部"。
+ */
 @Composable
-private fun ForkCard(forks: List<ForkItem>) {
+private fun ForkCard(
+    forks: List<ForkItem>,
+    truncated: Boolean,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text("Fork（${forks.size}）", style = MaterialTheme.typography.titleMedium)
@@ -733,6 +741,14 @@ private fun ForkCard(forks: List<ForkItem>) {
                         Text(fork.fullName, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Text("★ ${fork.stargazersCount}", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                if (truncated) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.repo_forks_truncated, forks.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))

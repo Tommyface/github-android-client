@@ -255,7 +255,7 @@ class ListForksUseCase(
     suspend operator fun invoke(
         owner: String,
         name: String,
-    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
+    ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
         repository.listForks(owner, name)
 }
 

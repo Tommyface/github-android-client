@@ -30,6 +30,11 @@ class SearchDomainTest {
                         called = true
                         return emptyResult(query)
                     }
+
+                    override suspend fun searchNext(
+                        path: String,
+                        query: SearchQuery,
+                    ): NetworkResult<SearchResult<SearchHit>> = emptyResult(query)
                 }
             val result = SearchUseCase(repo)(SearchQuery(term = "   "))
 
@@ -43,6 +48,11 @@ class SearchDomainTest {
             val repo =
                 object : SearchRepository {
                     override suspend fun search(query: SearchQuery) = emptyResult(query)
+
+                    override suspend fun searchNext(
+                        path: String,
+                        query: SearchQuery,
+                    ) = emptyResult(query)
                 }
             val query = SearchQuery(term = "kotlin", type = SearchType.CODE)
             val result = SearchUseCase(repo)(query)

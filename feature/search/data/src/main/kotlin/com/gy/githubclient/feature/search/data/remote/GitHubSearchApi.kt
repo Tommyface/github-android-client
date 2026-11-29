@@ -23,11 +23,44 @@ import io.ktor.client.statement.bodyAsText
 class GitHubSearchApi(
     private val client: GitHubApiClient,
 ) {
-    suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>> =
-        client.request(
-            path = searchPath(query),
-            mapper = { response: HttpResponse -> parse(response, query) },
-        )
+    /**
+     * 单页搜索（`maxPages = 1`），「还有下一页」以 `Link` 头为准。
+     *
+     * 原实现用 `query.page * perPage < totalCount` 推算有没有下一页：`total_count` 是 GitHub 的
+     * 全量命中数，与分页是否还能取到下一页并不是一回事（搜索结果会被服务端截断、也允许
+     * 排序后计数漂移），于是「加载更多」会偶尔点到空页、或明明还有却不显示。
+     *
+     * 响应体里除了 `items` 还有 `total_count` / `incomplete_results`，只能从 mapper 里带出来。
+     */
+    suspend fun search(query: SearchQuery): NetworkResult<SearchResult<SearchHit>> {
+        var totalCount = 0
+        var incomplete = false
+        val result =
+            client.requestAllPages(
+                path = searchPath(query),
+                maxPages = 1,
+                mapper = { response: HttpResponse ->
+                    val page = parse(response, query)
+                    totalCount = page.totalCount
+                    incomplete = page.incompleteResults
+                    page.items
+                },
+            )
+        return when (result) {
+            is NetworkResult.Failure -> result
+
+            is NetworkResult.Success ->
+                NetworkResult.Success(
+                    SearchResult(
+                        totalCount = totalCount,
+                        incompleteResults = incomplete,
+                        items = result.data.items,
+                        query = query,
+                        nextPagePath = result.data.nextPath,
+                    ),
+                )
+        }
+    }
 
     private suspend fun parse(
         response: HttpResponse,

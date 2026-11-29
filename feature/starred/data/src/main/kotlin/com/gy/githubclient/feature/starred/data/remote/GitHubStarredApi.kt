@@ -8,6 +8,7 @@ package com.gy.githubclient.feature.starred.data.remote
 import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubJson
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.network.PageResult
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.starred.domain.model.StarredFilter
 import io.ktor.client.statement.HttpResponse
@@ -18,10 +19,17 @@ import kotlinx.serialization.builtins.ListSerializer
 class GitHubStarredApi(
     private val client: GitHubApiClient,
 ) {
-    /** 拉取星标仓库列表。 */
-    suspend fun listStarred(filter: StarredFilter): NetworkResult<List<Repository>> =
-        client.request(
+    /**
+     * 拉取星标仓库列表（**单页**：`maxPages = 1`）。
+     *
+     * 走 `requestAllPages` 只为拿真实的 `Link` 头信号：`PageResult.truncated` 表示 GitHub
+     * 确实还有下一页。原实现用「本页条数 == perPage」猜有没有下一页——末页恰好满页时会
+     * 多出一个永远点不出内容的「加载更多」按钮，少一页反而漏判。
+     */
+    suspend fun listStarred(filter: StarredFilter): NetworkResult<PageResult<Repository>> =
+        client.requestAllPages(
             path = listPath(filter),
+            maxPages = 1,
             mapper = { response: HttpResponse ->
                 GitHubJson
                     .decode(ListSerializer(StarredRepoDto.serializer()), response.bodyAsText())

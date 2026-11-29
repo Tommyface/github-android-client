@@ -52,14 +52,27 @@ class SearchDomainTest {
         }
 
     @Test
-    fun hasNextPageReflectsTotalCount() {
+    fun hasNextPageComesFromLinkPathNotTotalCount() {
         val query = SearchQuery(term = "x", page = 1, perPage = 20)
-        val full =
-            SearchResult(totalCount = 100, incompleteResults = false, items = emptyList<String>(), query = query)
-        val last = full.copy(totalCount = 20)
+        val withLink =
+            SearchResult<SearchHit>(
+                totalCount = 100,
+                incompleteResults = false,
+                items = emptyList(),
+                query = query,
+                nextPagePath = "/search/repositories?q=x&page=2",
+            )
+        // 命中数一万条，但响应没有 Link → 服务端给不出下一页，必须报"没有更多"。
+        val withoutLink =
+            SearchResult<SearchHit>(
+                totalCount = 10_000,
+                incompleteResults = false,
+                items = emptyList(),
+                query = query,
+            )
 
-        assertTrue(full.hasNextPage)
-        assertFalse(last.hasNextPage)
+        assertTrue(withLink.hasNextPage)
+        assertFalse(withoutLink.hasNextPage)
         assertEquals(2, query.nextPage().page)
     }
 

@@ -56,7 +56,7 @@ class GitHubSearchApi(
                         incompleteResults = incomplete,
                         items = result.data.items,
                         query = query,
-                        hasNextPage = result.data.truncated,
+                        nextPagePath = result.data.nextPath,
                     ),
                 )
         }

@@ -44,18 +44,21 @@ data class SearchQuery(
 }
 
 /**
- * GitHub 搜索响应统一包装：总数 + 是否不完整 + 条目 + 是否还有下一页。
+ * GitHub 搜索响应统一包装：总数 + 是否不完整 + 条目 + 下一页路径。
  *
- * [hasNextPage] 正常由数据层按 `Link` 头的 `rel="next"` 给出（真实信号）；默认值保留
- * `page * perPage < totalCount` 的旧推算，供不经网络层的构造方（单测、缓存回放）使用。
+ * [nextPagePath] 来自 `Link: rel="next"`，是「还有没有下一页」的**唯一依据**；不再用
+ * `page * perPage < totalCount` 推算——`total_count` 是全量命中数，与服务端能否再给出
+ * 下一页不是一回事（结果会被截断、排序后计数还会漂移）。
  */
 data class SearchResult<out T>(
     val totalCount: Int,
     val incompleteResults: Boolean,
     val items: List<T>,
     val query: SearchQuery,
-    val hasNextPage: Boolean = query.page * query.perPage < totalCount,
-)
+    val nextPagePath: String? = null,
+) {
+    val hasNextPage: Boolean get() = nextPagePath != null
+}
 
 /** 异构搜索结果条目，UI 按具体类型渲染不同卡片。 */
 sealed interface SearchHit {

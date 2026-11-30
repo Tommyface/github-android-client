@@ -26,6 +26,10 @@
 
     <!-- 设置页 -->
     <string name="settings_section_theme">主题</string>
+    <string name="settings_section_crash">崩溃日志</string>
+    <string name="settings_crash_export">导出崩溃日志</string>
+    <string name="settings_crash_hint">本地留痕，不上传 · 导出最近 %1$d 条（含版本 / 设备 / 堆栈）并分享</string>
+    <string name="settings_crash_empty">暂无崩溃记录</string>
     <string name="settings_theme_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>

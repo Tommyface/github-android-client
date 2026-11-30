@@ -20,7 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -31,12 +34,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.BuildConfig
 import com.gy.githubclient.R
+import com.gy.githubclient.core.domain.share.ShareManager
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostLevel
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.core.presentation.theme.LocalFrostContentInsets
 import com.gy.githubclient.core.presentation.theme.ThemeMode
+import com.gy.githubclient.platform.diagnostics.CrashLogExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -117,6 +125,48 @@ fun SettingsScreen(
                     ),
                 color = frost.textPrimary,
             )
+        }
+
+        FrostCard {
+            SectionTitle(stringResource(R.string.settings_section_crash))
+            Spacer(Modifier.height(4.dp))
+            val shareManager = koinInject<ShareManager>()
+            var crashEmpty by remember { mutableStateOf(false) }
+            Text(
+                text = stringResource(R.string.settings_crash_hint, CrashLogExporter.DEFAULT_MAX_RECORDS),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            SettingsChip(
+                selected = false,
+                label = stringResource(R.string.settings_crash_export),
+                onClick = {
+                    scope.launch {
+                        // 导出在 IO 线程落盘，成功后走系统分享（ACTION_SEND）。
+                        val file =
+                            withContext(Dispatchers.IO) {
+                                CrashLogExporter(context.applicationContext).export()
+                            }
+                        if (file == null) {
+                            crashEmpty = true
+                        } else {
+                            crashEmpty = false
+                            runCatching {
+                                shareManager.shareFile(file.name, file.readText(), "text/plain")
+                            }
+                        }
+                    }
+                },
+            )
+            if (crashEmpty) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.settings_crash_empty),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = frost.textTertiary,
+                )
+            }
         }
 
         FrostCard {

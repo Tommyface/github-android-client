@@ -58,14 +58,11 @@ class DiscoverDomainTest {
             override suspend fun createRelease(
                 owner: String,
                 name: String,
-                tag: String,
-                title: String?,
-                body: String?,
-                prerelease: Boolean,
+                params: com.gy.githubclient.feature.discover.domain.model.CreateReleaseParams,
             ): com.gy.githubclient.core.mutation.MutationResult<com.gy.githubclient.feature.discover.domain.model.CreatedRelease> =
                 com.gy.githubclient.core.mutation.MutationResult.Success(
                     com.gy.githubclient.feature.discover.domain.model
-                        .CreatedRelease(tag, "", prerelease),
+                        .CreatedRelease(params.tag, "", params.prerelease),
                 )
 
             override fun resolveDownloadLink(assetUrl: String) =

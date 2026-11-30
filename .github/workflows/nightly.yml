@@ -2,8 +2,12 @@ name: Nightly
 
 # 每夜回归：不阻塞当日合并，但失败必须有人处理（否则等同于没有）。
 # 内容：
-#  - Maestro 端到端冒烟（场景存在时执行；仓库当前无 .maestro 场景，见 M4-10）
-#  - 安装 + 冷启动冒烟（无场景时也必须有真实可验证的产出，不允许"绿灯但什么都没跑"）
+#  - Maestro 端到端（M4-10 已落地 12 条 .maestro 场景，覆盖 打开→加载→登录→下载→更新）：
+#      ① 有 KVM：起 AVD，`maestro test` 真实执行；
+#      ② 无 KVM：配置了 MAESTRO_CLOUD_API_KEY 则走 Maestro Cloud 真实执行；
+#      ③ 无 KVM 且无 Cloud key：显式声明"未执行+原因+替代路径"——不再出现
+#         "有场景却静默不跑"的空跳（那等于没有 E2E）。
+#  - 安装 + 冷启动冒烟（KVM 路径内，无场景时也必须有真实可验证的产出）
 #  - UI 审计棘轮（P-200 方法学，失败即任务失败）
 #
 # 2026-11-28 修复（v0.19.1 起）：
@@ -24,6 +28,11 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # job 级 env 转发：secrets 上下文不能直接用在 step 的 `if:` 里，
+  # 用 env 上下文判断"Cloud key 是否配置"。
+  MAESTRO_CLOUD_API_KEY: ${{ secrets.MAESTRO_CLOUD_API_KEY }}
 
 jobs:
   smoke:
@@ -59,7 +68,7 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::warning::宿主无 /dev/kvm（GitHub hosted runner 常见），模拟器无法启动，跳过设备环节"
           fi
-      - name: 模拟器内安装并冒烟
+      - name: 模拟器内安装并跑 Maestro 场景
         # 修复点 4：仅在有 KVM 时执行；无 KVM 时 emulator 会以 -accel off 启动并直接报错
         if: steps.kvm.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -71,13 +80,20 @@ jobs:
           script: |
             set -e
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            if [ -d .maestro ] && [ -n "$(ls -A .maestro 2>/dev/null)" ]; then
-              curl -Ls "https://get.maestro.mobile.dev" | bash
-              "$HOME/.maestro/bin/maestro" test .maestro
+            # M4-10：12 条场景已入仓，此处必然执行（不再有"无场景则跳过"分支）。
+            # 场景 02（PAT 登录闭环）带 tags: [signin]：
+            #   - 仓库 secret GITHUB_PAT 存在 → 注入后全量跑；
+            #   - 不存在 → 用官方 --exclude-tags signin 排除它（登录态场景前提是
+            #     设备已登录，云机冷装冷启做不到，排除它是口径内降级，不是空跳）。
+            curl -Ls "https://get.maestro.mobile.dev" | bash
+            MAESTRO="$HOME/.maestro/bin/maestro"
+            if [ -n "${GITHUB_PAT:-}" ]; then
+              "$MAESTRO" test .maestro -e GITHUB_PAT="$GITHUB_PAT"
             else
-              echo "::warning::仓库内尚无 .maestro 场景（M4-10 未落地），本次跳过场景执行，只做安装 + 冷启动冒烟"
+              echo "::notice::未配置 GITHUB_PAT secret，排除 signin 场景（02），其余 11 条照跑"
+              "$MAESTRO" test .maestro --exclude-tags signin
             fi
-            # 冷启动冒烟：进程必须真的起来。无场景时这是唯一有意义的端到端证据。
+            # 冷启动冒烟：进程必须真的起来。作为 Maestro 之外的独立证据。
             adb shell monkey -p com.gy.githubclient -c android.intent.category.LAUNCHER 1
             sleep 5
             PID=$(adb shell pidof com.gy.githubclient | tr -d '\r')
@@ -88,20 +104,45 @@ jobs:
             fi
             echo "::notice::冷启动冒烟通过，pid=$PID"
             adb shell am force-stop com.gy.githubclient
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_PAT }}
+      - name: Maestro Cloud 降级（无 KVM 但已配置 Cloud key）
+        # 降级策略 ②：宿主无 /dev/kvm 时不再干等——只要仓库配置了
+        # MAESTRO_CLOUD_API_KEY secret，就把 APK + 场景上传 Maestro Cloud 真实执行。
+        # 云端冷装无登录态：排除 signin 场景（02），与本地口径一致；
+        # PAT 可用的话也不在 cloud 上注入（凭据不上传，见 docs/E2E-LOCAL-DEVICE.md 第四节）。
+        if: steps.kvm.outputs.available != 'true' && env.MAESTRO_CLOUD_API_KEY != ''
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          MAESTRO="$HOME/.maestro/bin/maestro"
+          FLOWS=$(ls .maestro/*.yaml | grep -v '02-sign-in-pat' | tr '\n' ' ')
+          echo "::notice::宿主无 KVM，Maestro 场景改由 Maestro Cloud 执行（11 条，排除 signin）"
+          "$MAESTRO" cloud \
+            --apiKey "$MAESTRO_CLOUD_API_KEY" \
+            --app-file app/build/outputs/apk/debug/app-debug.apk \
+            --flows $FLOWS
+        env:
+          MAESTRO_CLOUD_API_KEY: ${{ secrets.MAESTRO_CLOUD_API_KEY }}
       - name: 设备环节不可用声明（写入 job summary）
         if: steps.kvm.outputs.available != 'true'
         run: |
           {
-            echo "## 设备环节未执行：宿主无 KVM"
+            echo "## 设备环节未在宿主执行：宿主无 KVM"
             echo ""
             echo "GitHub hosted ubuntu runner 不提供 \`/dev/kvm\`，emulator 37.x 拒绝软件 CPU 模拟"
             echo "（日志原文：\`Software CPU emulation (-accel off) is not supported\`）。"
             echo ""
             echo "本次实际执行：构建 Debug APK（通过）、UI 审计棘轮（通过）；"
-            echo "端到端设备冒烟与 Maestro 场景**未执行**。"
+            if [ -n "$MAESTRO_CLOUD_API_KEY" ]; then
+              echo "Maestro 场景已改由 **Maestro Cloud** 真实执行（见上一步与 Cloud 控制台）；"
+            else
+              echo "Maestro 场景**未执行**：未配置 MAESTRO_CLOUD_API_KEY secret，Cloud 降级不可用。"
+              echo "这是显式声明，不是静默跳过——.maestro 的 12 条场景仍要求有人为它负责。"
+            fi
             echo ""
-            echo "替代路径：① 自托管 runner（挂 KVM）；② Maestro Cloud / Firebase Test Lab 上传 APK 跑；"
-            echo "③ 本地真机（\`adb install -r app-debug.apk\`）。"
+            echo "替代路径：① 配置 MAESTRO_CLOUD_API_KEY secret（本 workflow 即自动走 Cloud）；"
+            echo "② 自托管 runner（挂 KVM）；③ Firebase Test Lab 上传 APK 跑；"
+            echo "④ 本地真机（\`tools/run_maestro_local.sh app-debug.apk\`）。"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: UI 审计（P-200 方法学 · R7 起为真棘轮，失败即任务失败）

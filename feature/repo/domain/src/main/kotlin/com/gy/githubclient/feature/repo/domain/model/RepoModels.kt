@@ -28,59 +28,15 @@ enum class SortDirection {
     DESC,
 }
 
-/** 仓库可见性。 */
-enum class RepoVisibility {
-    PUBLIC,
-    PRIVATE,
-    INTERNAL,
-}
-
-/** 仓库所有者最小画像。 */
-data class RepoOwner(
-    val login: String,
-    val avatarUrl: String?,
-    val htmlUrl: String,
-)
-
-/** 当前用户对仓库的权限能力。 */
-data class RepoPermission(
-    val admin: Boolean,
-    val maintain: Boolean,
-    val push: Boolean,
-    val triage: Boolean,
-    val pull: Boolean,
-)
-
-/** 许可证最小信息。 */
-data class LicenseInfo(
-    val key: String?,
-    val name: String?,
-)
-
-/** 仓库领域模型：UI 与缓存共用的最小完备视图。 */
-@Suppress("LongParameterList")
-data class Repository(
-    val id: Long,
-    val name: String,
-    val fullName: String,
-    val owner: RepoOwner,
-    val description: String?,
-    val htmlUrl: String,
-    val isPrivate: Boolean,
-    val isFork: Boolean,
-    val isArchived: Boolean,
-    val defaultBranch: String,
-    val language: String?,
-    val stargazersCount: Int,
-    val forksCount: Int,
-    val openIssuesCount: Int,
-    val updatedAt: String?,
-    val topics: List<String> = emptyList(),
-    val visibility: RepoVisibility = RepoVisibility.PUBLIC,
-    val license: LicenseInfo? = null,
-    val permission: RepoPermission? = null,
-    val isStarred: Boolean = false,
-)
+/**
+ * 仓库基础模型（Repository / RepoOwner / RepoVisibility / LicenseInfo / RepoPermission）
+ * 已下沉到 core:domain（4.3 横向依赖清账），此处保留 typealias 以免存量引用漂移。
+ */
+typealias RepoVisibility = com.gy.githubclient.core.domain.model.repo.RepoVisibility
+typealias RepoOwner = com.gy.githubclient.core.domain.model.repo.RepoOwner
+typealias RepoPermission = com.gy.githubclient.core.domain.model.repo.RepoPermission
+typealias LicenseInfo = com.gy.githubclient.core.domain.model.repo.LicenseInfo
+typealias Repository = com.gy.githubclient.core.domain.model.repo.Repository
 
 /** 分支最小信息。 */
 data class Branch(

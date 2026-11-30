@@ -111,9 +111,8 @@ class ArchitectureTest {
 
     /**
      * 本规则采用**棘轮**形式而非一步到位：
-     *  - 现状：feature 之间存在 23 处横向依赖（多为「presentation 用到另一个 feature 的 domain 模型」）；
-     *    （此前文档一直写 22，实际清单与实测都是 23——R7 校准为实测值，数字必须对得上）；
-     *  - 规则：新增任何一处横向依赖即失败；已登记的存量债务若消失也失败（必须同步删除登记）；
+     *  - 现状：feature 之间存在 8 处横向依赖（4.3 清账后：starred→repo 11 处经模型下沉 core:domain 清除；→download 5 处经 DownloadEnqueuer 端口化清除；library→discover 模型 2 处经 ReleaseAsset 下沉清除）；
+     *         *  - 规则：新增任何一处横向依赖即失败；已登记的存量债务若消失也失败（必须同步删除登记）；
      *  - 目的：先把「不再恶化」变成机器可校验的事实，再按 M2-04/M2-09 的重构逐条清账。
      *
      * 清账方向（见 spec/ROADMAP.md）：把跨 feature 复用的模型下沉到 core:domain，
@@ -544,36 +543,29 @@ class ArchitectureTest {
             setOf()
 
         /**
-         * 已登记的 feature 横向依赖存量（23 项，R7 已与实测逐条核对一致）。
+         * 已登记的 feature 横向依赖存量（4.3 清账后 8 项）。
          * 棘轮规则：新增即失败；登记项失效也失败（必须同步删除）。
          * 每清账一处，就从这里删掉一行。
          */
         val KNOWN_FEATURE_CROSS_DEPENDENCIES: Set<Pair<String, String>> =
             setOf(
+                // 4.3 清账保留项（23 → 8，其余已通过模型下沉 core:domain / 下载入队端口化清除）：
+                // - discover→search：发现页内嵌了完整的搜索能力（SearchUseCase/SearchQuery/RepoHit），
+                //   解耦需要把搜索能力整体上提或合并 feature，属高风险结构改动，暂保留登记。
                 "discover/presentation/DiscoverScreen.kt" to "search",
-                "discover/presentation/DiscoverViewModel.kt" to "download",
                 "discover/presentation/DiscoverViewModel.kt" to "search",
-                "discover/presentation/ReleaseListViewModel.kt" to "download",
-                "discover/presentation/ReleasePresentationShared.kt" to "download",
+                // - library→discover(data)：应用库复用 GitHubReleaseApi（含 Release DTO 家族与写操作），
+                //   端口化需连带下沉 ReleaseInfo/DTO 到 core:data，收益低风险高，保留登记。
                 "library/data/LibraryRepositoryImpl.kt" to "discover",
+                "library/data/LibraryRepositoryImplTest.kt" to "discover",
                 "library/data/di/LibraryDataModule.kt" to "discover",
-                "library/domain/LibraryDomainTest.kt" to "discover",
-                "library/domain/model/AssetSelector.kt" to "discover",
-                "library/presentation/LibraryViewModel.kt" to "download",
+                // - profile→auth：退出登录属登录域用例，端口化收益低（单向、无环），保留登记。
                 "profile/presentation/ProfileViewModel.kt" to "auth",
-                "repo/presentation/RepoViewModel.kt" to "download",
+                // - search→repo：搜索页直接用 SetStarredUseCase（跨域用例调用）；
+                //   端口化要求 repo 实现搜索域接口或把星标用例连同 StarredRepository 下沉，暂保留。
                 "search/presentation/SearchViewModel.kt" to "repo",
                 // 搜索页的「关注/取关」直接用 profile 域的用例（跨域依赖，登记为存量）
                 "search/presentation/SearchViewModel.kt" to "profile",
-                "starred/data/StarredDataTest.kt" to "repo",
-                "starred/data/StarredRepositoryImpl.kt" to "repo",
-                "starred/data/local/StarredMappers.kt" to "repo",
-                "starred/data/remote/GitHubStarredApi.kt" to "repo",
-                "starred/data/remote/StarredDtos.kt" to "repo",
-                "starred/domain/repository/StarredRepository.kt" to "repo",
-                "starred/domain/usecase/StarredUseCases.kt" to "repo",
-                "starred/presentation/StarredScreen.kt" to "repo",
-                "starred/presentation/StarredViewModel.kt" to "repo",
             )
     }
 }

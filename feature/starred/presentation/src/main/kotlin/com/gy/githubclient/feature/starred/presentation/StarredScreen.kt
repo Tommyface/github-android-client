@@ -36,10 +36,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.domain.model.repo.Repository
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
-import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.starred.domain.model.StarredSort
 import org.koin.androidx.compose.koinViewModel
 

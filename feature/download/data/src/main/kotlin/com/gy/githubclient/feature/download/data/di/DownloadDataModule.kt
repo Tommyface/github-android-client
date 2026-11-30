@@ -108,6 +108,8 @@ val downloadDataModule =
         factory { ObserveDownloadsUseCase(get<DownloadManager>()) }
         factory { ObserveDownloadStatsUseCase(get<DownloadManager>()) }
         factory { EnqueueDownloadUseCase(get<DownloadManager>()) }
+        // 跨 feature 端口绑定（4.3 清账）：discover/library/repo 只依赖 DownloadEnqueuer。
+        factory<com.gy.githubclient.core.domain.download.DownloadEnqueuer> { get<EnqueueDownloadUseCase>() }
         factory { CancelDownloadUseCase(get<DownloadManager>()) }
         factory { RetryDownloadUseCase(get<DownloadManager>()) }
         factory { RemoveDownloadUseCase(get<DownloadManager>()) }

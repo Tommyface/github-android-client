@@ -5,10 +5,10 @@
 
 package com.gy.githubclient.feature.discover.presentation
 
+import com.gy.githubclient.core.domain.download.DownloadRequest
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
-import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 
 /**
  * 把 Release 资产构造为下载请求（v0.8.0 M14）。

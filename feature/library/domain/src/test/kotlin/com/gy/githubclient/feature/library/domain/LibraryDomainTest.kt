@@ -5,7 +5,7 @@
 
 package com.gy.githubclient.feature.library.domain
 
-import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
+import com.gy.githubclient.core.domain.model.release.ReleaseAsset
 import com.gy.githubclient.feature.library.domain.model.inferPlatform
 import com.gy.githubclient.feature.library.domain.model.isUpdateAvailable
 import com.gy.githubclient.feature.library.domain.model.selectApkAsset

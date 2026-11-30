@@ -7,8 +7,8 @@ package com.gy.githubclient.feature.library.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gy.githubclient.feature.download.domain.model.DownloadRequest
-import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
+import com.gy.githubclient.core.domain.download.DownloadEnqueuer
+import com.gy.githubclient.core.domain.download.DownloadRequest
 import com.gy.githubclient.feature.library.domain.model.DownloadCandidate
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
 import com.gy.githubclient.feature.library.domain.model.TrackedApp
@@ -45,7 +45,7 @@ class LibraryViewModel(
     private val addTracked: AddTrackedUseCase,
     private val removeTracked: RemoveTrackedUseCase,
     private val checkUpdates: CheckUpdatesUseCase,
-    private val enqueueDownload: EnqueueDownloadUseCase,
+    private val enqueueDownload: DownloadEnqueuer,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
@@ -102,7 +102,7 @@ class LibraryViewModel(
     fun update(entry: LibraryEntry) {
         val candidate = entry.download ?: return
         viewModelScope.launch {
-            enqueueDownload(buildRequest(candidate, entry.app.owner, entry.app.name, entry.latestVersion.orEmpty()))
+            enqueueDownload.enqueue(buildRequest(candidate, entry.app.owner, entry.app.name, entry.latestVersion.orEmpty()))
         }
     }
 

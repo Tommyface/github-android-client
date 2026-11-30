@@ -7,9 +7,9 @@ package com.gy.githubclient.feature.repo.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gy.githubclient.core.domain.download.DownloadEnqueuer
+import com.gy.githubclient.core.domain.download.DownloadRequest
 import com.gy.githubclient.core.domain.network.NetworkResult
-import com.gy.githubclient.feature.download.domain.model.DownloadRequest
-import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
 import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
@@ -105,7 +105,7 @@ class RepoViewModel(
     private val listLabels: ListLabelsUseCase,
     private val listMilestones: ListMilestonesUseCase,
     private val listForks: ListForksUseCase,
-    private val enqueueDownload: EnqueueDownloadUseCase,
+    private val enqueueDownload: DownloadEnqueuer,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RepoListUiState())
     val uiState: StateFlow<RepoListUiState> = _uiState.asStateFlow()
@@ -420,7 +420,7 @@ class RepoViewModel(
                     totalBytes = -1L,
                     useMirror = true,
                 )
-            runCatching { enqueueDownload(request) }
+            runCatching { enqueueDownload.enqueue(request) }
                 .onSuccess { _events.trySend(RepoEvent.ShowMessage(RepoMessage.DownloadEnqueued(fileName))) }
                 .onFailure { _events.trySend(RepoEvent.ShowMessage(RepoMessage.DownloadFailed(it.message))) }
         }

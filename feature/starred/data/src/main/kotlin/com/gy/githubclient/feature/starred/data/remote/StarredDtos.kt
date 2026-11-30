@@ -5,9 +5,9 @@
 
 package com.gy.githubclient.feature.starred.data.remote
 
-import com.gy.githubclient.feature.repo.domain.model.RepoOwner
-import com.gy.githubclient.feature.repo.domain.model.RepoVisibility
-import com.gy.githubclient.feature.repo.domain.model.Repository
+import com.gy.githubclient.core.domain.model.repo.RepoOwner
+import com.gy.githubclient.core.domain.model.repo.RepoVisibility
+import com.gy.githubclient.core.domain.model.repo.Repository
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

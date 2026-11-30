@@ -25,11 +25,14 @@ class ObserveDownloadStatsUseCase(
     operator fun invoke(): Flow<DownloadStats> = manager.observeStats()
 }
 
-/** 提交下载请求。 */
+/** 提交下载请求；同时实现 core:domain 的入队端口，供跨 feature 注入（4.3 清账）。 */
 class EnqueueDownloadUseCase(
     private val manager: DownloadManager,
-) {
+) : com.gy.githubclient.core.domain.download.DownloadEnqueuer {
     suspend operator fun invoke(request: DownloadRequest): String = manager.enqueue(request)
+
+    override suspend fun enqueue(request: com.gy.githubclient.core.domain.download.DownloadRequest): String =
+        invoke(request)
 }
 
 /** 取消下载。 */

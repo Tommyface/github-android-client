@@ -76,8 +76,14 @@ else
   # 注意必须按类名匹配，不能用 "MigrationTest" 全文匹配——否则注释里提到
   # MigrationTestHelper 的文件会被误判为存在迁移测试，导致 --tests filter
   # 匹配不到任何测试而假性失败。
-  if grep -rqE "class [A-Za-z0-9_]*MigrationTest" --include="*.kt" app/src core feature 2>/dev/null; then
-    ./gradlew :app:testDebugUnitTest --tests "*MigrationTest" --no-daemon
+  if grep -rlE "class [A-Za-z0-9_]*MigrationTest" --include="*.kt" app/src core feature 2>/dev/null | sort -u > /tmp/verify_migration_tests.txt && [ -s /tmp/verify_migration_tests.txt ]; then
+    # 迁移测试类可能分布在任意模块；按文件所在模块逐个跑 --tests 过滤。
+    # 不能固定 :app——过滤器找不到测试时全新构建会直接失败（本地 up-to-date 会被跳过，造成假绿）。
+    MODULES=$(sed -E 's#/src/.*##; s#^\.##; s#/#:#g' /tmp/verify_migration_tests.txt | sed 's#^\([^:/]\)#:\1#' | sort -u)
+    for M in $MODULES; do
+      echo "  -> $M:testDebugUnitTest --tests *MigrationTest"
+      ./gradlew "$M:testDebugUnitTest" --tests "*MigrationTest" --no-daemon
+    done
   else
     echo "  (暂无 MigrationTest 类，跳过；结构安全门禁已在上一步执行)"
   fi

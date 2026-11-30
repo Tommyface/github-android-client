@@ -159,7 +159,9 @@ class UpdateCheckViewModelTest {
     private val candidate =
         UpdateCandidate(
             version = "0.20.0",
-            versionCode = 25,
+            // 不能写死具体 code：BuildConfig.VERSION_CODE 随发版 bump，写死会在下次
+            // bump 后变成"本地 >= 候选"而误判无更新（v0.19.4 bump 时 CI 实证）。
+            versionCode = Int.MAX_VALUE,
             fingerprint = "abc123",
             downloadUrl = "https://d/app.apk",
             assetSize = 2048L,

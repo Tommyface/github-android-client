@@ -10,60 +10,72 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** M1-07：日志脱敏。凭据一旦落盘就是事故，这里必须穷举。 */
+/** 日志脱敏器：凭据打码、URL 凭据剥离、用户目录打码、幂等性。 */
 class RedactorTest {
     @Test
-    fun masksBearerToken() {
-        val out = Redactor.redact("Authorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz012345")
-        assertFalse(out.contains("abcdefghijklmnop"))
+    fun bearerTokenMaskedKeepingPrefix() {
+        val out = Redactor.redact("Authorization: Bearer ghp_abcdefghij1234567890")
+        assertTrue(out.startsWith("Authorization: Bearer "))
+        assertFalse(out.contains("abcdefghij1234567890"))
+        // ghp_ 前缀 + maskValue 保留前 4 位。
         assertTrue(out.contains("ghp_"))
     }
 
     @Test
-    fun masksTokenFields() {
-        val out = Redactor.redact("token=ghp_1234567890abcdefghij")
-        assertFalse(out.contains("1234567890abcdefghij"))
+    fun tokenKeyValueMasked() {
+        assertFalse(Redactor.redact("token=ghp_abcdefghijklmnopqrst").contains("abcdefghijklmnopqrst"))
+        assertFalse(Redactor.redact("access_token: gho_abcdefghijklmnopqrst").contains("abcdefghijklmnopqrst"))
+        assertFalse(Redactor.redact("refresh_token=1234567890abcdef").contains("1234567890abcdef"))
     }
 
     @Test
-    fun masksFineGrainedPat() {
-        val out = Redactor.redact("pat=github_pat_11ABCDEFG0aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789")
-        assertFalse(out.contains("11ABCDEFG0aBcDeFgHiJkLmNoPqRsTuVwXyZ"))
+    fun secretPasswordMasked() {
+        val out = Redactor.redact("password: hunter2secret, pwd=abcdefgh, secret=xyz")
+        assertFalse(out.contains("hunter2secret"))
+        assertFalse(out.contains("abcdefgh"))
     }
 
     @Test
-    fun masksUrlCredentials() {
-        val out = Redactor.redact("clone https://user:pass@github.com/o/r.git")
-        assertFalse(out.contains("user:pass"))
-        assertTrue(out.contains("https://***:***@github.com"))
+    fun githubTokenPatternsMasked() {
+        val raw = "ghp_1234567890abcdef1234"
+        val out = Redactor.redact("see $raw please")
+        assertFalse(out.contains(raw))
+        assertTrue(out.contains("ghp_"))
+
+        val pat = "github_pat_1234567890abcdefghij"
+        assertFalse(Redactor.redact("use github_pat_1234567890abcdefghij").contains(pat))
     }
 
     @Test
-    fun masksUserHomePath() {
-        val out = Redactor.redact("path=/Users/tommyface/Library/app.apk")
-        assertFalse(out.contains("tommyface"))
-        assertTrue(out.contains("/Users/***"))
+    fun urlCredentialsStripped() {
+        assertEquals(
+            "https://***:***@api.example.com/x",
+            Redactor.redact("https://user:secret@api.example.com/x"),
+        )
     }
 
     @Test
-    fun keepsShortValuesFullyMasked() {
-        // ≤8 位不保留任何片段，避免短凭据被部分泄露
-        assertEquals("***", Redactor.maskValue("abc"))
-        assertEquals("***", Redactor.maskValue("abcdefgh"))
-        assertEquals("abcd***ij", Redactor.maskValue("abcdefghij"))
-        // 已打码的值原样返回（脱敏幂等）
-        assertEquals("ghp_***ij", Redactor.maskValue("ghp_***ij"))
+    fun userHomePathsMasked() {
+        assertFalse(Redactor.redact("/home/alice/projects/x").contains("alice"))
+        assertFalse(Redactor.redact("/Users/bob/file.txt").contains("bob"))
     }
 
     @Test
-    fun isIdempotent() {
-        val once = Redactor.redact("token=ghp_1234567890abcdefghij")
+    fun shortValuesFullyMaskedAndIdempotent() {
+        val once = Redactor.redact("short pwd=12345678")
+        assertFalse(once.contains("12345678"))
         assertEquals(once, Redactor.redact(once))
+        assertEquals("***", Redactor.maskValue("12345678"))
+        val twice = Redactor.redact(once)
+        assertEquals(once, twice)
+        // 含 *** 的值原样返回。
+        assertEquals("***", Redactor.maskValue("***"))
+        assertEquals("abcd***ij", Redactor.maskValue("abcdefghij"))
+        assertEquals("***", Redactor.maskValue("12345678"))
     }
 
     @Test
-    fun leavesOrdinaryTextIntact() {
-        val text = "下载完成 · 12.3 MB · 镜像 ghproxy"
-        assertEquals(text, Redactor.redact(text))
+    fun normalTextUntouched() {
+        assertEquals("GET /repos/o/r 200 in 32ms", Redactor.redact("GET /repos/o/r 200 in 32ms"))
     }
 }

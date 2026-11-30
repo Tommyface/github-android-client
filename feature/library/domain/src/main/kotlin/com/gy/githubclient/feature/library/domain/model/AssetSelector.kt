@@ -5,7 +5,7 @@
 
 package com.gy.githubclient.feature.library.domain.model
 
-import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
+import com.gy.githubclient.core.domain.model.release.ReleaseAsset
 
 /** ABI 关键字 → 归一化 token，用于资产名匹配（顺序：长 token 优先，避免 x86 命中 x86_64）。 */
 private val ABI_TOKENS =

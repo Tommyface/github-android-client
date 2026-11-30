@@ -32,17 +32,8 @@ data class FeaturedRepo(
     val fullName: String get() = "$owner/$name"
 }
 
-/** Release 资产（可下载产物）。 */
-data class ReleaseAsset(
-    val id: Long,
-    val name: String,
-    val size: Long,
-    val downloadUrl: String,
-    val contentType: String,
-    val downloadCount: Long = 0L,
-    /** GitHub 官方 sha256 digest（无前缀），下载完成后完整性校验用；缺省表示无法校验。 */
-    val sha256: String? = null,
-)
+/** Release 资产（可下载产物）：模型已下沉 core:domain（4.3 清账），此处保留 typealias。 */
+typealias ReleaseAsset = com.gy.githubclient.core.domain.model.release.ReleaseAsset
 
 /** 一次 Release 发布的信息。 */
 @Suppress("LongParameterList")

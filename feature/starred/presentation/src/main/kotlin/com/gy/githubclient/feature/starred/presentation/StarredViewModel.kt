@@ -7,9 +7,9 @@ package com.gy.githubclient.feature.starred.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gy.githubclient.core.domain.model.repo.Repository
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
-import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.starred.domain.model.StarredFilter
 import com.gy.githubclient.feature.starred.domain.model.StarredPage
 import com.gy.githubclient.feature.starred.domain.model.StarredSort

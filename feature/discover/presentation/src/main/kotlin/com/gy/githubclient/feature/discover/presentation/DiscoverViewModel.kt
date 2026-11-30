@@ -7,6 +7,7 @@ package com.gy.githubclient.feature.discover.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gy.githubclient.core.domain.download.DownloadEnqueuer
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.core.domain.share.ShareManager
@@ -19,7 +20,6 @@ import com.gy.githubclient.feature.discover.domain.usecase.BuildShareTextUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ObserveDiscoverUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.RefreshDiscoverUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ResolveDownloadLinkUseCase
-import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
 import com.gy.githubclient.feature.search.domain.model.RepoHit
 import com.gy.githubclient.feature.search.domain.model.SearchOrder
 import com.gy.githubclient.feature.search.domain.model.SearchQuery
@@ -112,7 +112,7 @@ class DiscoverViewModel(
     private val resolveLink: ResolveDownloadLinkUseCase,
     private val buildShareText: BuildShareTextUseCase,
     private val shareManager: ShareManager,
-    private val enqueueDownload: EnqueueDownloadUseCase,
+    private val enqueueDownload: DownloadEnqueuer,
     private val searchRepos: SearchUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DiscoverUiState())
@@ -236,7 +236,7 @@ class DiscoverViewModel(
     ) {
         val link = resolveLink(asset.downloadUrl)
         val request = buildAssetDownloadRequest(asset, owner, name, tag, link)
-        viewModelScope.launch { enqueueDownload(request) }
+        viewModelScope.launch { enqueueDownload.enqueue(request) }
     }
 
     private companion object {

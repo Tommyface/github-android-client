@@ -20,11 +20,14 @@ import java.io.File
  * 规则：
  *  R1 每个 @Database 必须显式声明 exportSchema（为后续迁移测试留基础）；
  *  R2 version ≥ 2 的库，其所属模块必须存在 androidx.room.migration.Migration 实现；
- *  R3 version ≥ 2 的库必须已在 Room 构造处注册迁移（.addMigrations(...)）。
+ *  R3 version ≥ 2 的库必须已在 Room 构造处注册迁移（.addMigrations(...)）；
+ *  R4 每个 @Database 的当前版本必须已有对应 schema JSON 入库
+ *     （`<module>/schemas/<全限定名>/<version>.json`），且 version ≥ 2 的库
+ *     必须保留全部历史版本 JSON（迁移测试 MigrationTestHelper 依赖这些资产）。
  *
- * 说明：真正的 MigrationTestHelper 迁移测试需要历史版本 schema JSON，
- * 该资产在首次启用 schema 导出后于下一次 schema 变更时补齐；
- * 本门禁先行杜绝"改版本不写迁移"这一最高危失误。
+ * M4.2 起历史 schema JSON 已全部入库（download 1.json/2.json、profile 1.json 等），
+ * 真实迁移测试见 feature/download/data 的 DownloadDatabaseMigrationTest
+ * （MigrationTestHelper + Robolectric，JVM 执行真实迁移路径）。
  */
 class RoomSchemaGateTest {
     /**
@@ -102,6 +105,47 @@ class RoomSchemaGateTest {
                 db.exportSchema,
             )
         }
+    }
+
+    @Test
+    fun everyRoomDatabaseHasSchemaJsonExported() {
+        val databases = collectDatabases()
+        assertTrue("未发现任何 Room 数据库，门禁可能失效", databases.isNotEmpty())
+        databases.forEach { db ->
+            val fqcn = schemaFqcn(db.file)
+            val schemaFile = File(File(db.moduleDir, "schemas/$fqcn"), "${db.version}.json")
+            assertTrue(
+                "${db.file.name} version=${db.version} 缺少 schema JSON：" +
+                    "${db.moduleDir}/schemas/$fqcn/${db.version}.json。" +
+                    "schema 未入库则无法写真实迁移测试。",
+                schemaFile.exists(),
+            )
+        }
+    }
+
+    @Test
+    fun databasesAtVersionTwoOrAboveKeepAllHistoricalSchemas() {
+        val databases = collectDatabases()
+        assertTrue("未发现任何 Room 数据库，门禁可能失效", databases.isNotEmpty())
+        databases.filter { it.version >= 2 }.forEach { db ->
+            val fqcn = schemaFqcn(db.file)
+            val schemaDir = File(db.moduleDir, "schemas/$fqcn")
+            val missing = (1 until db.version).filter { v -> !File(schemaDir, "$v.json").exists() }
+            assertTrue(
+                "${db.file.name} version=${db.version} 缺少历史 schema JSON：$missing。" +
+                    "MigrationTestHelper 需要全部历史版本才能校验迁移路径。",
+                missing.isEmpty(),
+            )
+        }
+    }
+
+    /** 从 @Database 源文件解析全限定类名（schema JSON 目录名 = 包名 + 类名）。 */
+    private fun schemaFqcn(file: File): String {
+        val text = file.readText()
+        val pkg =
+            Regex("""package\s+([\w.]+)""").find(text)?.groupValues?.get(1)
+                ?: error("无法解析包名: ${file.path}")
+        return "$pkg.${file.nameWithoutExtension}"
     }
 
     @Test

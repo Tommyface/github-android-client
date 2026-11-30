@@ -6,10 +6,10 @@
 package com.gy.githubclient.feature.starred.data
 
 import com.gy.githubclient.core.data.network.GitHubApiClient
+import com.gy.githubclient.core.domain.model.repo.RepoVisibility
 import com.gy.githubclient.core.domain.network.ApiChannel
 import com.gy.githubclient.core.domain.network.AuthTokenProvider
 import com.gy.githubclient.core.domain.network.NetworkResult
-import com.gy.githubclient.feature.repo.domain.model.RepoVisibility
 import com.gy.githubclient.feature.starred.data.local.StarredDao
 import com.gy.githubclient.feature.starred.data.local.StarredEntity
 import com.gy.githubclient.feature.starred.data.local.toDomain

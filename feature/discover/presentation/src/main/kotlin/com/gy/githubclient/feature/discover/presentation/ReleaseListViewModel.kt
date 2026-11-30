@@ -7,6 +7,7 @@ package com.gy.githubclient.feature.discover.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gy.githubclient.core.domain.download.DownloadEnqueuer
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
@@ -15,7 +16,6 @@ import com.gy.githubclient.feature.discover.domain.model.TagInfo
 import com.gy.githubclient.feature.discover.domain.usecase.ListReleasesUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ListTagsUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ResolveDownloadLinkUseCase
-import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +45,7 @@ class ReleaseListViewModel(
     private val listReleases: ListReleasesUseCase,
     private val listTags: ListTagsUseCase,
     private val resolveLink: ResolveDownloadLinkUseCase,
-    private val enqueueDownload: EnqueueDownloadUseCase,
+    private val enqueueDownload: DownloadEnqueuer,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ReleaseListUiState())
     val uiState: StateFlow<ReleaseListUiState> = _uiState.asStateFlow()
@@ -108,6 +108,6 @@ class ReleaseListViewModel(
     ) {
         val link = resolveLink(asset.downloadUrl)
         val request = buildAssetDownloadRequest(asset, owner, name, releaseTag, link)
-        viewModelScope.launch { enqueueDownload(request) }
+        viewModelScope.launch { enqueueDownload.enqueue(request) }
     }
 }

@@ -7,9 +7,9 @@ package com.gy.githubclient.feature.starred.data.remote
 
 import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubJson
+import com.gy.githubclient.core.domain.model.repo.Repository
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.core.domain.network.PageResult
-import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.starred.domain.model.StarredFilter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText

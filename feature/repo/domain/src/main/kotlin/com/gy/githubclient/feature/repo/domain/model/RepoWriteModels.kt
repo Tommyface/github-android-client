@@ -12,6 +12,28 @@ data class CreatedRepository(
     val private: Boolean,
 )
 
+/** 创建 Issue 后的结果（只取 App 需要的字段）。 */
+data class CreatedIssue(
+    val number: Int,
+    val htmlUrl: String,
+)
+
+/** PR 合并方式（POST /pulls/{n}/merge 的 merge_method）。 */
+enum class MergeMethod(
+    val apiValue: String,
+) {
+    MERGE("merge"),
+    SQUASH("squash"),
+    REBASE("rebase"),
+}
+
+/** 合并 PR 后的结果（只取 App 需要的字段）。 */
+data class MergePullRequestResult(
+    val merged: Boolean,
+    val sha: String?,
+    val htmlUrl: String?,
+)
+
 /**
  * 上传目标（仓库 + 路径 + 分支）。
  *

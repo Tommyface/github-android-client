@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,9 +28,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostCard
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.FrostLevel
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.download.domain.model.DownloadStatus
 import com.gy.githubclient.feature.download.domain.model.DownloadTask
 import com.gy.githubclient.platform.apkinstall.InstallGuard
@@ -47,35 +54,41 @@ fun DownloadScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val frost = LocalFrostColors.current
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("下载管理", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = onOpenMirrorSettings) { Text("镜像设置") }
+            Text(
+                stringResource(R.string.title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = frost.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onOpenMirrorSettings) { Text(stringResource(R.string.mirror_settings)) }
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "进行中 ${stats.active} · 已完成 ${stats.done} · 失败 ${stats.failed}",
+            stringResource(R.string.stats, stats.active, stats.done, stats.failed),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = frost.textSecondary,
         )
         if (stats.done + stats.failed > 0) {
-            TextButton(onClick = viewModel::onClearCompleted) { Text("清空已完成记录") }
+            TextButton(onClick = viewModel::onClearCompleted) { Text(stringResource(R.string.clear_completed)) }
         }
         Spacer(Modifier.height(8.dp))
 
         if (tasks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "暂无下载任务\n在「发现」中选择 Release 资产即可开始下载",
+                    stringResource(R.string.empty_tasks),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = frost.textTertiary,
                 )
             }
             return@Column
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
             items(tasks, key = { it.id }) { task ->
                 DownloadTaskCard(
                     task = task,
@@ -108,15 +121,16 @@ private fun DownloadTaskCard(
     task: DownloadTask,
     actions: TaskActions,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text(task.request.fileName, style = MaterialTheme.typography.titleSmall)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(task.request.fileName, style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
             Spacer(Modifier.height(2.dp))
             Text(
                 task.request.repoOwner?.let { "$it/${task.request.repoName} · ${task.request.releaseTag}" }
                     ?: task.request.url,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
                 maxLines = 1,
             )
             Spacer(Modifier.height(8.dp))
@@ -128,36 +142,64 @@ private fun DownloadTaskCard(
                     LinearProgressIndicator(
                         progress = { (task.safePercent ?: 0) / 100f },
                         modifier = Modifier.fillMaxWidth(),
+                        color = frost.primary,
+                        trackColor = frost.fill(FrostLevel.L2),
                     )
                     Spacer(Modifier.height(4.dp))
+                    val statusText =
+                        stringResource(
+                            when (task.status) {
+                                DownloadStatus.QUEUED -> R.string.status_queued
+                                DownloadStatus.DOWNLOADING -> R.string.status_downloading
+                                DownloadStatus.PAUSED -> R.string.status_paused
+                                DownloadStatus.DONE -> R.string.status_done
+                                DownloadStatus.FAILED -> R.string.status_failed
+                                DownloadStatus.CANCELLED -> R.string.status_cancelled
+                            },
+                        )
                     Text(
-                        "${task.status.label} · ${task.safePercent ?: 0}%${task.mirrorName?.let { " · $it" } ?: ""}",
+                        task.mirrorName?.let {
+                            stringResource(R.string.status_line_mirror, statusText, task.safePercent ?: 0, it)
+                        } ?: stringResource(R.string.status_line, statusText, task.safePercent ?: 0),
                         style = MaterialTheme.typography.labelSmall,
+                        color = frost.textSecondary,
                     )
                 }
 
                 DownloadStatus.DONE -> {
                     Text(
-                        "✓ 下载完成 · ${formatSize(task.bytesDownloaded)}",
+                        stringResource(R.string.done_line, formatSize(task.bytesDownloaded)),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = frost.stateSuccess,
+                        // 完成同样是关键状态变化，主动朗读。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
 
                 DownloadStatus.FAILED -> {
                     Text(
-                        "✗ 失败：${task.error ?: "未知错误"}",
+                        stringResource(R.string.failed_line, task.error ?: stringResource(R.string.unknown_error)),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = frost.danger,
+                        // 下载失败是关键状态变化，需主动朗读。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
 
                 DownloadStatus.CANCELLED -> {
-                    Text("已取消", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.status_cancelled_state),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textTertiary,
+                    )
                 }
 
                 DownloadStatus.PAUSED -> {
-                    Text("已暂停", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        stringResource(R.string.status_paused_state),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textSecondary,
+                    )
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -166,24 +208,24 @@ private fun DownloadTaskCard(
                 when (task.status) {
                     DownloadStatus.DOWNLOADING,
                     DownloadStatus.QUEUED,
-                    -> TextButton(onClick = actions.onCancel) { Text("取消") }
+                    -> TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.cancel)) }
 
                     DownloadStatus.FAILED,
                     DownloadStatus.CANCELLED,
                     -> {
-                        TextButton(onClick = actions.onRetry) { Text("重试") }
-                        TextButton(onClick = actions.onRemove) { Text("删除") }
+                        TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.retry)) }
+                        TextButton(onClick = actions.onRemove) { Text(stringResource(R.string.delete)) }
                     }
 
                     DownloadStatus.DONE -> {
-                        TextButton(onClick = actions.onOpen) { Text("打开") }
+                        TextButton(onClick = actions.onOpen) { Text(stringResource(R.string.open)) }
                         if (task.request.fileName.endsWith(".apk", ignoreCase = true)) {
-                            TextButton(onClick = actions.onInstall) { Text("安装") }
+                            TextButton(onClick = actions.onInstall) { Text(stringResource(R.string.install)) }
                         }
-                        TextButton(onClick = actions.onRemove) { Text("删除记录") }
+                        TextButton(onClick = actions.onRemove) { Text(stringResource(R.string.delete_record)) }
                     }
 
-                    DownloadStatus.PAUSED -> TextButton(onClick = actions.onRetry) { Text("继续") }
+                    DownloadStatus.PAUSED -> TextButton(onClick = actions.onRetry) { Text(stringResource(R.string.resume)) }
                 }
             }
         }
@@ -205,13 +247,24 @@ private fun installApk(
         is InstallGuard.Result.Allowed -> {
             val intent = guard.installIntent(apkPath)
             runCatching { context.startActivity(intent) }
-                .onFailure { Toast.makeText(context, "无法调起系统安装器：${it.message}", Toast.LENGTH_LONG).show() }
+                .onFailure {
+                    Toast
+                        .makeText(
+                            context,
+                            context.getString(R.string.install_launcher_failure, it.message),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                }
         }
 
         is InstallGuard.Result.Rejected -> {
             val message =
                 when (result.action) {
-                    InstallGuard.Result.Action.GRANT_UNKNOWN_APPS -> "${result.message}（将跳转授权页）"
+                    InstallGuard.Result.Action.GRANT_UNKNOWN_APPS ->
+                        context.getString(
+                            R.string.install_grant_unknown_suffix,
+                            result.message,
+                        )
                     else -> result.message
                 }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -255,14 +308,3 @@ private fun formatSize(bytes: Long): String =
         bytes < 1024 * 1024 -> "${bytes / 1024} KB"
         else -> "${bytes / (1024 * 1024)} MB"
     }
-
-private val DownloadStatus.label: String
-    get() =
-        when (this) {
-            DownloadStatus.QUEUED -> "排队中"
-            DownloadStatus.DOWNLOADING -> "下载中"
-            DownloadStatus.PAUSED -> "已暂停"
-            DownloadStatus.DONE -> "完成"
-            DownloadStatus.FAILED -> "失败"
-            DownloadStatus.CANCELLED -> "取消"
-        }

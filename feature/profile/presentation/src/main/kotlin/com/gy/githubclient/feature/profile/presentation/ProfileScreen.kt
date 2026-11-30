@@ -26,14 +26,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -67,73 +74,137 @@ fun ProfileScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val frost = LocalFrostColors.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(FrostDimens.PagePadding)) {
-        Text("我的", style = MaterialTheme.typography.headlineMedium, color = frost.textPrimary)
-        Spacer(Modifier.height(16.dp))
+    // 文案必须在 composable 上下文里取：stringResource 不能在 LaunchedEffect 里调用。
+    // 因此这里先把**语义消息**存进 state，再在组合期解析成文案。
+    var pendingMessage by remember { mutableStateOf<ProfileMessage?>(null) }
 
-        if (profile == null) {
-            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ProfileEvent.ShowMessage -> pendingMessage = event.message
             }
-        } else {
-            ProfileHeader(profile = profile!!)
         }
+    }
 
-        Spacer(Modifier.height(16.dp))
-        Text("功能", style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
-        Spacer(Modifier.height(8.dp))
-
-        FrostCard {
-            FullWidthButton(text = "⭐ 星标仓库", onClick = onOpenStarred, contentDescription = "星标仓库")
-            HorizontalDivider()
-            FullWidthButton(text = "🕒 个人动态", onClick = onOpenActivity, contentDescription = "个人动态")
-            HorizontalDivider()
-            FullWidthButton(text = "📝 我的 Gist", onClick = onOpenGists, contentDescription = "我的 Gist")
-            HorizontalDivider()
-            FullWidthButton(text = "🏢 组织信息", onClick = onOpenOrg, contentDescription = "组织信息")
-            HorizontalDivider()
-            FullWidthButton(text = "📱 应用库", onClick = onOpenLibrary, contentDescription = "应用库")
-            HorizontalDivider()
-            FullWidthButton(text = "🔔 通知中心", onClick = onOpenNotifications, contentDescription = "通知中心")
-            HorizontalDivider()
-            FullWidthButton(text = "下载管理", onClick = onOpenDownloads, contentDescription = "下载管理")
-            HorizontalDivider()
-            FullWidthButton(text = "镜像加速设置", onClick = onOpenMirrorSettings, contentDescription = "镜像加速设置")
-            HorizontalDivider()
-            FullWidthButton(text = "🎨 外观与缓存", onClick = onOpenSettings, contentDescription = "外观与缓存")
-            HorizontalDivider()
-            FullWidthButton(text = "🔐 权限体检", onClick = onOpenPermissionAudit, contentDescription = "权限体检")
-            HorizontalDivider()
-            FullWidthButton(text = "⬆️ 检查更新", onClick = onOpenUpdateCheck, contentDescription = "检查更新")
-            HorizontalDivider()
-            // v0.12.0 N9：贡献热力图仅 GraphQL contributionsCollection 提供，
-            // fine-grained PAT 不支持 GraphQL（官方明示）；诚实降级为跳网页，不臆造数据。
-            val profileUrl = profile?.htmlUrl?.ifBlank { "https://github.com/${profile?.login.orEmpty()}" } ?: "https://github.com"
-            FullWidthButton(
-                text = "📊 贡献热力图（网页查看）",
-                contentDescription = "贡献热力图，在浏览器中查看",
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(profileUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                },
-            )
-            Text(
-                "热力图数据仅 GitHub GraphQL 提供，当前登录方式不支持；已为您跳转网页查看。",
-                style = MaterialTheme.typography.labelSmall,
-                color = frost.textTertiary,
-            )
+    val messageText = pendingMessage?.asText()
+    LaunchedEffect(messageText) {
+        val text = messageText
+        if (text != null) {
+            snackbarHostState.showSnackbar(text)
+            pendingMessage = null
         }
+    }
 
-        Spacer(Modifier.height(24.dp))
-        OutlinedButton(
-            onClick = viewModel::signOut,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = frost.danger),
-        ) {
-            Text("退出登录")
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(FrostDimens.PagePadding)) {
+            Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium, color = frost.textPrimary)
+            Spacer(Modifier.height(16.dp))
+
+            if (profile == null) {
+                Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                ProfileHeader(profile = profile!!)
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.profile_section_features), style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
+            Spacer(Modifier.height(8.dp))
+
+            FrostCard {
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_starred),
+                    onClick = onOpenStarred,
+                    contentDescription = stringResource(R.string.profile_entry_starred_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_activity),
+                    onClick = onOpenActivity,
+                    contentDescription = stringResource(R.string.profile_entry_activity_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_gists),
+                    onClick = onOpenGists,
+                    contentDescription = stringResource(R.string.profile_entry_gists_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_org),
+                    onClick = onOpenOrg,
+                    contentDescription = stringResource(R.string.profile_entry_org_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_library),
+                    onClick = onOpenLibrary,
+                    contentDescription = stringResource(R.string.profile_entry_library_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_notifications),
+                    onClick = onOpenNotifications,
+                    contentDescription = stringResource(R.string.profile_entry_notifications_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(text = stringResource(R.string.profile_entry_downloads), onClick = onOpenDownloads)
+                HorizontalDivider()
+                FullWidthButton(text = stringResource(R.string.profile_entry_mirror), onClick = onOpenMirrorSettings)
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_settings),
+                    onClick = onOpenSettings,
+                    contentDescription = stringResource(R.string.profile_entry_settings_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_permission),
+                    onClick = onOpenPermissionAudit,
+                    contentDescription = stringResource(R.string.profile_entry_permission_desc),
+                )
+                HorizontalDivider()
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_update),
+                    onClick = onOpenUpdateCheck,
+                    contentDescription = stringResource(R.string.profile_entry_update_desc),
+                )
+                HorizontalDivider()
+                // v0.12.0 N9：贡献热力图仅 GraphQL contributionsCollection 提供，
+                // fine-grained PAT 不支持 GraphQL（官方明示）；诚实降级为跳网页，不臆造数据。
+                val profileUrl = profile?.htmlUrl?.ifBlank { "https://github.com/${profile?.login.orEmpty()}" } ?: "https://github.com"
+                FullWidthButton(
+                    text = stringResource(R.string.profile_entry_heatmap),
+                    contentDescription = stringResource(R.string.profile_entry_heatmap_desc),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(profileUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    },
+                )
+                Text(
+                    stringResource(R.string.profile_heatmap_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = frost.textTertiary,
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(
+                onClick = viewModel::signOut,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = frost.danger),
+            ) {
+                Text(stringResource(R.string.profile_sign_out))
+            }
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -195,7 +266,7 @@ private fun ProfileHeader(profile: UserProfile) {
             profile.createdAt?.let { created ->
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "创建于：${created.take(10)}",
+                    stringResource(R.string.profile_created_at, created.take(10)),
                     style = MaterialTheme.typography.labelSmall,
                     color = frost.textTertiary,
                 )
@@ -204,9 +275,9 @@ private fun ProfileHeader(profile: UserProfile) {
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                StatItem(value = profile.publicRepos, label = "仓库")
-                StatItem(value = profile.followers, label = "关注者")
-                StatItem(value = profile.following, label = "关注")
+                StatItem(value = profile.publicRepos, label = stringResource(R.string.stat_repos))
+                StatItem(value = profile.followers, label = stringResource(R.string.stat_followers))
+                StatItem(value = profile.following, label = stringResource(R.string.stat_following))
                 StatItem(value = profile.publicGists, label = "Gist")
             }
         }
@@ -249,3 +320,20 @@ private fun FullWidthButton(
         Text(text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
     }
 }
+
+/**
+ * 语义消息 → 文案（界面层负责"怎么说"）。
+ */
+@Composable
+private fun ProfileMessage.asText(): String =
+    when (this) {
+        is ProfileMessage.Error ->
+            when (kind) {
+                ProfileErrorKind.UNAUTHORIZED -> stringResource(R.string.error_unauthorized)
+                ProfileErrorKind.RATE_LIMITED -> stringResource(R.string.error_rate_limited)
+                ProfileErrorKind.NOT_FOUND -> stringResource(R.string.error_not_found)
+                ProfileErrorKind.NETWORK -> stringResource(R.string.error_network, detail.orEmpty())
+                ProfileErrorKind.HTTP -> stringResource(R.string.error_http, code ?: 0)
+                ProfileErrorKind.UNKNOWN -> stringResource(R.string.error_unknown_detail, detail.orEmpty())
+            }
+    }

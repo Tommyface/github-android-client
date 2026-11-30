@@ -39,7 +39,7 @@ class PermissionAuditViewModel(
                 try {
                     PermissionAuditUiState(report = auditPermissions())
                 } catch (t: Exception) {
-                    PermissionAuditUiState(errorMessage = t.message ?: "体检失败，请重试")
+                    PermissionAuditUiState(errorMessage = t.message)
                 }
         }
     }

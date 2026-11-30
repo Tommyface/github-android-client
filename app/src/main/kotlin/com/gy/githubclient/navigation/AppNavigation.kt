@@ -30,6 +30,7 @@ import com.gy.githubclient.feature.repo.presentation.FileBrowserScreen
 import com.gy.githubclient.feature.repo.presentation.RepoDetailScreen
 import com.gy.githubclient.feature.repo.presentation.RepoListScreen
 import com.gy.githubclient.feature.repo.presentation.RepoSettingsScreen
+import com.gy.githubclient.feature.repo.presentation.RunLogScreen
 import com.gy.githubclient.feature.repo.presentation.UploadFileScreen
 import com.gy.githubclient.feature.search.presentation.SearchScreen
 import com.gy.githubclient.feature.starred.presentation.StarredScreen
@@ -140,6 +141,21 @@ sealed class Route(
         ) = "actions/$owner/$name"
     }
 
+    /** Actions Run 日志（v0.14.0 A5）：某 run 的 job 列表与已脱敏日志。 */
+    data object RunLog : Route("actions_log/{owner}/{name}/{runId}/{runNumber}") {
+        const val ARG_OWNER = "owner"
+        const val ARG_NAME = "name"
+        const val ARG_RUN_ID = "runId"
+        const val ARG_RUN_NUMBER = "runNumber"
+
+        fun route(
+            owner: String,
+            name: String,
+            runId: Long,
+            runNumber: Int,
+        ) = "actions_log/$owner/$name/$runId/$runNumber"
+    }
+
     /** 仓库设置与删除（P-205）：写操作界面。 */
     data object RepoSettings : Route("repo_settings/{owner}/{name}") {
         const val ARG_OWNER = "owner"
@@ -234,6 +250,31 @@ fun AppNavigation(
             ActionsScreen(
                 owner = owner,
                 name = name,
+                onBack = { navController.popBackStack() },
+                onOpenRunLog = { runId, runNumber ->
+                    navController.navigate(Route.RunLog.route(owner, name, runId, runNumber))
+                },
+            )
+        }
+        composable(
+            Route.RunLog.path,
+            arguments =
+                listOf(
+                    navArgument(Route.RunLog.ARG_OWNER) { type = NavType.StringType },
+                    navArgument(Route.RunLog.ARG_NAME) { type = NavType.StringType },
+                    navArgument(Route.RunLog.ARG_RUN_ID) { type = NavType.LongType },
+                    navArgument(Route.RunLog.ARG_RUN_NUMBER) { type = NavType.IntType },
+                ),
+        ) { backStackEntry ->
+            val owner = backStackEntry.arguments?.getString(Route.RunLog.ARG_OWNER).orEmpty()
+            val name = backStackEntry.arguments?.getString(Route.RunLog.ARG_NAME).orEmpty()
+            val runId = backStackEntry.arguments?.getLong(Route.RunLog.ARG_RUN_ID) ?: 0L
+            val runNumber = backStackEntry.arguments?.getInt(Route.RunLog.ARG_RUN_NUMBER) ?: 0
+            RunLogScreen(
+                owner = owner,
+                name = name,
+                runId = runId,
+                runNumber = runNumber,
                 onBack = { navController.popBackStack() },
             )
         }

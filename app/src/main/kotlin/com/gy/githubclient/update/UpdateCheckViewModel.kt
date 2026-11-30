@@ -64,8 +64,16 @@ sealed class UpdateCheckUiState {
     ) : UpdateCheckUiState()
 
     data class Error(
-        val message: String,
+        val kind: UpdateErrorKind,
+        val detail: String? = null,
     ) : UpdateCheckUiState()
+}
+
+/** 更新流程错误的语义分类：ViewModel 只发类型，文案由界面层映射到字符串资源。 */
+enum class UpdateErrorKind {
+    CHECK_FAILED,
+    NO_APK_ASSET,
+    ENQUEUE_FAILED,
 }
 
 /**
@@ -115,7 +123,7 @@ class UpdateCheckViewModel(
                 outcome.fold(
                     onSuccess = ::toUiState,
                     onFailure = { throwable ->
-                        UpdateCheckUiState.Error(throwable.message ?: "检查失败，请稍后重试")
+                        UpdateCheckUiState.Error(UpdateErrorKind.CHECK_FAILED, throwable.message)
                     },
                 )
         }
@@ -163,7 +171,7 @@ class UpdateCheckViewModel(
     fun download(info: UpdateChecker.UpdateInfo) {
         val url =
             info.downloadUrl ?: run {
-                _uiState.value = UpdateCheckUiState.Error("该 Release 未附 APK 资产，请到 Release 页手动下载")
+                _uiState.value = UpdateCheckUiState.Error(UpdateErrorKind.NO_APK_ASSET)
                 return
             }
         viewModelScope.launch {
@@ -187,7 +195,7 @@ class UpdateCheckViewModel(
                     coordinator.markInstallRequested()
                     _uiState.value = UpdateCheckUiState.Queued(taskId, fileName)
                 }.onFailure { throwable ->
-                    _uiState.value = UpdateCheckUiState.Error(throwable.message ?: "入队失败，请稍后重试")
+                    _uiState.value = UpdateCheckUiState.Error(UpdateErrorKind.ENQUEUE_FAILED, throwable.message)
                 }
         }
     }

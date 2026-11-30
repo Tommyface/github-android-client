@@ -34,11 +34,11 @@ interface ProfileRepository {
      */
     suspend fun listNotifications(all: Boolean = false): NetworkResult<List<GitHubNotification>>
 
-    /** 标记单条通知线程已读；成功与否以 [NetworkResult] 表达。 */
-    suspend fun markThreadRead(threadId: Long): NetworkResult<Unit>
+    /** 标记单条通知线程已读；写操作，成功与否以 [MutationResult] 表达。 */
+    suspend fun markThreadRead(threadId: Long): MutationResult<Unit>
 
     /** 一键全部标记已读（githup 通知批量处理等价能力）：PUT /notifications。 */
-    suspend fun markAllNotificationsRead(): NetworkResult<Unit>
+    suspend fun markAllNotificationsRead(): MutationResult<Unit>
 
     /** 拉取用户公开动态事件（v0.10.0 N4）。 */
     suspend fun listUserEvents(login: String): NetworkResult<List<UserEvent>>

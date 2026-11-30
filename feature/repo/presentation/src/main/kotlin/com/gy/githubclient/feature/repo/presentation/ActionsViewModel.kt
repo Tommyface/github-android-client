@@ -22,7 +22,7 @@ data class ActionsUiState(
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val page: Int = 1,
-    val error: String? = null,
+    val error: ActionsError? = null,
 )
 
 /** Actions workflow run 只读 ViewModel（v0.14.0 A3）。 */
@@ -78,7 +78,7 @@ class ActionsViewModel(
                 is NetworkResult.Failure ->
                     _uiState.value =
                         _uiState.value.copy(
-                            error = "Actions 列表加载失败：${result.error}",
+                            error = ActionsError(cause = result.error.toRepoError()),
                             isLoading = false,
                             isLoadingMore = false,
                         )

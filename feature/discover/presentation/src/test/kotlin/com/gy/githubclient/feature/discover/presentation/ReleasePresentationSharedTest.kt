@@ -56,9 +56,13 @@ class ReleasePresentationSharedTest {
     }
 
     @Test
-    fun errorMessagesAreChineseAndSpecific() {
-        assertTrue(discoverErrorMessage(ApiError.Unauthorized).contains("重新登录"))
-        assertTrue(discoverErrorMessage(ApiError.NotFound).contains("未找到"))
-        assertTrue(discoverErrorMessage(ApiError.Http(500, "Server Error")).contains("500"))
+    fun errorMessagesAreSemanticKinds() {
+        assertEquals(DiscoverError.Unauthorized, discoverError(ApiError.Unauthorized))
+        assertEquals(DiscoverError.NotFound, discoverError(ApiError.NotFound))
+        assertEquals(DiscoverError.RateLimited, discoverError(ApiError.RateLimited(retryAfterSeconds = 0L)))
+        val http = discoverError(ApiError.Http(500, "Server Error"))
+        assertTrue(http is DiscoverError.Http && http.code == 500)
+        assertEquals(DiscoverError.Unknown, discoverError(ApiError.Unknown("boom")))
+        assertEquals(DiscoverError.Network("timeout"), discoverError(ApiError.Network("timeout")))
     }
 }

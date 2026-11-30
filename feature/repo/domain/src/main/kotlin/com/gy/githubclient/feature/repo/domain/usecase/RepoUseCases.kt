@@ -14,12 +14,14 @@ import com.gy.githubclient.feature.repo.domain.model.FileContent
 import com.gy.githubclient.feature.repo.domain.model.FileEntry
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
+import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.RepoTree
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
 import com.gy.githubclient.feature.repo.domain.model.WorkflowRunPage
 import com.gy.githubclient.feature.repo.domain.repository.RepoRepository
 import kotlinx.coroutines.flow.Flow
@@ -180,6 +182,33 @@ class ListWorkflowRunsUseCase(
         page: Int = 1,
         perPage: Int = 30,
     ): NetworkResult<WorkflowRunPage> = repository.listWorkflowRuns(owner, name, page, perPage)
+}
+
+/** 某 run 的 job 列表（v0.14.0 A5 日志读取前置，只读）。 */
+class ListRunJobsUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+        runId: Long,
+        page: Int = 1,
+        perPage: Int = 30,
+    ): NetworkResult<WorkflowJobPage> = repository.listRunJobs(owner, name, runId, page, perPage)
+}
+
+/**
+ * 某 job 的运行日志（v0.14.0 A5，只读）。
+ * 内容已在数据层出口脱敏；调用方拿到的任何凭据/token 形态文本都已被打码。
+ */
+class GetRunJobLogUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+        jobId: Long,
+    ): NetworkResult<JobLog> = repository.getJobLog(owner, name, jobId)
 }
 
 /** 获取某文件的提交历史（v0.14.0 A4 降级，只读）。 */

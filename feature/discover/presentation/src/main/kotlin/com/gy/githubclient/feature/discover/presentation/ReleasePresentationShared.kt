@@ -34,13 +34,16 @@ internal fun buildAssetDownloadRequest(
         expectedSha256 = asset.sha256,
     )
 
-/** 网络错误 → 中文文案（发现页与多版本列表页共用）。 */
-internal fun discoverErrorMessage(error: ApiError): String =
+/**
+ * 网络错误 → 语义化分类（发现页与多版本列表页共用）。
+ * 与 [DiscoverError] 同一约定：ViewModel 只说"发生了什么"，文案由界面 strings.xml 映射。
+ */
+internal fun discoverError(error: ApiError): DiscoverError =
     when (error) {
-        ApiError.Unauthorized -> "登录已失效，请重新登录"
-        is ApiError.RateLimited -> "请求太频繁，已触发 API 限流，请稍后再试"
-        ApiError.NotFound -> "未找到资源"
-        is ApiError.Network -> "网络错误：${error.cause}"
-        is ApiError.Http -> "请求失败（${error.code}）"
-        is ApiError.Unknown -> "未知错误：${error.message}"
+        ApiError.Unauthorized -> DiscoverError.Unauthorized
+        is ApiError.RateLimited -> DiscoverError.RateLimited
+        ApiError.NotFound -> DiscoverError.NotFound
+        is ApiError.Network -> DiscoverError.Network(error.cause)
+        is ApiError.Http -> DiscoverError.Http(error.code)
+        is ApiError.Unknown -> DiscoverError.Unknown
     }

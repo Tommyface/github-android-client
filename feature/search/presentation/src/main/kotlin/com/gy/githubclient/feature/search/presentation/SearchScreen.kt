@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,7 +64,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<SearchMessage?>(null) }
     val frost = LocalFrostColors.current
     val insets = LocalFrostContentInsets.current
 
@@ -87,10 +88,16 @@ fun SearchScreen(
         verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap),
     ) {
         item(key = "search-field") {
+            // placeholder 参数不是 composable 上下文，先在这里取好文案。
+            val placeholder =
+                stringResource(
+                    R.string.search_placeholder,
+                    stringResource(uiState.type.labelRes()),
+                )
             FrostSearchField(
                 value = uiState.term,
                 onValueChange = viewModel::onTermChange,
-                placeholder = "搜索 ${uiState.type.label}",
+                placeholder = placeholder,
             )
         }
 
@@ -106,7 +113,7 @@ fun SearchScreen(
                     FilterChip(
                         selected = uiState.type == type,
                         onClick = { viewModel.onTypeSelected(type) },
-                        label = { Text(type.label, style = MaterialTheme.typography.labelMedium) },
+                        label = { Text(stringResource(type.labelRes()), style = MaterialTheme.typography.labelMedium) },
                         colors =
                             FilterChipDefaults.filterChipColors(
                                 containerColor = frost.fill(FrostLevel.L2),
@@ -119,10 +126,10 @@ fun SearchScreen(
             }
         }
 
-        message?.let { text ->
+        message?.let { msg ->
             item(key = "search-message") {
                 Text(
-                    text = text,
+                    text = msg.asText(),
                     style = MaterialTheme.typography.bodySmall,
                     color = frost.primaryInk,
                 )
@@ -149,7 +156,7 @@ private fun LazyListScope.searchResults(
 ) {
     when {
         uiState.term.isBlank() -> {
-            item(key = "search-hint") { NoticeBlock("输入关键字开始搜索") }
+            item(key = "search-hint") { NoticeBlock(stringResource(R.string.hint_enter_keyword)) }
         }
 
         uiState.isSearching && uiState.hits.isEmpty() -> {
@@ -157,13 +164,13 @@ private fun LazyListScope.searchResults(
         }
 
         uiState.hasSearched && uiState.hits.isEmpty() && !uiState.isSearching -> {
-            item(key = "search-empty") { NoticeBlock("没有找到结果") }
+            item(key = "search-empty") { NoticeBlock(stringResource(R.string.empty_results)) }
         }
 
         else -> {
             item(key = "search-count") {
                 Text(
-                    text = "共 ${uiState.totalCount} 条结果",
+                    text = stringResource(R.string.result_count, uiState.totalCount),
                     style = MaterialTheme.typography.labelMedium,
                     color = LocalFrostColors.current.textSecondary,
                 )
@@ -207,7 +214,7 @@ private fun LazyListScope.searchResults(
                             onClick = onLoadMore,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.textButtonColors(contentColor = frost.primaryInk),
-                        ) { Text("加载更多") }
+                        ) { Text(stringResource(R.string.load_more)) }
                     }
                 }
             }
@@ -246,7 +253,7 @@ private fun DetectedLinkCard(
 
     FrostCard {
         Text(
-            text = "识别到 GitHub 链接",
+            text = stringResource(R.string.detected_link_title),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
             color = frost.primaryInk,
         )
@@ -320,7 +327,7 @@ private fun HitCard(
                         enabled = !it.starred,
                         colors = ButtonDefaults.textButtonColors(contentColor = frost.primaryInk),
                     ) {
-                        Text(if (it.starred) "已收藏" else "★ 收藏")
+                        Text(stringResource(if (it.starred) R.string.star_done else R.string.star_action))
                     }
                 }
                 followAction?.let {
@@ -329,11 +336,13 @@ private fun HitCard(
                         colors = ButtonDefaults.textButtonColors(contentColor = frost.primaryInk),
                     ) {
                         Text(
-                            when (it.following) {
-                                true -> "取消关注"
-                                false -> "关注"
-                                null -> "关注 / 查看状态"
-                            },
+                            stringResource(
+                                when (it.following) {
+                                    true -> R.string.unfollow
+                                    false -> R.string.follow
+                                    null -> R.string.follow_check_status
+                                },
+                            ),
                         )
                     }
                 }
@@ -342,48 +351,96 @@ private fun HitCard(
     }
 }
 
-private val SearchType.label: String
-    get() =
-        when (this) {
-            SearchType.REPOSITORY -> "仓库"
-            SearchType.CODE -> "代码"
-            SearchType.ISSUE -> "Issue"
-            SearchType.USER -> "用户"
-            SearchType.COMMIT -> "提交"
-        }
+/** 类别 chip 的文案资源（返回 resId，便于在 composable 外选择）。 */
+internal fun SearchType.labelRes(): Int =
+    when (this) {
+        SearchType.REPOSITORY -> R.string.type_repository
+        SearchType.CODE -> R.string.type_code
+        SearchType.ISSUE -> R.string.type_issue
+        SearchType.USER -> R.string.type_user
+        SearchType.COMMIT -> R.string.type_commit
+    }
 
-/** 链接目标的中文描述（搜索页链接卡片展示用）。 */
+/** 链接目标的描述文案（搜索页链接卡片展示用）。 */
+@Composable
 internal fun GitHubLinkTarget.displayName(): String =
     when (this) {
-        is GitHubLinkTarget.Repository -> "仓库 $owner/$repo"
-        is GitHubLinkTarget.Files -> "文件浏览 $owner/$repo · $ref"
+        is GitHubLinkTarget.Repository -> stringResource(R.string.link_target_repository, "$owner/$repo")
+        is GitHubLinkTarget.Files -> stringResource(R.string.link_target_files, "$owner/$repo", ref)
         is GitHubLinkTarget.Releases -> releaseDisplayName(this)
         is GitHubLinkTarget.Commits -> commitsDisplayName(this)
-        is GitHubLinkTarget.Actions -> "Actions $owner/$repo"
-        GitHubLinkTarget.Notifications -> "通知中心"
-        GitHubLinkTarget.Trending -> "Trending（无应用内页面）"
-        GitHubLinkTarget.Gists -> "我的 Gist 列表"
-        GitHubLinkTarget.Home -> "GitHub 首页（无应用内页面）"
-        is GitHubLinkTarget.Download -> "下载 $fileName"
-        is GitHubLinkTarget.External -> "外部页面（无应用内页面）"
+        is GitHubLinkTarget.Actions -> stringResource(R.string.link_target_actions, "$owner/$repo")
+        GitHubLinkTarget.Notifications -> stringResource(R.string.link_target_notifications)
+        GitHubLinkTarget.Trending -> stringResource(R.string.link_target_trending)
+        GitHubLinkTarget.Gists -> stringResource(R.string.link_target_gists)
+        GitHubLinkTarget.Home -> stringResource(R.string.link_target_home)
+        is GitHubLinkTarget.Download -> stringResource(R.string.link_target_download, fileName)
+        is GitHubLinkTarget.External -> stringResource(R.string.link_target_external)
     }
 
+@Composable
 private fun releaseDisplayName(target: GitHubLinkTarget.Releases): String =
-    if (target.tag != null) {
-        "Release ${target.owner}/${target.repo} · ${target.tag}"
-    } else {
-        "Releases ${target.owner}/${target.repo}"
+    when (val tag = target.tag) {
+        null -> stringResource(R.string.link_target_releases, "${target.owner}/${target.repo}")
+        else -> stringResource(R.string.link_target_release_tag, "${target.owner}/${target.repo}", tag.toString())
     }
 
+@Composable
 private fun commitsDisplayName(target: GitHubLinkTarget.Commits): String {
-    val suffix = target.ref?.let { " · $it" }.orEmpty()
-    return "提交历史 ${target.owner}/${target.repo}$suffix"
+    val subject = "${target.owner}/${target.repo}" + target.ref?.let { " · $it" }.orEmpty()
+    return stringResource(R.string.link_target_commits, subject)
 }
 
 /** 链接卡片主按钮文案：站内页面才进路由，其余明确交给浏览器/下载队列。 */
+@Composable
 internal fun GitHubLinkTarget.actionLabel(): String =
     when (this) {
-        is GitHubLinkTarget.Download -> "加入下载队列"
-        is GitHubLinkTarget.External, GitHubLinkTarget.Trending, GitHubLinkTarget.Home -> "用浏览器打开"
-        else -> "在应用内打开"
+        is GitHubLinkTarget.Download -> stringResource(R.string.action_enqueue_download)
+        is GitHubLinkTarget.External, GitHubLinkTarget.Trending, GitHubLinkTarget.Home -> stringResource(R.string.action_open_in_browser)
+        else -> stringResource(R.string.action_open_in_app)
     }
+
+/**
+ * 语义消息 → 文案（界面层负责"怎么说"）。
+ */
+@Composable
+private fun SearchMessage.asText(): String =
+    when (this) {
+        is SearchMessage.Starred -> stringResource(R.string.msg_starred, fullName)
+        is SearchMessage.AlreadyStarred -> stringResource(R.string.msg_already_starred, fullName)
+        is SearchMessage.AlreadyFollowing -> stringResource(R.string.msg_already_following, login)
+        is SearchMessage.FollowChanged ->
+            stringResource(if (following) R.string.msg_followed else R.string.msg_unfollowed, login)
+
+        is SearchMessage.Error -> errorText()
+    }
+
+@Composable
+private fun SearchMessage.Error.errorText(): String =
+    when (context) {
+        SearchMessage.Error.Context.SEARCH -> searchErrorText()
+        SearchMessage.Error.Context.STAR -> starErrorText()
+    }
+
+@Composable
+private fun SearchMessage.Error.searchErrorText(): String =
+    when (kind) {
+        SearchMessage.Error.Kind.UNAUTHORIZED -> stringResource(R.string.error_search_unauthorized)
+        SearchMessage.Error.Kind.RATE_LIMITED -> stringResource(R.string.error_search_rate_limited)
+        SearchMessage.Error.Kind.NOT_FOUND -> stringResource(R.string.error_search_not_found)
+        SearchMessage.Error.Kind.FORBIDDEN -> stringResource(R.string.error_search_forbidden)
+        SearchMessage.Error.Kind.HTTP ->
+            if (code == 403) {
+                stringResource(R.string.error_search_forbidden_403)
+            } else {
+                stringResource(R.string.error_search_http, code ?: 0)
+            }
+        SearchMessage.Error.Kind.CONFLICT -> stringResource(R.string.error_search_conflict)
+        SearchMessage.Error.Kind.VALIDATION -> stringResource(R.string.error_search_validation)
+        SearchMessage.Error.Kind.NETWORK -> stringResource(R.string.error_network, detail.orEmpty())
+        SearchMessage.Error.Kind.UNKNOWN -> stringResource(R.string.error_unknown, detail.orEmpty())
+    }
+
+@Composable
+private fun SearchMessage.Error.starErrorText(): String =
+    stringResource(R.string.error_star_http, code ?: 0)

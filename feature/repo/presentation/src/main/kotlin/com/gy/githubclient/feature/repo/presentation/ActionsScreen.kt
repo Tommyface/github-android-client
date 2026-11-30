@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ fun ActionsScreen(
     owner: String,
     name: String,
     onBack: () -> Unit = {},
+    onOpenRunLog: (runId: Long, runNumber: Int) -> Unit = { _, _ -> },
     viewModel: ActionsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,7 +55,7 @@ fun ActionsScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
             Text("$owner/$name · Actions", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         }
 
@@ -64,8 +66,12 @@ fun ActionsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { viewModel.dismissError() }) { Text("关闭") }
+                    Text(
+                        stringResource(R.string.actions_load_failed, error.cause.asText()),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { viewModel.dismissError() }) { Text(stringResource(R.string.repo_common_close)) }
                 }
             }
         }
@@ -83,13 +89,18 @@ fun ActionsScreen(
             if (!uiState.isLoading && uiState.runs.isEmpty() && uiState.error == null) {
                 item {
                     Text(
-                        "该仓库暂无 Actions 运行记录。",
+                        stringResource(R.string.actions_empty_runs),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalFrostColors.current.textTertiary,
                     )
                 }
             }
             items(uiState.runs, key = { it.id }) { run ->
+                // 说明文字先在组合期取好：semantics 的 lambda 不是 composable 上下文。
+                val openRunDescription = stringResource(R.string.actions_open_run_desc, run.runNumber, run.name)
+                val viewLogDescription = stringResource(R.string.actions_view_log_desc, run.runNumber, run.name)
+                val statusText = stringResource(runStatusLabelRes(run.normalizedStatus))
+                val conclusionText = stringResource(checkConclusionLabelRes(run.normalizedConclusion))
                 FrostCard(
                     onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(run.htmlUrl)))
@@ -100,14 +111,11 @@ fun ActionsScreen(
                             .padding(12.dp)
                             // 这张卡片的动作是"在浏览器打开"，正文里没有这句，
                             // 读屏用户需要被明确告知点了会发生什么。
-                            .semantics {
-                                contentDescription =
-                                    "在浏览器中打开第 ${run.runNumber} 次运行 ${run.name}"
-                            },
+                            .semantics { contentDescription = openRunDescription },
                     ) {
                         Text("#${run.runNumber} ${run.name}", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${runStatusLabel(run.normalizedStatus)} · ${conclusionLabel(run.normalizedConclusion)} · ${run.event}",
+                            "$statusText · $conclusionText · ${run.event}",
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalFrostColors.current.textTertiary,
                         )
@@ -116,6 +124,14 @@ fun ActionsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalFrostColors.current.textTertiary,
                         )
+                        // 日志入口：进 RunLogScreen，按需拉取已脱敏的 job 日志。
+                        TextButton(
+                            onClick = { onOpenRunLog(run.id, run.runNumber) },
+                            modifier =
+                                Modifier.semantics { contentDescription = viewLogDescription },
+                        ) {
+                            Text(stringResource(R.string.actions_view_log))
+                        }
                     }
                 }
             }
@@ -126,19 +142,18 @@ fun ActionsScreen(
                         enabled = !uiState.isLoadingMore,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (uiState.isLoadingMore) "加载中…" else "加载更多")
+                        Text(
+                            stringResource(
+                                if (uiState.isLoadingMore) {
+                                    R.string.repo_common_loading_more
+                                } else {
+                                    R.string.repo_common_load_more
+                                },
+                            ),
+                        )
                     }
                 }
             }
         }
     }
 }
-
-/** run 状态中文标签（纯函数）。 */
-private fun runStatusLabel(status: com.gy.githubclient.feature.repo.domain.model.RunStatus): String =
-    when (status) {
-        com.gy.githubclient.feature.repo.domain.model.RunStatus.COMPLETED -> "已完成"
-        com.gy.githubclient.feature.repo.domain.model.RunStatus.IN_PROGRESS -> "进行中"
-        com.gy.githubclient.feature.repo.domain.model.RunStatus.QUEUED -> "排队中"
-        com.gy.githubclient.feature.repo.domain.model.RunStatus.UNKNOWN -> "未知"
-    }

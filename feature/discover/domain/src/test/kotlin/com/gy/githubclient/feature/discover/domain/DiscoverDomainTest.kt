@@ -55,6 +55,16 @@ class DiscoverDomainTest {
                 perPage: Int,
             ): NetworkResult<List<TagInfo>> = NetworkResult.Success(listOf(TagInfo("v1", "abc12345")))
 
+            override suspend fun createRelease(
+                owner: String,
+                name: String,
+                params: com.gy.githubclient.feature.discover.domain.model.CreateReleaseParams,
+            ): com.gy.githubclient.core.mutation.MutationResult<com.gy.githubclient.feature.discover.domain.model.CreatedRelease> =
+                com.gy.githubclient.core.mutation.MutationResult.Success(
+                    com.gy.githubclient.feature.discover.domain.model
+                        .CreatedRelease(params.tag, "", params.prerelease),
+                )
+
             override fun resolveDownloadLink(assetUrl: String) =
                 MirrorDownloadLink(
                     originalUrl = assetUrl,

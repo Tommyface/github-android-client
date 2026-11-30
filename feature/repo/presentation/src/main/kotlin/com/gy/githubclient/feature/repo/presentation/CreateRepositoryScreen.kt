@@ -27,8 +27,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -43,6 +49,7 @@ fun CreateRepositoryScreen(
     viewModel: CreateRepositoryViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val frost = LocalFrostColors.current
 
     LaunchedEffect(uiState.createdFullName) {
         uiState.createdFullName?.let(onCreated)
@@ -53,11 +60,15 @@ fun CreateRepositoryScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(FrostDimens.PagePadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(stringResource(R.string.create_repo_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.create_repo_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = frost.textPrimary,
+            )
         }
         Spacer(Modifier.height(8.dp))
 
@@ -69,7 +80,13 @@ fun CreateRepositoryScreen(
             singleLine = true,
             isError = uiState.nameError != null,
             supportingText = {
-                uiState.nameError?.let { reason -> Text(reason.asMessage()) }
+                uiState.nameError?.let { reason ->
+                    Text(
+                        reason.asMessage(),
+                        // 校验错误加 liveRegion，读屏在出错时主动播报。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -81,7 +98,12 @@ fun CreateRepositoryScreen(
             label = { Text(stringResource(R.string.create_repo_description_label)) },
             isError = uiState.descriptionError != null,
             supportingText = {
-                uiState.descriptionError?.let { reason -> Text(reason.asMessage()) }
+                uiState.descriptionError?.let { reason ->
+                    Text(
+                        reason.asMessage(),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -91,11 +113,22 @@ fun CreateRepositoryScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Switch(checked = uiState.isPrivate, onCheckedChange = viewModel::onPrivateChange)
+            val privateSwitchDesc = stringResource(R.string.write_private_repo_switch)
+            // Switch 自身没有文字，读屏时必须说明它控制什么。
+            // stringResource 不能进 semantics lambda（非 composable 上下文，见交接报告 5.2），先在组合期取出。
+            Switch(
+                checked = uiState.isPrivate,
+                onCheckedChange = viewModel::onPrivateChange,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = privateSwitchDesc
+                    },
+            )
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.create_repo_private_label),
                 style = MaterialTheme.typography.bodyMedium,
+                color = frost.textSecondary,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -110,16 +143,23 @@ fun CreateRepositoryScreen(
 
         uiState.error?.let { error ->
             Spacer(Modifier.height(8.dp))
-            Text(error.asMessage(), color = MaterialTheme.colorScheme.error)
+            Text(
+                error.asMessage(),
+                color = frost.danger,
+                // 提交失败是关键状态更新：liveRegion 保证读屏播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             error.detailOrNull()?.let { detail ->
-                Text(detail, style = MaterialTheme.typography.labelSmall)
+                Text(detail, style = MaterialTheme.typography.labelSmall, color = frost.textSecondary)
             }
         }
         uiState.createdFullName?.let { fullName ->
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(R.string.create_repo_created, fullName),
-                color = MaterialTheme.colorScheme.primary,
+                color = frost.primaryInk,
+                // 创建成功也要播报，不能只靠视觉上的主色文字。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }

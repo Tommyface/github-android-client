@@ -9,12 +9,15 @@ import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.repo.domain.model.Branch
+import com.gy.githubclient.feature.repo.domain.model.CreatedIssue
 import com.gy.githubclient.feature.repo.domain.model.CreatedRepository
+import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.model.StarWeekEntry
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
 import com.gy.githubclient.feature.repo.domain.repository.RepoRepository
 import com.gy.githubclient.feature.repo.domain.usecase.GetFileContentUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListContentsUseCase
@@ -176,6 +179,57 @@ private class StubRepoRepository(
         contentBase64: String,
         message: String,
     ): MutationResult<Unit> = MutationResult.Success(Unit)
+
+    override suspend fun createIssue(
+        owner: String,
+        name: String,
+        title: String,
+        body: String?,
+    ): MutationResult<CreatedIssue> =
+        MutationResult.Success(CreatedIssue(number = 1, htmlUrl = "https://github.com/$owner/$name/issues/1"))
+
+    override suspend fun addIssueComment(
+        owner: String,
+        name: String,
+        number: Int,
+        body: String,
+    ): MutationResult<Unit> = MutationResult.Success(Unit)
+
+    override suspend fun setIssueState(
+        owner: String,
+        name: String,
+        number: Int,
+        close: Boolean,
+    ): MutationResult<Unit> = MutationResult.Success(Unit)
+
+    override suspend fun mergePullRequest(
+        owner: String,
+        name: String,
+        number: Int,
+        mergeMethod: com.gy.githubclient.feature.repo.domain.model.MergeMethod,
+    ): MutationResult<com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult> =
+        MutationResult.Success(
+            com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult(
+                merged = true,
+                sha = null,
+                htmlUrl = null,
+            ),
+        )
+
+    override suspend fun listRunJobs(
+        owner: String,
+        name: String,
+        runId: Long,
+        page: Int,
+        perPage: Int,
+    ): NetworkResult<WorkflowJobPage> =
+        NetworkResult.Success(WorkflowJobPage(jobs = emptyList(), hasMore = false))
+
+    override suspend fun getJobLog(
+        owner: String,
+        name: String,
+        jobId: Long,
+    ): NetworkResult<JobLog> = NetworkResult.Success(JobLog(jobId = jobId, content = ""))
 
     override suspend fun setStarred(
         owner: String,

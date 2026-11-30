@@ -7,19 +7,17 @@ package com.gy.githubclient.feature.profile.presentation
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,8 +27,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostCard
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.profile.domain.model.GistFile
 import com.gy.githubclient.feature.profile.domain.model.GistItem
 import org.koin.androidx.compose.koinViewModel
@@ -43,32 +48,44 @@ fun GistScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val detail = uiState.detail
+    val frost = LocalFrostColors.current
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = if (detail != null) viewModel::closeDetail else onBack) {
-                Text(if (detail != null) "← 返回列表" else "← 返回")
+                Text(stringResource(if (detail != null) R.string.back_to_list else R.string.back))
             }
-            Text("我的 Gist", style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.gist_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = frost.textPrimary,
+            )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(FrostDimens.SectionGap))
         if (uiState.isLoading) {
             CircularProgressIndicator()
         }
-        uiState.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        uiState.message?.let {
+            Text(
+                it.asText(),
+                color = frost.danger,
+                // 错误信息加 liveRegion，加载失败时读屏主动播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         if (detail != null) {
             GistDetailView(gist = detail)
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(uiState.gists, key = { it.id }) { gist ->
                     GistRow(gist = gist, onClick = { viewModel.openDetail(gist.id) })
                 }
                 item {
                     Text(
-                        "数据来源：GitHub REST /users/{login}/gists（只读）。文件正文在打开单条时按 /gists/{id} 加载。",
+                        stringResource(R.string.gist_source_note),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = frost.textTertiary,
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 }
@@ -82,32 +99,36 @@ private fun GistRow(
     gist: GistItem,
     onClick: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable(onClick = onClick)) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                gist.description?.takeIf { it.isNotBlank() } ?: (gist.primaryFile?.filename ?: "未命名 Gist"),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val meta = listOfNotNull(gist.primaryLanguage, "${gist.files.size} 个文件").joinToString(" · ")
-            Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    val frost = LocalFrostColors.current
+    FrostCard(onClick = onClick) {
+        val title = gist.description?.takeIf { it.isNotBlank() } ?: (gist.primaryFile?.filename ?: stringResource(R.string.gist_unnamed))
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = frost.textPrimary,
+        )
+        val meta = listOfNotNull(gist.primaryLanguage, stringResource(R.string.gist_files_count, gist.files.size)).joinToString(" · ")
+        Text(meta, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
     }
 }
 
 @Composable
 private fun GistDetailView(gist: GistItem) {
     val context = LocalContext.current
+    val frost = LocalFrostColors.current
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(
-            gist.description?.takeIf { it.isNotBlank() } ?: "未命名 Gist",
+            gist.description?.takeIf { it.isNotBlank() } ?: stringResource(R.string.gist_unnamed),
             style = MaterialTheme.typography.titleMedium,
+            color = frost.textPrimary,
         )
+        val visibility = stringResource(if (gist.isPublic) R.string.gist_visibility_public else R.string.gist_visibility_private)
         Text(
-            "@${gist.ownerLogin} · ${if (gist.isPublic) "公开" else "私密"}",
+            stringResource(R.string.gist_owner_visibility, gist.ownerLogin, visibility),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = frost.textTertiary,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(FrostDimens.SectionGap))
         gist.files.forEach { file ->
             GistFileView(file = file)
             Spacer(Modifier.height(8.dp))
@@ -119,32 +140,55 @@ private fun GistDetailView(gist: GistItem) {
                 }
             },
         ) {
-            Text("在浏览器查看 Gist")
+            Text(stringResource(R.string.gist_view_in_browser))
         }
     }
 }
 
 @Composable
 private fun GistFileView(file: GistFile) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                file.filename,
-                style = MaterialTheme.typography.titleSmall,
-            )
-            val meta = listOfNotNull(file.language, file.type, "${file.size} B").joinToString(" · ")
-            Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            when {
-                file.truncated ->
-                    Text(
-                        "文件过大，正文已截断；请在浏览器查看完整内容。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                file.hasContent -> Text(file.content.orEmpty(), style = MaterialTheme.typography.bodySmall)
-                else -> Text("列表端点未返回正文，请稍后重试或到浏览器查看。", style = MaterialTheme.typography.bodySmall)
-            }
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Text(
+            file.filename,
+            style = MaterialTheme.typography.titleSmall,
+            color = frost.textPrimary,
+        )
+        val meta = listOfNotNull(file.language, file.type, "${file.size} B").joinToString(" · ")
+        Text(meta, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
+        Spacer(Modifier.height(8.dp))
+        when {
+            file.truncated ->
+                Text(
+                    stringResource(R.string.gist_truncated),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textSecondary,
+                )
+            file.hasContent ->
+                Text(
+                    file.content.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textPrimary,
+                )
+            else -> Text(stringResource(R.string.gist_no_content), style = MaterialTheme.typography.bodySmall, color = frost.textSecondary)
         }
     }
 }
+
+/**
+ * 语义消息 → 文案（界面层负责"怎么说"）。
+ */
+@Composable
+private fun GistMessage.asText(): String =
+    when (this) {
+        is GistMessage.NoProfile -> stringResource(R.string.no_profile)
+        is GistMessage.Error ->
+            when (kind) {
+                GistErrorKind.UNAUTHORIZED -> stringResource(R.string.error_unauthorized)
+                GistErrorKind.RATE_LIMITED -> stringResource(R.string.error_rate_limited)
+                GistErrorKind.NOT_FOUND -> stringResource(R.string.error_not_found)
+                GistErrorKind.NETWORK -> stringResource(R.string.error_network, detail.orEmpty())
+                GistErrorKind.HTTP -> stringResource(R.string.error_http, code ?: 0)
+                GistErrorKind.UNKNOWN -> stringResource(R.string.error_unknown_detail, detail.orEmpty())
+            }
+    }

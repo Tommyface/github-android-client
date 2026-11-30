@@ -16,24 +16,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +44,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -48,6 +54,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.gy.githubclient.core.presentation.components.DangerConfirmRequest
+import com.gy.githubclient.core.presentation.components.DangerConfirmSheet
+import com.gy.githubclient.core.presentation.theme.FrostCard
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.FrostLevel
+import com.gy.githubclient.core.presentation.theme.FrostSurface
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.repo.domain.model.CheckConclusion
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
@@ -55,6 +68,7 @@ import com.gy.githubclient.feature.repo.domain.model.ForkItem
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
+import com.gy.githubclient.feature.repo.domain.model.MergeMethod
 import com.gy.githubclient.feature.repo.domain.model.Milestone
 import com.gy.githubclient.feature.repo.domain.model.RepoLabel
 import com.gy.githubclient.feature.repo.domain.model.Repository
@@ -93,6 +107,7 @@ fun RepoDetailScreen(
     val milestones by viewModel.milestones.collectAsStateWithLifecycle()
     val forks by viewModel.forks.collectAsStateWithLifecycle()
     val forksTruncated by viewModel.forksTruncated.collectAsStateWithLifecycle()
+    val frost = LocalFrostColors.current
 
     LaunchedEffect(owner, name) {
         viewModel.openDetail(owner, name)
@@ -100,11 +115,11 @@ fun RepoDetailScreen(
 
     // 单一 LazyColumn：任意高度内容（README/分支）均完整渲染，不发生 Column 嵌套截断（v0.5.1 教训）。
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Button(onClick = onBack) { Text("返回") }
+            Button(onClick = onBack) { Text(stringResource(R.string.repo_detail_back)) }
         }
 
         if (repo == null) {
@@ -123,45 +138,55 @@ fun RepoDetailScreen(
 
         item {
             Column {
-                Text(current.fullName, style = MaterialTheme.typography.headlineSmall)
+                Text(current.fullName, style = MaterialTheme.typography.headlineSmall, color = frost.textPrimary)
                 current.description?.let {
                     Spacer(Modifier.height(4.dp))
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = frost.textSecondary)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("★ ${current.stargazersCount}", style = MaterialTheme.typography.labelLarge)
-                    Text("⑂ ${current.forksCount}", style = MaterialTheme.typography.labelLarge)
-                    Text("Issues ${current.openIssuesCount}", style = MaterialTheme.typography.labelLarge)
+                    Text("★ ${current.stargazersCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
+                    Text("⑂ ${current.forksCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
+                    Text("Issues ${current.openIssuesCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("默认分支：${current.defaultBranch}", style = MaterialTheme.typography.bodySmall)
-                current.language?.let { Text("语言：$it", style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    stringResource(R.string.repo_detail_default_branch, current.defaultBranch),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textSecondary,
+                )
+                current.language?.let {
+                    Text(
+                        stringResource(R.string.repo_detail_language, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textSecondary,
+                    )
+                }
             }
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { viewModel.toggleStar(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (current.isStarred) "取消 Star" else "Star 这个仓库")
+                    Text(stringResource(if (current.isStarred) R.string.repo_detail_unstar else R.string.repo_detail_star))
                 }
                 Button(onClick = { viewModel.fork(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (current.isFork) "这是一个 Fork" else "Fork 到我的账号")
+                    Text(stringResource(if (current.isFork) R.string.repo_detail_is_fork else R.string.repo_detail_fork))
                 }
                 OutlinedButton(onClick = { viewModel.downloadZip(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("⬇ 下载 ZIP（$selectedRef）")
+                    Text(stringResource(R.string.repo_detail_download_zip, selectedRef))
                 }
                 OutlinedButton(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) {
                     Text("📦 Releases / Tags")
                 }
                 OutlinedButton(onClick = { onOpenFiles(selectedRef) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("📂 浏览文件（$selectedRef）")
+                    Text(stringResource(R.string.repo_detail_browse_files, selectedRef))
                 }
                 OutlinedButton(onClick = onOpenCommits, modifier = Modifier.fillMaxWidth()) {
-                    Text("🕘 提交历史 / Diff")
+                    Text(stringResource(R.string.repo_detail_commits))
                 }
                 OutlinedButton(onClick = onOpenActions, modifier = Modifier.fillMaxWidth()) {
-                    Text("⚙ Actions 运行记录")
+                    Text(stringResource(R.string.repo_detail_actions))
                 }
                 OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.repo_settings_entry))
@@ -206,16 +231,20 @@ fun RepoDetailScreen(
 
         item {
             IssueSection(
+                owner = owner,
+                name = name,
                 issues = issues,
                 truncated = issuesTruncated,
                 detail = issueDetail,
                 onOpenIssue = { viewModel.openIssue(it) },
                 onCloseIssue = { viewModel.closeIssue() },
+                onRefreshIssues = { viewModel.refreshIssues() },
+                onReloadIssueDetail = { viewModel.openIssue(it) },
             )
         }
 
         item {
-            Text("README", style = MaterialTheme.typography.titleMedium)
+            Text("README", style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
         }
 
         when (readmeState) {
@@ -233,9 +262,9 @@ fun RepoDetailScreen(
             ReadmeUiState.NotAvailable -> {
                 item {
                     Text(
-                        "该仓库未提供 README",
+                        stringResource(R.string.repo_detail_no_readme),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = frost.textTertiary,
                     )
                 }
             }
@@ -258,30 +287,37 @@ fun RepoDetailScreen(
         }
 
         item {
-            Text("分支（${branches.size}）· 点击切换当前分支", style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.repo_detail_branches_title, branches.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = frost.textPrimary,
+            )
         }
         items(branches, key = { "branch_${it.name}" }) { branch ->
             val isSelected = branch.name == selectedRef
-            Card(
+            FrostSurface(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable { viewModel.selectBranch(branch.name) },
-                colors =
-                    if (isSelected) {
-                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                    } else {
-                        CardDefaults.cardColors()
-                    },
+                        // 分支行整体可点，保证最小 48dp 触控高度并声明 Button 角色。
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.Button },
+                level = if (isSelected) FrostLevel.L3 else FrostLevel.L2,
+                onClick = { viewModel.selectBranch(branch.name) },
             ) {
-                Row(Modifier.padding(12.dp)) {
+                Row(Modifier.padding(horizontal = FrostDimens.CardPaddingH, vertical = 12.dp)) {
                     Text(
                         if (isSelected) "✓ ${branch.name}" else branch.name,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = if (isSelected) frost.primaryInk else frost.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
                     if (branch.isProtected) {
-                        Text("受保护", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            stringResource(R.string.repo_detail_protected),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textTertiary,
+                        )
                     }
                 }
             }
@@ -290,83 +326,416 @@ fun RepoDetailScreen(
 }
 
 /**
- * Issue / PR 只读区（v0.7.0 M11）：列表 + 点击展开详情/评论时间线。
- * 全部只读，不提供评论/关闭等写操作；正文复用 [renderInline] 轻量渲染。
+ * Issue / PR 区（v0.7.0 M11 列表 / 详情；3.1 写操作）：
+ * 列表 + 详情/评论时间线 + 新建 Issue / 评论 / 关闭（二次确认）/ 重开。
+ * 正文复用 [renderInline] 轻量渲染。
  *
  * [truncated] 为真表示分页已达页数上限、`Link` 头还有下一页：此时必须显式提示，不能假装看全。
  */
+@Suppress("LongParameterList")
 @Composable
 internal fun IssueSection(
+    owner: String,
+    name: String,
     issues: List<IssueItem>,
     truncated: Boolean,
     detail: IssueDetail?,
     onOpenIssue: (Int) -> Unit,
     onCloseIssue: () -> Unit,
+    onRefreshIssues: () -> Unit,
+    onReloadIssueDetail: (Int) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("Issues / PR（${issues.size}）", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            if (issues.isEmpty()) {
+    val frost = LocalFrostColors.current
+    val writeViewModel: IssueWriteViewModel =
+        org.koin.androidx.compose
+            .koinViewModel()
+    val writeState by writeViewModel.uiState.collectAsStateWithLifecycle()
+    // 合并方式选择对话框（本地 UI 状态：选好方式 → 进入二次确认）。
+    var showMergeMethodDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(writeState.success, writeState.mergeError) {
+        issueWriteRefreshEffect(writeState, detail, onRefreshIssues, onReloadIssueDetail)
+        if (writeState.success != null) writeViewModel.consumeSuccess()
+        if (writeState.mergeError != null) writeViewModel.consumeMergeError()
+    }
+
+    // PR 详情合并方式选择：先选 merge / squash / rebase，再进 DangerConfirmSheet 二次确认。
+    if (showMergeMethodDialog && detail != null) {
+        MergeMethodDialog(
+            selected = writeState.mergeMethod,
+            onSelect = { writeViewModel.onMergeMethodChange(it) },
+            onConfirm = {
+                showMergeMethodDialog = false
+                writeViewModel.requestMerge(detail.number)
+            },
+            onDismiss = { showMergeMethodDialog = false },
+        )
+    }
+
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "暂无 Issue / PR",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(R.string.repo_detail_issues_title, issues.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
-            } else {
-                issues.take(ISSUE_PREVIEW_LIMIT).forEach { issue ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenIssue(issue.number) }
-                                .padding(vertical = 6.dp),
-                    ) {
-                        Text(
-                            if (issue.isPullRequest) "⑂" else "◉",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.padding(start = 6.dp))
-                        Text(
-                            "#${issue.number} ${issue.title}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(issue.state, style = MaterialTheme.typography.labelSmall)
-                    }
+                OutlinedButton(onClick = { writeViewModel.showCreateForm() }) {
+                    Text(stringResource(R.string.issue_create_entry))
                 }
             }
+            Spacer(Modifier.height(4.dp))
 
-            if (truncated) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.repo_issues_truncated, issues.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            IssueWriteBanner(writeState)
+
+            IssueListBlock(
+                issues = issues,
+                truncated = truncated,
+                onOpenIssue = onOpenIssue,
+            )
 
             if (detail != null) {
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.material3.HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
-                IssueDetailView(detail = detail, onClose = onCloseIssue)
+                IssueDetailView(
+                    detail = detail,
+                    onClose = onCloseIssue,
+                    onComment = { writeViewModel.showCommentForm() },
+                    onRequestCloseIssue = { writeViewModel.requestClose(detail.number) },
+                    onReopenIssue = { writeViewModel.reopenIssue(owner, name, detail.number) },
+                    onRequestMerge = { showMergeMethodDialog = true },
+                )
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · issues / comments（只读）",
+                stringResource(R.string.repo_detail_issues_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
+        }
+    }
+
+    // 新建 Issue 表单。
+    if (writeState.showCreateForm) {
+        CreateIssueDialog(
+            writeState = writeState,
+            onTitleChange = writeViewModel::onTitleChange,
+            onBodyChange = writeViewModel::onBodyChange,
+            onDismiss = writeViewModel::dismissCreateForm,
+            onSubmit = { writeViewModel.submitCreateIssue(owner, name) },
+        )
+    }
+
+    // 评论表单（挂当前展开的 Issue / PR 详情）。
+    if (writeState.showCommentForm && detail != null) {
+        CommentIssueDialog(
+            writeState = writeState,
+            onCommentChange = writeViewModel::onCommentChange,
+            onDismiss = writeViewModel::dismissCommentForm,
+            onSubmit = { writeViewModel.submitComment(owner, name, detail.number) },
+        )
+    }
+
+    // 关闭操作二次确认（DangerConfirmSheet；konsist 规则 8 要求危险操作挂载本组件）。
+    writeState.pendingCloseNumber?.let { pendingNumber ->
+        DangerConfirmSheet(
+            request =
+                DangerConfirmRequest(
+                    title = stringResource(R.string.issue_close_confirm_title),
+                    consequences = stringResource(R.string.issue_close_confirm_body, pendingNumber),
+                    confirmLabel = stringResource(R.string.issue_close_confirm_confirm),
+                ),
+            onConfirm = {
+                writeViewModel.confirmCloseIssue(owner, name)
+                onRefreshIssues()
+            },
+            onDismiss = { writeViewModel.dismissClose() },
+        )
+    }
+
+    // 合并操作二次确认（3.2）：合并是危险操作（不可轻易撤回合并提交）。
+    writeState.pendingMergeNumber?.let { pendingNumber ->
+        DangerConfirmSheet(
+            request =
+                DangerConfirmRequest(
+                    title = stringResource(R.string.pr_merge_confirm_title),
+                    consequences =
+                        stringResource(
+                            R.string.pr_merge_confirm_body,
+                            pendingNumber,
+                            writeState.mergeMethod.asLabel(),
+                        ),
+                    confirmLabel = stringResource(R.string.pr_merge_confirm_confirm),
+                ),
+            onConfirm = {
+                writeViewModel.confirmMergePullRequest(owner, name)
+                onRefreshIssues()
+            },
+            onDismiss = { writeViewModel.dismissMerge() },
+        )
+    }
+}
+
+private fun issueWriteRefreshEffect(
+    writeState: IssueWriteUiState,
+    detail: IssueDetail?,
+    onRefreshIssues: () -> Unit,
+    onReloadIssueDetail: (Int) -> Unit,
+) {
+    // 写操作成功后刷新列表 / 详情。
+    when (writeState.success) {
+        WriteSuccessKind.ISSUE_CREATED -> onRefreshIssues()
+
+        WriteSuccessKind.ISSUE_COMMENTED -> detail?.let { onReloadIssueDetail(it.number) }
+
+        WriteSuccessKind.ISSUE_CLOSED, WriteSuccessKind.ISSUE_REOPENED -> {
+            onRefreshIssues()
+            detail?.let { onReloadIssueDetail(it.number) }
+        }
+
+        WriteSuccessKind.PR_MERGED -> {
+            onRefreshIssues()
+            detail?.let { onReloadIssueDetail(it.number) }
+        }
+
+        else -> Unit
+    }
+}
+
+@Composable
+private fun CreateIssueDialog(
+    writeState: IssueWriteUiState,
+    onTitleChange: (String) -> Unit,
+    onBodyChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.issue_create_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = writeState.title,
+                    onValueChange = onTitleChange,
+                    label = { Text(stringResource(R.string.issue_create_title_label)) },
+                    isError = writeState.titleError != null,
+                    supportingText = {
+                        writeState.titleError?.let {
+                            Text(it.asMessage(), color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = writeState.body,
+                    onValueChange = onBodyChange,
+                    label = { Text(stringResource(R.string.issue_create_body_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                )
+            }
+        },
+        confirmButton = {
+            Button(enabled = !writeState.submitting, onClick = onSubmit) {
+                Text(stringResource(R.string.issue_create_submit))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.repo_detail_collapse))
+            }
+        },
+    )
+}
+
+@Composable
+private fun CommentIssueDialog(
+    writeState: IssueWriteUiState,
+    onCommentChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.issue_comment_title)) },
+        text = {
+            OutlinedTextField(
+                value = writeState.comment,
+                onValueChange = onCommentChange,
+                label = { Text(stringResource(R.string.issue_comment_label)) },
+                isError = writeState.commentError != null,
+                supportingText = {
+                    writeState.commentError?.let {
+                        Text(it.asMessage(), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+            )
+        },
+        confirmButton = {
+            Button(enabled = !writeState.submitting, onClick = onSubmit) {
+                Text(stringResource(R.string.issue_comment_submit))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.repo_detail_collapse))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MergeMethodDialog(
+    selected: MergeMethod,
+    onSelect: (MergeMethod) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pr_merge_method_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MergeMethod.entries.forEach { method ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .semantics { role = Role.Button }
+                                .clickable { onSelect(method) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (method == selected) "✓ ${method.asLabel()}" else method.asLabel(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) { Text(stringResource(R.string.pr_merge_method_next)) }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.repo_detail_collapse))
+            }
+        },
+    )
+}
+
+@Composable
+private fun IssueWriteBanner(writeState: IssueWriteUiState) {
+    val frost = LocalFrostColors.current
+    writeState.error?.let { error ->
+        Text(
+            error.asMessage(),
+            style = MaterialTheme.typography.bodySmall,
+            color = frost.danger,
+        )
+        error.detailOrNull()?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
+        }
+    }
+    writeState.mergeError?.let { error ->
+        Text(
+            error.asMergeMessage(),
+            style = MaterialTheme.typography.bodySmall,
+            color = frost.danger,
+        )
+        error.detailOrNull()?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
+        }
+    }
+    writeState.success?.let { kind ->
+        val text =
+            when (kind) {
+                WriteSuccessKind.ISSUE_CREATED -> stringResource(R.string.issue_created)
+                WriteSuccessKind.ISSUE_COMMENTED -> stringResource(R.string.issue_comment_added)
+                WriteSuccessKind.ISSUE_CLOSED ->
+                    stringResource(R.string.issue_closed, writeState.lastChangedNumber)
+                WriteSuccessKind.ISSUE_REOPENED ->
+                    stringResource(R.string.issue_reopened, writeState.lastChangedNumber)
+                WriteSuccessKind.PR_MERGED ->
+                    stringResource(R.string.pr_merge_done, writeState.lastChangedNumber)
+                else -> ""
+            }
+        if (text.isNotEmpty()) {
+            Text(text, style = MaterialTheme.typography.bodySmall, color = frost.primaryInk)
         }
     }
 }
 
 @Composable
+private fun IssueListBlock(
+    issues: List<IssueItem>,
+    truncated: Boolean,
+    onOpenIssue: (Int) -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    if (issues.isEmpty()) {
+        Text(
+            stringResource(R.string.repo_detail_no_issues),
+            style = MaterialTheme.typography.bodySmall,
+            color = frost.textTertiary,
+        )
+    } else {
+        issues.take(ISSUE_PREVIEW_LIMIT).forEach { issue ->
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        // 触控目标不足 48dp 且读屏没有角色：补高度与 Button 语义，
+                        // 否则弱视/运动障碍用户难以精确点中这一行。
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.Button }
+                        .clickable(onClickLabel = stringResource(R.string.repo_detail_open_issue_desc)) {
+                            onOpenIssue(issue.number)
+                        }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (issue.isPullRequest) "⑂" else "◉",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.padding(start = 6.dp))
+                Text(
+                    "#${issue.number} ${issue.title}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(issue.state, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+
+    if (truncated) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.repo_issues_truncated, issues.size),
+            style = MaterialTheme.typography.labelSmall,
+            color = frost.danger,
+        )
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
 private fun IssueDetailView(
     detail: IssueDetail,
     onClose: () -> Unit,
+    onComment: () -> Unit,
+    onRequestCloseIssue: () -> Unit,
+    onReopenIssue: () -> Unit,
+    onRequestMerge: () -> Unit,
 ) {
+    val frost = LocalFrostColors.current
     Column {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
@@ -374,13 +743,31 @@ private fun IssueDetailView(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = onClose) { Text("收起") }
+            OutlinedButton(onClick = onComment) { Text(stringResource(R.string.issue_comment_entry)) }
+            OutlinedButton(onClick = onClose) { Text(stringResource(R.string.repo_detail_collapse)) }
         }
         Text(
             "${if (detail.isPullRequest) "PR" else "Issue"} · ${detail.state} · by ${detail.author}",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = frost.textTertiary,
         )
+        Spacer(Modifier.height(4.dp))
+        if (detail.state == "open") {
+            // 关闭是可逆但敏感的操作：不直接执行，先请求二次确认。
+            OutlinedButton(onClick = onRequestCloseIssue) {
+                Text(stringResource(R.string.issue_close_button), color = frost.danger)
+            }
+            // PR 专属：合并入口（3.2）——先选合并方式，再二次确认。
+            if (detail.isPullRequest) {
+                OutlinedButton(onClick = onRequestMerge) {
+                    Text(stringResource(R.string.pr_merge_button))
+                }
+            }
+        } else {
+            OutlinedButton(onClick = onReopenIssue) {
+                Text(stringResource(R.string.issue_reopen_button))
+            }
+        }
         detail.body?.let { body ->
             if (body.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
@@ -389,11 +776,9 @@ private fun IssueDetailView(
         }
         if (detail.comments.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("评论（${detail.comments.size}）", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.repo_detail_comments_title, detail.comments.size), style = MaterialTheme.typography.labelLarge)
             detail.comments.forEach { comment ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                ) {
+                FrostCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Column(Modifier.padding(8.dp)) {
                         Text("${comment.author} · ${comment.createdAt.orEmpty()}", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(2.dp))
@@ -419,29 +804,38 @@ private const val ISSUE_BODY_PREVIEW_CHARS = 2000
  */
 @Composable
 internal fun StarTrendCard(starHistory: StarHistory?) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("星标趋势（近 ${STAR_TREND_WEEKS} 周）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_star_trend_title, STAR_TREND_WEEKS), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             when {
                 starHistory == null ->
-                    Text("加载中…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.repo_detail_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textTertiary,
+                    )
 
                 starHistory.points.isEmpty() ->
-                    Text("该仓库暂无星标历史数据", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.repo_detail_no_star_history),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textTertiary,
+                    )
 
                 else -> {
                     val last = starHistory.currentTotal
-                    Text("当前 ★ $last（区间累计）", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.repo_detail_star_trend_last, last), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
                     StarTrendCanvas(points = starHistory.points)
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · stargazers/history（按周增量累加）",
+                stringResource(R.string.repo_detail_star_trend_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -456,23 +850,31 @@ internal fun CheckCard(
     overview: CheckOverview?,
     ref: String,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("CI 检查状态（$ref）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_checks_title, ref), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             when {
                 overview == null ->
-                    Text("加载中…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.repo_detail_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textTertiary,
+                    )
 
                 overview.isEmpty ->
                     Text(
-                        "该分支暂无 CI 检查记录",
+                        stringResource(R.string.repo_detail_no_checks),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = frost.textTertiary,
                     )
 
                 else -> {
-                    Text("总体：${conclusionLabel(overview.overall)}", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(R.string.repo_detail_checks_overall, stringResource(checkConclusionLabelRes(overview.overall))),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                     Spacer(Modifier.height(4.dp))
                     overview.runs.forEach { run -> CheckLine(name = run.name, conclusion = run.normalized) }
                     overview.statuses.forEach { status -> CheckLine(name = status.context, conclusion = status.normalized) }
@@ -480,9 +882,9 @@ internal fun CheckCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · check-runs / statuses（只读）",
+                stringResource(R.string.repo_detail_checks_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -494,44 +896,60 @@ internal fun CheckCard(
  */
 @Composable
 private fun RepoInfoCard(repo: Repository) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("仓库信息（只读）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_info_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("可见性", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 Text(
-                    when {
-                        repo.isPrivate -> "私有"
-                        else -> "公开"
-                    },
+                    stringResource(R.string.repo_detail_visibility),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    stringResource(
+                        if (repo.isPrivate) R.string.repo_settings_visibility_private else R.string.repo_settings_visibility_public,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            InfoLine(label = "默认分支", value = repo.defaultBranch)
-            InfoLine(label = "语言", value = repo.language ?: "未标注")
-            InfoLine(label = "许可证", value = repo.license?.name ?: "无")
-            InfoLine(label = "Fork", value = if (repo.isFork) "是" else "否")
-            InfoLine(label = "已归档", value = if (repo.isArchived) "是" else "否")
+            InfoLine(label = stringResource(R.string.repo_detail_info_default_branch), value = repo.defaultBranch)
+            InfoLine(
+                label = stringResource(R.string.repo_detail_info_language),
+                value = repo.language ?: stringResource(R.string.repo_detail_no_language),
+            )
+            InfoLine(
+                label = stringResource(R.string.repo_detail_info_license),
+                value = repo.license?.name ?: stringResource(R.string.repo_detail_none),
+            )
+            InfoLine(
+                label = stringResource(R.string.repo_detail_info_fork),
+                value = stringResource(if (repo.isFork) R.string.repo_detail_yes else R.string.repo_detail_no),
+            )
+            InfoLine(
+                label = stringResource(R.string.repo_detail_info_archived),
+                value = stringResource(if (repo.isArchived) R.string.repo_detail_yes else R.string.repo_detail_no),
+            )
             if (repo.topics.isNotEmpty()) {
                 InfoLine(label = "Topics", value = repo.topics.joinToString(", "))
             }
             repo.permission?.let { perm ->
                 InfoLine(
-                    label = "我的权限",
+                    label = stringResource(R.string.repo_detail_my_permissions),
                     value =
                         buildList {
-                            if (perm.admin) add("管理")
-                            if (perm.push) add("写入")
-                            if (perm.pull) add("读取")
-                        }.ifEmpty { listOf("读取") }.joinToString("/"),
+                            if (perm.admin) add(stringResource(R.string.repo_detail_perm_admin))
+                            if (perm.push) add(stringResource(R.string.repo_detail_perm_push))
+                            if (perm.pull) add(stringResource(R.string.repo_detail_perm_pull))
+                        }.ifEmpty { listOf(stringResource(R.string.repo_detail_perm_pull)) }.joinToString("/"),
                 )
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · 仓库详情字段（只读，未做任何修改）",
+                stringResource(R.string.repo_detail_info_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -551,12 +969,17 @@ private fun InfoLine(
 /** 语言构成卡（v0.16.0 P2-b，只读）：按字节占比排序，逐条显示语言与百分比。 */
 @Composable
 private fun LanguageCard(languages: List<LanguageShare>) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("语言构成", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_languages_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             if (languages.isEmpty()) {
-                Text("暂无语言统计数据", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.repo_detail_no_languages),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textTertiary,
+                )
             } else {
                 // 占比条：每段宽度按 percent 加权，颜色在主题主色系内循环区分。
                 Row(Modifier.fillMaxWidth().height(8.dp)) {
@@ -579,9 +1002,9 @@ private fun LanguageCard(languages: List<LanguageShare>) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · languages（按字节数占比，只读）",
+                stringResource(R.string.repo_detail_languages_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -589,8 +1012,8 @@ private fun LanguageCard(languages: List<LanguageShare>) {
 
 @Composable
 private fun languageBarColor(index: Int): androidx.compose.ui.graphics.Color {
-    val scheme = MaterialTheme.colorScheme
-    return listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer, scheme.secondaryContainer)[
+    val frost = LocalFrostColors.current
+    return listOf(frost.primary, frost.stateInfo, frost.stateWarning, frost.stateSuccess, frost.stateNeutral)[
         index % 5,
     ]
 }
@@ -598,12 +1021,17 @@ private fun languageBarColor(index: Int): androidx.compose.ui.graphics.Color {
 /** 贡献者卡（v0.16.0 P2-c，只读）：头像 + login + 贡献数。 */
 @Composable
 private fun ContributorCard(contributors: List<Contributor>) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("贡献者（${contributors.size}）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_contributors_title, contributors.size), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             if (contributors.isEmpty()) {
-                Text("暂无贡献者数据", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.repo_detail_no_contributors),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textTertiary,
+                )
             } else {
                 contributors.take(20).forEach { contributor ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -611,10 +1039,14 @@ private fun ContributorCard(contributors: List<Contributor>) {
                         if (avatarUrl.isNullOrBlank()) {
                             Surface(
                                 modifier = Modifier.size(32.dp).clip(CircleShape),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                color = frost.glowMint,
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(contributor.login.take(1).uppercase(), style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        contributor.login.take(1).uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = frost.textPrimary,
+                                    )
                                 }
                             }
                         } else {
@@ -626,15 +1058,18 @@ private fun ContributorCard(contributors: List<Contributor>) {
                         }
                         Spacer(Modifier.padding(4.dp))
                         Text("@${contributor.login}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text("${contributor.contributions} 次", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            stringResource(R.string.repo_detail_contributions, contributor.contributions),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · contributors（只读，最多显示 20 位）",
+                stringResource(R.string.repo_detail_contributors_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -643,12 +1078,13 @@ private fun ContributorCard(contributors: List<Contributor>) {
 /** 仓库标签卡（v0.17.0 P3-a，只读）：颜色 chip + 标签名，无标签时明示。 */
 @Composable
 private fun LabelCard(labels: List<RepoLabel>) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("标签（${labels.size}）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_labels_title, labels.size), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             if (labels.isEmpty()) {
-                Text("该仓库暂无标签", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.repo_detail_no_labels), style = MaterialTheme.typography.bodySmall, color = frost.textTertiary)
             } else {
                 labels.take(LABEL_PREVIEW_LIMIT).forEach { label ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -663,7 +1099,7 @@ private fun LabelCard(labels: List<RepoLabel>) {
                                 Text(
                                     it.take(24),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = frost.textTertiary,
                                 )
                             }
                         }
@@ -672,9 +1108,9 @@ private fun LabelCard(labels: List<RepoLabel>) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · labels（只读）",
+                stringResource(R.string.repo_detail_labels_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -683,17 +1119,33 @@ private fun LabelCard(labels: List<RepoLabel>) {
 /** 里程碑卡（v0.17.0 P3-b，只读）：状态 + 完成度进度条 + closed/open issue 计数。 */
 @Composable
 private fun MilestoneCard(milestones: List<Milestone>) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("里程碑（${milestones.size}）", style = MaterialTheme.typography.titleMedium)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.repo_detail_milestones_title, milestones.size), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             if (milestones.isEmpty()) {
-                Text("该仓库暂无里程碑", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.repo_detail_no_milestones),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textTertiary,
+                )
             } else {
                 milestones.take(MILESTONE_PREVIEW_LIMIT).forEach { ms ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(
-                            "#${ms.number} ${ms.title}（${if (ms.isOpen) "开放" else "已关闭"}）",
+                            stringResource(
+                                R.string.repo_detail_milestone_item,
+                                ms.number,
+                                ms.title,
+                                stringResource(
+                                    if (ms.isOpen) {
+                                        R.string.repo_detail_milestone_open
+                                    } else {
+                                        R.string.repo_detail_milestone_closed
+                                    },
+                                ),
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         val progress = milestoneProgressPercent(ms.openIssues, ms.closedIssues)
@@ -702,18 +1154,18 @@ private fun MilestoneCard(milestones: List<Milestone>) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         )
                         Text(
-                            "完成度 $progress% · ${ms.closedIssues}/${ms.totalIssues} issue 已完成",
+                            stringResource(R.string.repo_detail_milestone_progress, progress, ms.closedIssues, ms.totalIssues),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = frost.textTertiary,
                         )
                     }
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · milestones（只读）",
+                stringResource(R.string.repo_detail_milestones_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -729,12 +1181,13 @@ private fun ForkCard(
     forks: List<ForkItem>,
     truncated: Boolean,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
             Text("Fork（${forks.size}）", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             if (forks.isEmpty()) {
-                Text("该仓库暂无 Fork", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.repo_detail_no_forks), style = MaterialTheme.typography.bodySmall, color = frost.textTertiary)
             } else {
                 forks.take(FORK_PREVIEW_LIMIT).forEach { fork ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -747,15 +1200,15 @@ private fun ForkCard(
                     Text(
                         stringResource(R.string.repo_forks_truncated, forks.size),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = frost.danger,
                     )
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "数据来源：GitHub REST · forks（只读，最多显示 10 个）",
+                stringResource(R.string.repo_detail_forks_source),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = frost.textTertiary,
             )
         }
     }
@@ -764,7 +1217,8 @@ private fun ForkCard(
 /** 把标签 6 位十六进制色解析为 Compose 颜色；非法值回退到主色容器色。 */
 @Composable
 private fun parseLabelColor(hex: String): androidx.compose.ui.graphics.Color {
-    val fallback = MaterialTheme.colorScheme.primaryContainer
+    val frost = LocalFrostColors.current
+    val fallback = frost.glowMint
     val raw = hex.trim().removePrefix("#")
     return if (raw.length == 6) {
         runCatching {
@@ -791,7 +1245,7 @@ private fun CheckLine(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f),
         )
-        Text(conclusionLabel(conclusion), style = MaterialTheme.typography.labelSmall)
+        Text(stringResource(checkConclusionLabelRes(conclusion)), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -804,20 +1258,12 @@ internal fun conclusionIcon(conclusion: CheckConclusion): String =
         CheckConclusion.UNKNOWN -> "?"
     }
 
-internal fun conclusionLabel(conclusion: CheckConclusion): String =
-    when (conclusion) {
-        CheckConclusion.SUCCESS -> "通过"
-        CheckConclusion.FAILURE -> "失败"
-        CheckConclusion.NEUTRAL -> "中性"
-        CheckConclusion.PENDING -> "进行中"
-        CheckConclusion.UNKNOWN -> "未知"
-    }
-
 /** 用 Compose Canvas 自绘累计折线，零第三方图表依赖。 */
 @Composable
 private fun StarTrendCanvas(points: List<StarHistoryPoint>) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val baselineColor = MaterialTheme.colorScheme.outlineVariant
+    val frost = LocalFrostColors.current
+    val lineColor = frost.primary
+    val baselineColor = frost.hairline
     Canvas(modifier = Modifier.fillMaxWidth().height(96.dp)) {
         val projected = projectTrend(points, canvasHeightPx = size.height - 8f, canvasWidthPx = size.width)
         if (projected.size < 2) return@Canvas
@@ -881,9 +1327,10 @@ private fun MarkdownBlockView(
     repo: String,
     defaultBranch: String,
 ) {
+    val frost = LocalFrostColors.current
     // 主题令牌在 Composable 上下文取一次，再传入纯函数 renderInline
     // （renderInline / buildAnnotatedString 不是 @Composable，不能直接读 MaterialTheme）。
-    val codeBackground = MaterialTheme.colorScheme.surfaceVariant
+    val codeBackground = frost.fill(FrostLevel.L2)
     when (block) {
         is MdBlock.Heading ->
             Text(
@@ -913,7 +1360,7 @@ private fun MarkdownBlockView(
             }
 
         is MdBlock.CodeBlock ->
-            Card(Modifier.fillMaxWidth()) {
+            FrostCard {
                 Text(
                     block.code,
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -926,7 +1373,7 @@ private fun MarkdownBlockView(
                 remember(block.url, owner, repo, defaultBranch) {
                     rewriteReadmeImageUrl(block.url, owner, repo, defaultBranch)
                 }
-            Card(Modifier.fillMaxWidth()) {
+            FrostCard {
                 AsyncImage(
                     model = url,
                     contentDescription = block.alt,

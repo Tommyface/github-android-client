@@ -45,17 +45,19 @@ class GitHubUserApi(
             },
         )
 
-    /** 标记单条通知线程已读（205 Reset Content 表示成功）。 */
-    suspend fun markThreadRead(threadId: Long): NetworkResult<Unit> =
-        client.request(
+    /** 标记单条通知线程已读（PATCH，205 Reset Content）；写操作走 mutate 留痕。 */
+    suspend fun markThreadRead(threadId: Long): MutationResult<Unit> =
+        client.mutate(
+            spec = MutationSpec(action = "notification.mark_read", target = "thread/$threadId"),
             method = HttpMethod.Patch,
             path = "/notifications/threads/$threadId",
             mapper = { _: HttpResponse -> Unit },
         )
 
-    /** 一键全部标记已读：PUT /notifications（205 Reset Content）。 */
-    suspend fun markAllNotificationsRead(): NetworkResult<Unit> =
-        client.request(
+    /** 一键全部标记已读：PUT /notifications（205 Reset Content），写操作走 mutate 留痕。 */
+    suspend fun markAllNotificationsRead(): MutationResult<Unit> =
+        client.mutate(
+            spec = MutationSpec(action = "notification.mark_all_read", target = "notifications"),
             method = HttpMethod.Put,
             path = "/notifications",
             mapper = { _: HttpResponse -> Unit },

@@ -22,8 +22,24 @@ import kotlinx.coroutines.launch
 data class MirrorSettingsUiState(
     val view: MirrorSettingsView = MirrorSettingsView(emptyList(), MirrorPreference.Direct, emptyMap()),
     val isMeasuring: Boolean = false,
-    val message: String? = null,
+    val message: MirrorMessage? = null,
 )
+
+/**
+ * 测速结果消息（**语义化**，不含文案）。
+ * 文案属于界面层：ViewModel 只说"发生了什么"，界面负责怎么说（M0-18 字符串化约定）。
+ */
+sealed interface MirrorMessage {
+    /** 测速完成，available 为可用镜像数。 */
+    data class Measured(
+        val available: Int,
+    ) : MirrorMessage
+
+    /** 测速失败，detail 为底层异常消息。 */
+    data class MeasureFailed(
+        val detail: String?,
+    ) : MirrorMessage
+}
 
 /** 镜像设置 ViewModel：测速、选择偏好、自定义模板。 */
 class MirrorSettingsViewModel(
@@ -49,9 +65,9 @@ class MirrorSettingsViewModel(
             val result = measure()
             val message =
                 if (result.isSuccess) {
-                    "测速完成，共 ${result.getOrNull()?.size ?: 0} 个镜像可用"
+                    MirrorMessage.Measured(result.getOrNull()?.size ?: 0)
                 } else {
-                    "测速失败：${result.exceptionOrNull()?.message ?: "未知错误"}"
+                    MirrorMessage.MeasureFailed(result.exceptionOrNull()?.message)
                 }
             _uiState.value = _uiState.value.copy(message = message, isMeasuring = false)
         }

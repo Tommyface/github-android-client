@@ -20,16 +20,21 @@ import com.gy.githubclient.feature.repo.domain.model.Branch
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.CommitDetail
 import com.gy.githubclient.feature.repo.domain.model.CommitSummary
+import com.gy.githubclient.feature.repo.domain.model.CreatedIssue
 import com.gy.githubclient.feature.repo.domain.model.CreatedRepository
 import com.gy.githubclient.feature.repo.domain.model.FileContent
 import com.gy.githubclient.feature.repo.domain.model.FileEntry
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
+import com.gy.githubclient.feature.repo.domain.model.JobLog
+import com.gy.githubclient.feature.repo.domain.model.MergeMethod
+import com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
 import com.gy.githubclient.feature.repo.domain.model.WorkflowRunPage
 import com.gy.githubclient.feature.repo.domain.repository.RepoRepository
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +100,38 @@ class RepoRepositoryImpl(
             message = message,
         )
     }
+
+    /** 创建 Issue（不可幂等，3.1）。 */
+    override suspend fun createIssue(
+        owner: String,
+        name: String,
+        title: String,
+        body: String?,
+    ): MutationResult<CreatedIssue> = writeApi.createIssue(owner, name, title, body)
+
+    /** 发表 Issue / PR 评论（不可幂等，3.1）。 */
+    override suspend fun addIssueComment(
+        owner: String,
+        name: String,
+        number: Int,
+        body: String,
+    ): MutationResult<Unit> = writeApi.addIssueComment(owner, name, number, body)
+
+    /** 关闭 / 重开 Issue / PR（3.1）。 */
+    override suspend fun setIssueState(
+        owner: String,
+        name: String,
+        number: Int,
+        close: Boolean,
+    ): MutationResult<Unit> = writeApi.setIssueState(owner, name, number, close)
+
+    /** 合并 PR（危险操作需 UI 二次确认；幂等，3.2）。 */
+    override suspend fun mergePullRequest(
+        owner: String,
+        name: String,
+        number: Int,
+        mergeMethod: MergeMethod,
+    ): MutationResult<MergePullRequestResult> = writeApi.mergePullRequest(owner, name, number, mergeMethod)
 
     override fun observeRepositories(filter: RepoFilter): Flow<List<Repository>> =
         dao.observeByBucket(bucketOf(filter)).map { entities -> entities.map { it.toDomain() } }
@@ -292,6 +329,20 @@ class RepoRepositoryImpl(
         page: Int,
         perPage: Int,
     ): NetworkResult<WorkflowRunPage> = api.listWorkflowRuns(owner, name, page, perPage)
+
+    override suspend fun listRunJobs(
+        owner: String,
+        name: String,
+        runId: Long,
+        page: Int,
+        perPage: Int,
+    ): NetworkResult<WorkflowJobPage> = api.listRunJobs(owner, name, runId, page, perPage)
+
+    override suspend fun getJobLog(
+        owner: String,
+        name: String,
+        jobId: Long,
+    ): NetworkResult<JobLog> = api.getJobLog(owner, name, jobId)
 
     override suspend fun listFileCommits(
         owner: String,

@@ -25,7 +25,7 @@ data class CommitUiState(
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = true,
-    val error: String? = null,
+    val error: CommitError? = null,
 )
 
 /** 提交历史 ViewModel：列表分页 + 打开单次提交详情。 */
@@ -63,7 +63,11 @@ class CommitViewModel(
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(detail = result.data, isLoading = false)
                 is NetworkResult.Failure ->
                     _uiState.value =
-                        _uiState.value.copy(detail = null, isLoading = false, error = "提交详情加载失败：${result.error}")
+                        _uiState.value.copy(
+                            detail = null,
+                            isLoading = false,
+                            error = CommitError(what = CommitFailure.LOAD_DETAIL, cause = result.error.toRepoError()),
+                        )
             }
         }
     }
@@ -102,7 +106,7 @@ class CommitViewModel(
                         _uiState.value.copy(
                             isLoading = false,
                             isLoadingMore = false,
-                            error = "提交历史加载失败：${result.error}",
+                            error = CommitError(what = CommitFailure.LOAD_HISTORY, cause = result.error.toRepoError()),
                         )
             }
         }

@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.gy.githubclient.BuildConfig
+import com.gy.githubclient.R
 import com.gy.githubclient.core.domain.update.UpdateCandidate
 import com.gy.githubclient.core.domain.update.UpdateCoordinator
 
@@ -65,7 +66,11 @@ class UpdateCheckWorker(
         // NotificationChannel 为 API 26+；低版本 NotificationCompat 自动走旧通知路径。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "应用更新", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.update_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
             )
         }
         // 应用内更新页：完整展示版本/大小/摘要并提供一键下载（校验链闭环）。
@@ -79,14 +84,17 @@ class UpdateCheckWorker(
                 },
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        val digestHint = candidate.fingerprint?.take(DIGEST_HINT_LENGTH) ?: "官方摘要缺失，安装前将做签名指纹校验"
+        val digestHint =
+            candidate.fingerprint?.take(DIGEST_HINT_LENGTH)
+                ?: context.getString(R.string.update_notify_digest_missing)
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("GitHub Client 有新版本 ${candidate.version}")
-                .setContentText("SHA-256 前 $DIGEST_HINT_LENGTH 位：$digestHint（点击查看并下载）")
-                .setAutoCancel(true)
+                .setContentTitle(context.getString(R.string.update_notify_title, candidate.version))
+                .setContentText(
+                    context.getString(R.string.update_notify_text, DIGEST_HINT_LENGTH, digestHint),
+                ).setAutoCancel(true)
                 .setContentIntent(contentIntent)
                 .build()
         runCatching { manager.notify(NOTIFICATION_ID, notification) }

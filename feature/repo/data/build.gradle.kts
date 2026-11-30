@@ -8,6 +8,7 @@ dependencies {
     implementation(projects.core.domain)
     implementation(projects.core.data)
     implementation(projects.feature.repo.domain)
+    implementation(projects.platform.diagnostics)
     implementation(libs.bundles.ktor.common)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.bundles.koin.common)

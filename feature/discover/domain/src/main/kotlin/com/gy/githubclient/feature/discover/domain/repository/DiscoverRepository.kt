@@ -6,6 +6,9 @@
 package com.gy.githubclient.feature.discover.domain.repository
 
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.mutation.MutationResult
+import com.gy.githubclient.feature.discover.domain.model.CreateReleaseParams
+import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.FeaturedRepo
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
@@ -49,6 +52,13 @@ interface DiscoverRepository {
         name: String,
         perPage: Int = 30,
     ): NetworkResult<List<TagInfo>>
+
+    /** 创建 Release（不可幂等，3.3）。 */
+    suspend fun createRelease(
+        owner: String,
+        name: String,
+        params: CreateReleaseParams,
+    ): MutationResult<CreatedRelease>
 
     /** 把 Release Asset 直连地址解析为镜像加速链接。 */
     fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink

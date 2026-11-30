@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,12 +31,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostCard
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.FrostPageBackground
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
+import com.gy.githubclient.feature.discover.domain.usecase.ReleaseWriteValidator
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -48,103 +61,302 @@ fun ReleaseListScreen(
     onBack: () -> Unit = {},
     viewModel: ReleaseListViewModel = koinViewModel(),
 ) {
+    val frost = LocalFrostColors.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 文案必须在 composable 上下文里取：语义错误在此映射为 strings.xml 文案。
+    val errorText = uiState.error?.let { discoverErrorText(it) }
+    // 3.3：创建 Release 的独立 ViewModel 与状态。
+    val createViewModel: ReleaseCreateViewModel =
+        org.koin.androidx.compose
+            .koinViewModel()
+    val createState by createViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(owner, name) {
         viewModel.load(owner, name)
+        createViewModel.bind(owner, name)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回") }
-            Text("$owner/$name", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { viewModel.refresh() }) { Text("刷新") }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = uiState.tab == ReleaseTab.RELEASES,
-                onClick = { viewModel.selectTab(ReleaseTab.RELEASES) },
-                label = { Text("Releases (${uiState.releases.size})") },
-            )
-            FilterChip(
-                selected = uiState.tab == ReleaseTab.TAGS,
-                onClick = { viewModel.selectTab(ReleaseTab.TAGS) },
-                label = { Text("Tags (${uiState.tags.size})") },
-            )
-        }
-
-        if (uiState.tab == ReleaseTab.RELEASES) {
+    FrostPageBackground {
+        Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
-                    selected = uiState.includePrerelease,
-                    onClick = { viewModel.setIncludePrerelease(!uiState.includePrerelease) },
-                    label = { Text("含预发布") },
+                TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = frost.textPrimary) }
+                Text(
+                    "$owner/$name",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = frost.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(R.string.refresh), color = frost.textPrimary) }
+            }
+
+            ReleaseTabsSection(uiState = uiState, viewModel = viewModel, createViewModel = createViewModel)
+
+            CreateReleaseSection(viewModel = viewModel, createViewModel = createViewModel, createState = createState)
+
+            errorText?.let { message ->
+                ErrorBanner(message = message, onDismiss = { viewModel.dismissError() })
+            }
+
+            if (uiState.isLoading) {
+                Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            when (uiState.tab) {
+                ReleaseTab.RELEASES ->
+                    ReleaseListContent(uiState = uiState, frost = frost, viewModel = viewModel)
+
+                ReleaseTab.TAGS ->
+                    TagListContent(uiState = uiState, frost = frost)
+            }
+        }
+    }
+}
+
+/** Release / Tag 切换与筛选区：tab chips、预发布开关与创建入口。 */
+@Composable
+private fun ReleaseTabsSection(
+    uiState: ReleaseListUiState,
+    viewModel: ReleaseListViewModel,
+    createViewModel: ReleaseCreateViewModel,
+) {
+    val frost = LocalFrostColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = uiState.tab == ReleaseTab.RELEASES,
+            onClick = { viewModel.selectTab(ReleaseTab.RELEASES) },
+            label = { Text("Releases (${uiState.releases.size})") },
+        )
+        FilterChip(
+            selected = uiState.tab == ReleaseTab.TAGS,
+            onClick = { viewModel.selectTab(ReleaseTab.TAGS) },
+            label = { Text("Tags (${uiState.tags.size})") },
+        )
+    }
+
+    if (uiState.tab == ReleaseTab.RELEASES) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = uiState.includePrerelease,
+                onClick = { viewModel.setIncludePrerelease(!uiState.includePrerelease) },
+                label = { Text(stringResource(R.string.include_prerelease)) },
+            )
+            Spacer(Modifier.padding(start = 8.dp))
+            TextButton(onClick = { createViewModel.showCreateForm() }) {
+                Text(stringResource(R.string.release_create_entry), color = frost.textPrimary)
+            }
+        }
+    }
+}
+
+/** 3.3：创建 Release 区：成功/失败反馈、创建表单与刷新联动。 */
+@Composable
+private fun CreateReleaseSection(
+    viewModel: ReleaseListViewModel,
+    createViewModel: ReleaseCreateViewModel,
+    createState: ReleaseCreateUiState,
+) {
+    val frost = LocalFrostColors.current
+    // 3.3：创建 Release 成功提示与刷新。
+    LaunchedEffect(createState.lastCreatedTag) {
+        if (createState.lastCreatedTag != null) {
+            viewModel.refresh()
+            createViewModel.consumeCreated()
+        }
+    }
+    LaunchedEffect(createState.createError) {
+        if (createState.createError != null) createViewModel.consumeCreateError()
+    }
+
+    // 3.3：创建 Release 表单。
+    if (createState.showCreateForm) {
+        CreateReleaseDialog(createState = createState, createViewModel = createViewModel)
+    }
+
+    // 3.3：创建成功提示（tag）。
+    createState.lastCreatedTag?.let { tag ->
+        Text(
+            stringResource(R.string.release_created, tag),
+            style = MaterialTheme.typography.bodySmall,
+            color = frost.primaryInk,
+        )
+    }
+
+    // 3.3：创建失败的可行动提示（错误分类 → strings.xml 文案）。
+    createState.createError?.let { error ->
+        ErrorBanner(message = error.asReleaseCreateMessage(), onDismiss = { createViewModel.consumeCreateError() })
+    }
+}
+
+/** 可行动错误提示条（liveRegion 主动朗读），创建失败与列表加载错误共用。 */
+@Composable
+private fun ErrorBanner(
+    message: String,
+    onDismiss: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = frost.danger,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        // 错误信息是状态更新：设为 liveRegion 主动朗读（同 LoginScreen）。
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close), color = frost.textPrimary) }
+        }
+    }
+}
+
+/** Releases 列表：空态文案 + Release 卡片。 */
+@Composable
+private fun ReleaseListContent(
+    uiState: ReleaseListUiState,
+    frost: com.gy.githubclient.core.presentation.theme.FrostColors,
+    viewModel: ReleaseListViewModel,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (!uiState.isLoading && uiState.releases.isEmpty() && uiState.error == null) {
+            item {
+                Text(
+                    stringResource(R.string.empty_releases),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textSecondary,
                 )
             }
         }
-
-        uiState.error?.let { error ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { viewModel.dismissError() }) { Text("关闭") }
-                }
-            }
-        }
-
-        if (uiState.isLoading) {
-            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
-
-        when (uiState.tab) {
-            ReleaseTab.RELEASES ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (!uiState.isLoading && uiState.releases.isEmpty() && uiState.error == null) {
-                        item {
-                            Text(
-                                "该仓库暂无可展示的 Release（草稿与预发布已按当前设置过滤）。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(uiState.releases, key = { "rel_${it.tagName}" }) { release ->
-                        ReleaseCard(
-                            release = release,
-                            resolveLink = { viewModel.resolveDownload(it) },
-                            onDownload = { asset -> viewModel.onDownloadAsset(asset, release.tagName) },
-                        )
-                    }
-                }
-
-            ReleaseTab.TAGS ->
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (!uiState.isLoading && uiState.tags.isEmpty()) {
-                        item {
-                            Text(
-                                "该仓库暂无 Tag。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(uiState.tags, key = { "tag_${it.name}" }) { tag -> TagCard(tag) }
-                }
+        items(uiState.releases, key = { "rel_${it.tagName}" }) { release ->
+            ReleaseCard(
+                release = release,
+                resolveLink = { viewModel.resolveDownload(it) },
+                onDownload = { asset -> viewModel.onDownloadAsset(asset, release.tagName) },
+            )
         }
     }
+}
+
+/** Tags 列表：空态文案 + Tag 卡片。 */
+@Composable
+private fun TagListContent(
+    uiState: ReleaseListUiState,
+    frost: com.gy.githubclient.core.presentation.theme.FrostColors,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!uiState.isLoading && uiState.tags.isEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.empty_tags),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textSecondary,
+                )
+            }
+        }
+        items(uiState.tags, key = { "tag_${it.name}" }) { tag -> TagCard(tag) }
+    }
+}
+
+/** 语义错误 → strings.xml 文案（多版本列表页与发现页共用同一组字符串）。 */
+@Composable
+private fun discoverErrorText(error: DiscoverError): String =
+    when (error) {
+        DiscoverError.Unauthorized -> stringResource(R.string.error_unauthorized)
+        DiscoverError.RateLimited -> stringResource(R.string.error_rate_limited)
+        DiscoverError.NotFound -> stringResource(R.string.error_not_found)
+        is DiscoverError.Network -> stringResource(R.string.error_network, error.cause)
+        is DiscoverError.Http -> stringResource(R.string.error_http, error.code)
+        DiscoverError.Unknown -> stringResource(R.string.error_unknown)
+    }
+
+/** 创建 Release 的失败语义 → 可行动文案（3.3）。 */
+@Composable
+internal fun ReleaseWriteError.asReleaseCreateMessage(): String =
+    when (this) {
+        ReleaseWriteError.TAG_EMPTY -> stringResource(R.string.release_invalid_tag_empty)
+        ReleaseWriteError.TAG_HAS_WHITESPACE -> stringResource(R.string.release_invalid_tag_whitespace)
+        ReleaseWriteError.TAG_TOO_LONG ->
+            stringResource(R.string.release_invalid_tag_too_long, ReleaseWriteValidator.TAG_MAX_LENGTH)
+        ReleaseWriteError.UNAUTHORIZED -> stringResource(R.string.error_unauthorized)
+        ReleaseWriteError.FORBIDDEN -> stringResource(R.string.release_create_error_forbidden)
+        ReleaseWriteError.CONFLICT -> stringResource(R.string.release_create_error_conflict)
+        ReleaseWriteError.VALIDATION -> stringResource(R.string.release_create_error_validation)
+        ReleaseWriteError.RATE_LIMITED -> stringResource(R.string.error_rate_limited)
+        ReleaseWriteError.SERVER -> stringResource(R.string.release_create_error_server)
+        ReleaseWriteError.NETWORK -> stringResource(R.string.error_network, "")
+        ReleaseWriteError.UNKNOWN -> stringResource(R.string.error_unknown)
+    }
+
+/** 创建 Release 表单（3.3）：tag 必填；标题 / 说明 / 预发布可选。直接持有 VM 引用，避免回调参数超限。 */
+@Composable
+private fun CreateReleaseDialog(
+    createState: ReleaseCreateUiState,
+    createViewModel: ReleaseCreateViewModel,
+) {
+    AlertDialog(
+        onDismissRequest = createViewModel::dismissCreateForm,
+        title = { Text(stringResource(R.string.release_create_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = createState.tag,
+                    onValueChange = createViewModel::onTagChange,
+                    label = { Text(stringResource(R.string.release_create_tag_label)) },
+                    isError = createState.tagError != null,
+                    supportingText = {
+                        createState.tagError?.let {
+                            Text(it.asReleaseCreateMessage(), color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = createState.title,
+                    onValueChange = createViewModel::onTitleChange,
+                    label = { Text(stringResource(R.string.release_create_title_label)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = createState.body,
+                    onValueChange = createViewModel::onBodyChange,
+                    label = { Text(stringResource(R.string.release_create_body_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = createState.prerelease, onCheckedChange = createViewModel::onPrereleaseChange)
+                    Text(
+                        stringResource(R.string.release_create_prerelease_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                if (createState.submitting) {
+                    Text(stringResource(R.string.release_create_submitting), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = !createState.submitting, onClick = createViewModel::submit) {
+                Text(stringResource(R.string.release_create_submit))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = createViewModel::dismissCreateForm) { Text(stringResource(R.string.close)) }
+        },
+    )
 }
 
 @Composable
@@ -153,32 +365,35 @@ private fun ReleaseCard(
     resolveLink: (String) -> MirrorDownloadLink,
     onDownload: (ReleaseAsset) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text("版本 ${release.tagName}", style = MaterialTheme.typography.titleSmall)
-            if (release.isPrerelease) {
-                Text("预发布", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-            }
-            release.publishedAt?.let {
-                Text(
-                    "发布于 ${formatPublishedAt(it)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (release.assets.isEmpty()) {
-                SpacerHeight()
-                Text(
-                    "该版本无附件资产",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                SpacerHeight()
-                Text("资产（${release.assets.size}）", style = MaterialTheme.typography.labelMedium)
-                release.assets.forEach { asset ->
-                    AssetRow(asset = asset, link = resolveLink(asset.downloadUrl), onDownload = { onDownload(asset) })
-                }
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Text(stringResource(R.string.version, release.tagName), style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
+        if (release.isPrerelease) {
+            Text(stringResource(R.string.prerelease), style = MaterialTheme.typography.labelSmall, color = frost.warning)
+        }
+        release.publishedAt?.let {
+            Text(
+                stringResource(R.string.published_at, formatPublishedAt(it)),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textTertiary,
+            )
+        }
+        if (release.assets.isEmpty()) {
+            SpacerHeight()
+            Text(
+                stringResource(R.string.no_assets),
+                style = MaterialTheme.typography.bodySmall,
+                color = frost.textSecondary,
+            )
+        } else {
+            SpacerHeight()
+            Text(
+                stringResource(R.string.assets_count, release.assets.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = frost.textPrimary,
+            )
+            release.assets.forEach { asset ->
+                AssetRow(asset = asset, link = resolveLink(asset.downloadUrl), onDownload = { onDownload(asset) })
             }
         }
     }
@@ -190,35 +405,59 @@ private fun AssetRow(
     link: MirrorDownloadLink,
     onDownload: () -> Unit,
 ) {
+    val frost = LocalFrostColors.current
+    // 文案必须在 composable 上下文里取：stringResource 不能在 semantics 块里调用。
+    val unknownSize = stringResource(R.string.size_unknown)
+    val route =
+        if (link.isAccelerated) {
+            stringResource(R.string.accel_short, link.mirrorName.orEmpty())
+        } else {
+            stringResource(R.string.direct_short)
+        }
+    val downloadDesc = stringResource(R.string.download_asset_desc_short, asset.name, route)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(asset.name, style = MaterialTheme.typography.bodySmall)
+            Text(asset.name, style = MaterialTheme.typography.bodySmall, color = frost.textPrimary)
             Text(
-                formatAssetSize(asset.size) +
-                    if (link.isAccelerated) " · 可加速（${link.mirrorName}）" else " · 直连",
+                if (link.isAccelerated) {
+                    stringResource(R.string.asset_meta_accel, formatAssetSize(asset.size, unknownSize), link.mirrorName.orEmpty())
+                } else {
+                    stringResource(R.string.asset_meta_direct, formatAssetSize(asset.size, unknownSize))
+                },
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (link.isAccelerated) frost.primaryInk else frost.textTertiary,
             )
         }
-        Button(onClick = onDownload) { Text("下载") }
+        Button(
+            onClick = onDownload,
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = frost.primaryFill,
+                    contentColor = frost.onPrimary,
+                ),
+            // 仅文字「下载」不足以说明目标；读屏时朗读具体资产名与线路。
+            modifier =
+                Modifier.semantics {
+                    contentDescription = downloadDesc
+                },
+        ) { Text(stringResource(R.string.download)) }
     }
 }
 
 @Composable
 private fun TagCard(tag: TagInfo) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(tag.name, style = MaterialTheme.typography.titleSmall)
-            Text(
-                "commit ${tag.commitSha.take(8)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Text(tag.name, style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
+        Text(
+            "commit ${tag.commitSha.take(8)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = frost.textTertiary,
+        )
     }
 }
 
@@ -227,9 +466,12 @@ private fun SpacerHeight() {
     Spacer(Modifier.height(6.dp))
 }
 
-private fun formatAssetSize(bytes: Long): String =
+private fun formatAssetSize(
+    bytes: Long,
+    unknownLabel: String,
+): String =
     when {
-        bytes <= 0 -> "未知大小"
+        bytes <= 0 -> unknownLabel
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> "${bytes / 1024} KB"
         else -> "${bytes / (1024 * 1024)} MB"

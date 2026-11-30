@@ -54,3 +54,34 @@ data class WorkflowRunPage(
     val runs: List<WorkflowRun>,
     val hasMore: Boolean,
 )
+
+/**
+ * 单个 workflow job（v0.14.0 A5 日志读取）：run 的 jobs 列表项，只读。
+ */
+data class WorkflowJob(
+    val id: Long,
+    val name: String,
+    val status: String,
+    val conclusion: String?,
+    val startedAt: String?,
+    val completedAt: String?,
+) {
+    val normalizedStatus: RunStatus get() = RunStatus.from(status)
+
+    val normalizedConclusion: CheckConclusion get() = CheckConclusion.from(conclusion ?: status)
+}
+
+/** jobs 分页结果：jobs + 是否还有更多。 */
+data class WorkflowJobPage(
+    val jobs: List<WorkflowJob>,
+    val hasMore: Boolean,
+)
+
+/**
+ * 某个 job 的运行日志（已脱敏）：内容在网络层出口即完成脱敏，
+ * 任何凭据/token 形态的文本都不会进入领域与展示层。
+ */
+data class JobLog(
+    val jobId: Long,
+    val content: String,
+)

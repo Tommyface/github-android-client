@@ -5,6 +5,8 @@
 
 package com.gy.githubclient.feature.repo.data.remote
 
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJob
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
 import com.gy.githubclient.feature.repo.domain.model.WorkflowRun
 import com.gy.githubclient.feature.repo.domain.model.WorkflowRunPage
 import kotlinx.serialization.SerialName
@@ -52,4 +54,38 @@ fun WorkflowRunsResponseDto.toPage(perPage: Int): WorkflowRunPage =
     WorkflowRunPage(
         runs = workflowRuns.map { it.toDomain() },
         hasMore = workflowRuns.size >= perPage,
+    )
+
+/** GET /repos/{o}/{r}/actions/runs/{run_id}/jobs 响应包装（v0.14.0 A5）。 */
+@Serializable
+data class WorkflowJobsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    val jobs: List<WorkflowJobDto> = emptyList(),
+)
+
+@Serializable
+data class WorkflowJobDto(
+    val id: Long = 0L,
+    val name: String = "",
+    val status: String = "",
+    val conclusion: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+) {
+    fun toDomain() =
+        WorkflowJob(
+            id = id,
+            name = name,
+            status = status,
+            conclusion = conclusion,
+            startedAt = startedAt,
+            completedAt = completedAt,
+        )
+}
+
+/** 转换为 jobs 分页结果：本页条数 < perPage 视为无更多。 */
+fun WorkflowJobsResponseDto.toJobPage(perPage: Int): WorkflowJobPage =
+    WorkflowJobPage(
+        jobs = jobs.map { it.toDomain() },
+        hasMore = jobs.size >= perPage,
     )

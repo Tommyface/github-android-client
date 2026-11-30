@@ -6,35 +6,34 @@
 package com.gy.githubclient.feature.auth.presentation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 回归：Device Flow 网络异常文案中文化映射（v0.5.2）。 */
+/** 回归：Device Flow 网络异常语义分类映射（原 v0.5.2 文案中文化，现迁移为语义枚举 + 资源文案）。 */
 class FriendlyDeviceFlowErrorTest {
     @Test
-    fun timeoutMapsToChineseGuidance() {
+    fun timeoutMapsToSemanticKind() {
         val raw =
             "Socket timeout has expired [url=https://github.com/login/device/code, " +
                 "socket_timeout=unknown] ms"
-        val text = friendlyDeviceFlowError(raw)
-        assertEquals(true, text.contains("网络连接超时"))
-        assertEquals(true, text.contains("github.com"))
+        assertEquals(DeviceFlowNetworkKind.TIMEOUT, classifyDeviceFlowError(raw))
     }
 
     @Test
-    fun dnsFailureMapsToChineseGuidance() {
-        val text = friendlyDeviceFlowError("Unable to resolve host \"github.com\": No address associated")
-        assertEquals(true, text.contains("域名解析失败"))
+    fun dnsFailureMapsToSemanticKind() {
+        val text = classifyDeviceFlowError("Unable to resolve host \"github.com\": No address associated")
+        assertEquals(DeviceFlowNetworkKind.DNS, text)
     }
 
     @Test
-    fun connectionResetMapsToChineseGuidance() {
-        val text = friendlyDeviceFlowError("unexpected end of stream on https://github.com")
-        assertEquals(true, text.contains("网络连接中断"))
+    fun connectionResetMapsToSemanticKind() {
+        val text = classifyDeviceFlowError("unexpected end of stream on https://github.com")
+        assertEquals(DeviceFlowNetworkKind.CONNECTION_RESET, text)
     }
 
     @Test
     fun unknownErrorPassesThroughUnchanged() {
         val raw = "[-3] some opaque failure"
-        assertEquals(raw, friendlyDeviceFlowError(raw))
+        assertNull(classifyDeviceFlowError(raw))
     }
 }

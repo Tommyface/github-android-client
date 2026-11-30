@@ -13,18 +13,23 @@ import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.CommitDetail
 import com.gy.githubclient.feature.repo.domain.model.CommitSummary
 import com.gy.githubclient.feature.repo.domain.model.Contributor
+import com.gy.githubclient.feature.repo.domain.model.CreatedIssue
 import com.gy.githubclient.feature.repo.domain.model.CreatedRepository
 import com.gy.githubclient.feature.repo.domain.model.FileContent
 import com.gy.githubclient.feature.repo.domain.model.FileEntry
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
+import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
+import com.gy.githubclient.feature.repo.domain.model.MergeMethod
+import com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.RepoTree
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
+import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
 import com.gy.githubclient.feature.repo.domain.model.WorkflowRunPage
 import kotlinx.coroutines.flow.Flow
 
@@ -91,6 +96,38 @@ interface RepoRepository {
         contentBase64: String,
         message: String,
     ): MutationResult<Unit>
+
+    /** 创建 Issue（不可幂等，3.1）。 */
+    suspend fun createIssue(
+        owner: String,
+        name: String,
+        title: String,
+        body: String?,
+    ): MutationResult<CreatedIssue>
+
+    /** 发表 Issue / PR 评论（不可幂等，3.1）。 */
+    suspend fun addIssueComment(
+        owner: String,
+        name: String,
+        number: Int,
+        body: String,
+    ): MutationResult<Unit>
+
+    /** 关闭 / 重开 Issue / PR（close=true 需 UI 二次确认，3.1）。 */
+    suspend fun setIssueState(
+        owner: String,
+        name: String,
+        number: Int,
+        close: Boolean,
+    ): MutationResult<Unit>
+
+    /** 合并 PR（危险操作需 UI 二次确认；幂等，3.2）。 */
+    suspend fun mergePullRequest(
+        owner: String,
+        name: String,
+        number: Int,
+        mergeMethod: MergeMethod,
+    ): MutationResult<MergePullRequestResult>
 
     /** star / unstar；成功与否以 [NetworkResult] 表达。 */
     suspend fun setStarred(
@@ -188,6 +225,28 @@ interface RepoRepository {
         page: Int = 1,
         perPage: Int = 30,
     ): NetworkResult<WorkflowRunPage>
+
+    /**
+     * 某 run 的 job 列表（v0.14.0 A5）：page 从 1 开始，只读。
+     * 日志读取的前置步骤：先列 jobs，再逐 job 取纯文本日志。
+     */
+    suspend fun listRunJobs(
+        owner: String,
+        name: String,
+        runId: Long,
+        page: Int = 1,
+        perPage: Int = 30,
+    ): NetworkResult<WorkflowJobPage>
+
+    /**
+     * 某 job 的运行日志（v0.14.0 A5）：GET /actions/jobs/{id}/logs，
+     * 服务端 302 到纯文本，客户端跟随重定向后读取；内容**必须脱敏**后返回。
+     */
+    suspend fun getJobLog(
+        owner: String,
+        name: String,
+        jobId: Long,
+    ): NetworkResult<JobLog>
 
     /** 某文件的提交历史（v0.14.0 A4 降级）：REST commits?path=，只读。 */
     suspend fun listFileCommits(

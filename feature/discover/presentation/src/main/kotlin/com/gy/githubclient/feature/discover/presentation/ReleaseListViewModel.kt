@@ -34,7 +34,7 @@ data class ReleaseListUiState(
     val tab: ReleaseTab = ReleaseTab.RELEASES,
     val includePrerelease: Boolean = false,
     val isLoading: Boolean = false,
-    val error: String? = null,
+    val error: DiscoverError? = null,
 )
 
 /**
@@ -73,7 +73,7 @@ class ReleaseListViewModel(
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(releases = releases.data)
                 is NetworkResult.Failure ->
                     _uiState.value =
-                        _uiState.value.copy(error = discoverErrorMessage(releases.error))
+                        _uiState.value.copy(error = discoverError(releases.error))
             }
 
             // Tags 失败不阻塞 Releases 主流程，静默保留空列表。

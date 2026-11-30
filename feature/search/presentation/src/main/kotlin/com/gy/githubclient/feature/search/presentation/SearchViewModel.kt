@@ -11,8 +11,8 @@ import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.core.domain.link.GitHubLinkParser
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.mutation.MutationError
 import com.gy.githubclient.core.mutation.MutationResult
-import com.gy.githubclient.core.mutation.userMessage
 import com.gy.githubclient.feature.profile.domain.usecase.IsFollowingUseCase
 import com.gy.githubclient.feature.profile.domain.usecase.SetFollowingUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.SetStarredUseCase
@@ -58,8 +58,63 @@ data class SearchUiState(
 
 sealed interface SearchEvent {
     data class ShowMessage(
-        val message: String,
+        val message: SearchMessage,
     ) : SearchEvent
+}
+
+/**
+ * 需要提示给用户的消息（**语义化**，不含文案）。
+ *
+ * 文案属于界面层：ViewModel 只说"发生了什么"，界面负责怎么说——
+ * 这样 ViewModel 里不会留下中文字面量（M0-18），也能按语言本地化。
+ */
+sealed interface SearchMessage {
+    /** 收藏成功。 */
+    data class Starred(
+        val fullName: String,
+    ) : SearchMessage
+
+    /** 本会话已收藏过，重复点击。 */
+    data class AlreadyStarred(
+        val fullName: String,
+    ) : SearchMessage
+
+    /** 状态未知时首次点击，查询发现已关注（提示再次点击可取消）。 */
+    data class AlreadyFollowing(
+        val login: String,
+    ) : SearchMessage
+
+    /** 关注 / 取关成功。 */
+    data class FollowChanged(
+        val login: String,
+        val following: Boolean,
+    ) : SearchMessage
+
+    /** 请求失败。 */
+    data class Error(
+        val context: Context,
+        val kind: Kind,
+        val code: Int? = null,
+        val detail: String? = null,
+    ) : SearchMessage {
+        /** 失败发生在哪类动作上：搜索 or 收藏（两者 403/文案语义不同）。 */
+        enum class Context {
+            SEARCH,
+            STAR,
+        }
+
+        enum class Kind {
+            UNAUTHORIZED,
+            FORBIDDEN,
+            RATE_LIMITED,
+            NOT_FOUND,
+            CONFLICT,
+            VALIDATION,
+            NETWORK,
+            HTTP,
+            UNKNOWN,
+        }
+    }
 }
 
 /**
@@ -143,7 +198,7 @@ class SearchViewModel(
     fun starRepository(hit: RepoHit) {
         val state = _uiState.value
         if (hit.fullName in state.starredFullNames) {
-            _events.trySend(SearchEvent.ShowMessage("${hit.fullName} 已在本次会话中收藏"))
+            _events.trySend(SearchEvent.ShowMessage(SearchMessage.AlreadyStarred(hit.fullName)))
             return
         }
         viewModelScope.launch {
@@ -151,11 +206,15 @@ class SearchViewModel(
                 is NetworkResult.Success -> {
                     _uiState.value =
                         _uiState.value.copy(starredFullNames = _uiState.value.starredFullNames + hit.fullName)
-                    _events.trySend(SearchEvent.ShowMessage("已收藏 ${hit.fullName}"))
+                    _events.trySend(SearchEvent.ShowMessage(SearchMessage.Starred(hit.fullName)))
                 }
 
                 is NetworkResult.Failure ->
-                    _events.trySend(SearchEvent.ShowMessage(errorMessage(result.error)))
+                    _events.trySend(
+                        SearchEvent.ShowMessage(
+                            searchErrorOf(result.error, context = SearchMessage.Error.Context.STAR),
+                        ),
+                    )
             }
         }
     }
@@ -179,7 +238,7 @@ class SearchViewModel(
             if (known == null && currently) {
                 _uiState.value =
                     _uiState.value.copy(followStatus = _uiState.value.followStatus + (hit.login to true))
-                _events.trySend(SearchEvent.ShowMessage("你已关注 ${hit.login}，再次点击可取消关注"))
+                _events.trySend(SearchEvent.ShowMessage(SearchMessage.AlreadyFollowing(hit.login)))
                 return@launch
             }
             val next = !currently
@@ -187,11 +246,13 @@ class SearchViewModel(
                 is MutationResult.Success -> {
                     _uiState.value =
                         _uiState.value.copy(followStatus = _uiState.value.followStatus + (hit.login to next))
-                    _events.trySend(SearchEvent.ShowMessage(if (next) "已关注 ${hit.login}" else "已取消关注 ${hit.login}"))
+                    _events.trySend(
+                        SearchEvent.ShowMessage(SearchMessage.FollowChanged(hit.login, following = next)),
+                    )
                 }
 
                 is MutationResult.Failure ->
-                    _events.trySend(SearchEvent.ShowMessage(result.error.userMessage()))
+                    _events.trySend(SearchEvent.ShowMessage(followErrorMessage(result.error)))
             }
         }
     }
@@ -232,47 +293,75 @@ class SearchViewModel(
         }
     }
 
-    private fun errorMessage(error: ApiError): String = searchErrorMessage(error)
+    /** 搜索失败 → 语义错误（顶层便于单测）。 */
+    private fun errorMessage(
+        error: ApiError,
+        context: SearchMessage.Error.Context = SearchMessage.Error.Context.SEARCH,
+    ): SearchMessage.Error = searchErrorOf(error, context)
+
+    /** 关注写操作失败 → 语义错误。 */
+    private fun followErrorMessage(error: MutationError): SearchMessage.Error =
+        when (error) {
+            MutationError.Unauthorized -> SearchMessage.Error(SearchMessage.Error.Context.SEARCH, SearchMessage.Error.Kind.UNAUTHORIZED)
+            is MutationError.Forbidden ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.FORBIDDEN,
+                    detail = error.message,
+                )
+            MutationError.NotFound -> SearchMessage.Error(SearchMessage.Error.Context.SEARCH, SearchMessage.Error.Kind.NOT_FOUND)
+            is MutationError.Conflict ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.CONFLICT,
+                    detail = error.message,
+                )
+            is MutationError.Validation ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.VALIDATION,
+                    detail = error.message,
+                )
+            is MutationError.RateLimited -> SearchMessage.Error(SearchMessage.Error.Context.SEARCH, SearchMessage.Error.Kind.RATE_LIMITED)
+            is MutationError.Server ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.HTTP,
+                    code = error.status,
+                )
+            is MutationError.Network ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.NETWORK,
+                    detail = error.cause,
+                )
+            is MutationError.Unknown ->
+                SearchMessage.Error(
+                    SearchMessage.Error.Context.SEARCH,
+                    SearchMessage.Error.Kind.UNKNOWN,
+                    code = error.status,
+                    detail = error.message,
+                )
+        }
 
     private companion object {
         const val DEBOUNCE_MS = 300L
     }
 }
 
-private const val HTTP_FORBIDDEN = 403
-
-/** 搜索失败文案（顶层便于单测）。403 单独提示频次保护语义。 */
-internal fun searchErrorMessage(error: ApiError): String =
+/** 搜索 / 收藏失败 → 语义错误（顶层便于单测，不依赖 ViewModel 构造）。 */
+internal fun searchErrorOf(
+    error: ApiError,
+    context: SearchMessage.Error.Context = SearchMessage.Error.Context.SEARCH,
+): SearchMessage.Error =
     when (error) {
-        ApiError.Unauthorized -> "登录已失效，请重新登录"
-        is ApiError.RateLimited -> "搜索太频繁，已触发 GitHub 限流，请稍后再试"
-        ApiError.NotFound -> "未找到相关资源"
-        is ApiError.Network -> "网络错误：${error.cause}"
-        is ApiError.Http ->
-            if (error.code == HTTP_FORBIDDEN) {
-                "搜索被 GitHub 拒绝（403）：可能触发频次保护，请稍后重试；已登录时上限为每分钟 30 次"
-            } else {
-                "搜索失败（${error.code}）"
-            }
-        is ApiError.Unknown -> "未知错误：${error.message}"
-    }
-
-/** 收藏（PUT star）失败文案：与搜索文案分离，403 直接给出权限修复指引。 */
-internal fun starMessage(error: ApiError): String =
-    when (error) {
-        ApiError.Unauthorized -> "登录已失效，请重新登录后再收藏"
-        is ApiError.RateLimited -> "操作过于频繁，已触发 GitHub 限流，请稍后再试"
-        ApiError.NotFound -> "仓库不存在或已删除，无法收藏"
-        is ApiError.Network -> "网络错误：${error.cause}"
-        is ApiError.Http ->
-            if (error.code == HTTP_FORBIDDEN) {
-                "收藏失败（403）：当前凭证没有星标写权限。" +
-                    "fine-grained PAT 需在 GitHub 勾选「Starring: Read and write」；" +
-                    "OAuth 账号请重新授权。可到「我的 → 权限体检」核对当前凭证能力"
-            } else {
-                "收藏失败（${error.code}）"
-            }
-        is ApiError.Unknown -> "收藏失败：${error.message}"
+        ApiError.Unauthorized -> SearchMessage.Error(context, SearchMessage.Error.Kind.UNAUTHORIZED)
+        is ApiError.RateLimited -> SearchMessage.Error(context, SearchMessage.Error.Kind.RATE_LIMITED)
+        ApiError.NotFound -> SearchMessage.Error(context, SearchMessage.Error.Kind.NOT_FOUND)
+        is ApiError.Network -> SearchMessage.Error(context, SearchMessage.Error.Kind.NETWORK, detail = error.cause)
+        is ApiError.Http -> SearchMessage.Error(context, SearchMessage.Error.Kind.HTTP, code = error.code)
+        is ApiError.Unknown ->
+            SearchMessage.Error(context, SearchMessage.Error.Kind.UNKNOWN, detail = error.message)
     }
 
 /** 供 UI 展示的结果副标题。 */

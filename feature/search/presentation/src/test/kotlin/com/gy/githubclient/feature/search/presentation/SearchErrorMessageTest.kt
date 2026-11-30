@@ -7,35 +7,41 @@ package com.gy.githubclient.feature.search.presentation
 
 import com.gy.githubclient.core.domain.network.ApiError
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 搜索 / 收藏错误文案：403 语义区分（权限不足 ≠ 搜索失败），避免误导用户。 */
+/** 搜索 / 收藏失败 → 语义消息：403 与普通 HTTP 失败分类不同，避免误导用户。 */
 class SearchErrorMessageTest {
     @Test
-    fun star403MentionsPermissionInsteadOfSearch() {
-        val message = starMessage(ApiError.Http(403, "Forbidden"))
+    fun star403MapsToHttpWithCode() {
+        val message = searchErrorOf(ApiError.Http(403, "Forbidden"), SearchMessage.Error.Context.STAR)
 
-        assertTrue(message.startsWith("收藏失败（403）"))
-        assertTrue(message.contains("星标写权限"))
-        assertTrue(message.contains("Starring: Read and write"))
-        assertTrue(message.contains("权限体检"))
-        // 不再出现误导性的「搜索失败」字样。
-        assertTrue(!message.contains("搜索失败"))
+        assertEquals(SearchMessage.Error.Context.STAR, message.context)
+        assertEquals(SearchMessage.Error.Kind.HTTP, message.kind)
+        assertEquals(403, message.code)
     }
 
     @Test
-    fun search403ExplainsRateProtection() {
-        val message = searchErrorMessage(ApiError.Http(403, "Forbidden"))
+    fun search403KeepsCodeForUiRateProtectionCopy() {
+        val message = searchErrorOf(ApiError.Http(403, "Forbidden"))
 
-        assertTrue(message.contains("403"))
-        assertTrue(message.contains("频次保护"))
+        assertEquals(SearchMessage.Error.Context.SEARCH, message.context)
+        assertEquals(SearchMessage.Error.Kind.HTTP, message.kind)
+        assertEquals(403, message.code)
     }
 
     @Test
-    fun otherCodesKeepGenericWording() {
-        assertEquals("收藏失败（422）", starMessage(ApiError.Http(422, "Unprocessable")))
-        assertEquals("搜索失败（422）", searchErrorMessage(ApiError.Http(422, "Unprocessable")))
-        assertEquals("操作过于频繁，已触发 GitHub 限流，请稍后再试", starMessage(ApiError.RateLimited(30)))
+    fun otherCodesKeepKindAndCode() {
+        assertEquals(
+            SearchMessage.Error(SearchMessage.Error.Context.STAR, SearchMessage.Error.Kind.HTTP, code = 422),
+            searchErrorOf(ApiError.Http(422, "Unprocessable"), SearchMessage.Error.Context.STAR),
+        )
+        assertEquals(
+            SearchMessage.Error(SearchMessage.Error.Context.SEARCH, SearchMessage.Error.Kind.RATE_LIMITED),
+            searchErrorOf(ApiError.RateLimited(30)),
+        )
+        assertEquals(
+            SearchMessage.Error(SearchMessage.Error.Context.SEARCH, SearchMessage.Error.Kind.NETWORK, detail = "boom"),
+            searchErrorOf(ApiError.Network("boom")),
+        )
     }
 }

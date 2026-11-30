@@ -41,9 +41,9 @@ class ProfileRepositoryImpl(
     override suspend fun listNotifications(all: Boolean): NetworkResult<List<GitHubNotification>> =
         api.listNotifications(all)
 
-    override suspend fun markThreadRead(threadId: Long): NetworkResult<Unit> = api.markThreadRead(threadId)
+    override suspend fun markThreadRead(threadId: Long): MutationResult<Unit> = api.markThreadRead(threadId)
 
-    override suspend fun markAllNotificationsRead(): NetworkResult<Unit> = api.markAllNotificationsRead()
+    override suspend fun markAllNotificationsRead(): MutationResult<Unit> = api.markAllNotificationsRead()
 
     override suspend fun isFollowing(login: String): NetworkResult<Boolean> =
         when (val result = api.isFollowing(login)) {

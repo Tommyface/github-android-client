@@ -93,6 +93,60 @@ class ActionsDataTest {
             assertTrue(captured.contains("ref=main"))
         }
 
+    @Test
+    fun listRunJobsHitsJobsEndpoint() =
+        runTest {
+            var captured = ""
+            val engine =
+                MockEngine { request ->
+                    captured = request.url.toString()
+                    respond(
+                        """{"total_count":1,"jobs":[{"id":7,"name":"build","status":"completed","conclusion":"success","started_at":"s","completed_at":"c"}]}""",
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val api = buildApi(engine)
+            val result = api.listRunJobs("o", "r", 42L, 1, 30)
+            assertTrue(result is NetworkResult.Success)
+            val job = (result as NetworkResult.Success).data.jobs.first()
+            assertEquals(7L, job.id)
+            assertEquals("build", job.name)
+            assertTrue(captured.contains("/repos/o/r/actions/runs/42/jobs"))
+            assertTrue(captured.contains("page=1"))
+        }
+
+    @Test
+    fun getJobLogReturnsRedactedContent() =
+        runTest {
+            var captured = ""
+            val rawLog =
+                "line1\n" +
+                    "Authorization: Bearer ghp_0123456789abcdef0123456789\n" +
+                    "https://user:secret@host/x\n" +
+                    "token=ghs_0123456789abcdefgh"
+            val engine =
+                MockEngine { request ->
+                    captured = request.url.toString()
+                    respond(
+                        rawLog,
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "text/plain"),
+                    )
+                }
+            val api = buildApi(engine)
+            val result = api.getJobLog("o", "r", 7L)
+            assertTrue(result is NetworkResult.Success)
+            val content = (result as NetworkResult.Success).data.content
+            assertEquals(7L, (result as NetworkResult.Success).data.jobId)
+            assertTrue(captured.contains("/repos/o/r/actions/jobs/7/logs"))
+            // 脱敏出口约束：原始令牌与 URL 凭据不得出现在领域层拿到的内容里。
+            assertTrue(!content.contains("ghp_0123456789"))
+            assertTrue(!content.contains("user:secret@"))
+            assertTrue(!content.contains("ghs_0123456789"))
+            assertTrue(content.contains("line1"))
+        }
+
     private fun buildApi(engine: MockEngine): GitHubRepoApi =
         GitHubRepoApi(
             GitHubApiClient(

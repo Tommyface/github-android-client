@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  download 域 · 下载管理页界面文案（M0-18 字符串化）。
+
+  约定：界面文案一律进资源；ViewModel 只产出**语义类型**（MirrorMessage），
+  由 MirrorSettingsScreen 映射成文案——所以 ViewModel 里不会残留中文字面量。
+-->
+<resources>
+    <string name="title">下载管理</string>
+    <string name="mirror_settings">镜像设置</string>
+    <string name="stats">进行中 %1$d · 已完成 %2$d · 失败 %3$d</string>
+    <string name="clear_completed">清空已完成记录</string>
+    <string name="empty_tasks">暂无下载任务\n在「发现」中选择 Release 资产即可开始下载</string>
+
+    <string name="status_queued">排队中</string>
+    <string name="status_downloading">下载中</string>
+    <string name="status_paused">已暂停</string>
+    <string name="status_done">完成</string>
+    <string name="status_failed">失败</string>
+    <string name="status_cancelled">取消</string>
+    <string name="status_cancelled_state">已取消</string>
+    <string name="status_paused_state">已暂停</string>
+    <string name="status_line">%1$s · %2$d%%</string>
+    <string name="status_line_mirror">%1$s · %2$d%% · %3$s</string>
+
+    <string name="done_line">✓ 下载完成 · %1$s</string>
+    <string name="failed_line">✗ 失败：%1$s</string>
+    <string name="unknown_error">未知错误</string>
+
+    <string name="cancel">取消</string>
+    <string name="retry">重试</string>
+    <string name="delete">删除</string>
+    <string name="open">打开</string>
+    <string name="install">安装</string>
+    <string name="delete_record">删除记录</string>
+    <string name="resume">继续</string>
+
+    <string name="install_launcher_failure">无法调起系统安装器：%1$s</string>
+    <string name="install_grant_unknown_suffix">%1$s（将跳转授权页）</string>
+
+    <!-- 镜像设置页 -->
+    <string name="back">← 返回</string>
+    <string name="mirror_title">镜像加速设置</string>
+    <string name="privacy_warning">镜像代理会经过第三方服务器，可能泄露下载行为；默认直连，请按需选择。</string>
+    <string name="measuring">测速中…</string>
+    <string name="measure_and_pick">测速并选择最快镜像</string>
+    <string name="measure_done">测速完成，共 %1$d 个镜像可用</string>
+    <string name="measure_failed">测速失败：%1$s</string>
+
+    <string name="direct_name">直连 GitHub（推荐）</string>
+    <string name="direct_subtitle">不经过任何第三方</string>
+    <string name="type_official">官方</string>
+    <string name="type_community">社区镜像</string>
+    <string name="fastest_marker">🏆 %1$s</string>
+    <string name="timeout">超时</string>
+    <string name="not_measured">未测速</string>
+
+    <string name="custom_template_title">自定义镜像模板</string>
+    <string name="custom_template_hint">支持 {url} 整链或 {owner}/{repo}/{ref}/{path} 分解模板</string>
+    <string name="custom_template_label">镜像 URL 模板</string>
+    <string name="use_custom">使用自定义镜像</string>
+
+    <!-- 卡片朗读文本：整卡是一个语义节点，读屏一次说清"是什么、状态如何" -->
+    <string name="option_desc_base">%1$s，%2$s</string>
+    <string name="option_desc_latency">，延迟 %1$d 毫秒</string>
+    <string name="option_desc_timeout">，测速超时不可达</string>
+    <string name="option_desc_not_measured">，尚未测速</string>
+    <string name="option_desc_fastest">，当前最快</string>
+    <string name="option_desc_selected">，已选中</string>
+    <string name="option_desc_unselected">，未选中</string>
+</resources>

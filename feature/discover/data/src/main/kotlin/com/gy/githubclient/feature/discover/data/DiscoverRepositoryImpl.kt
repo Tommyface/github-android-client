@@ -10,11 +10,14 @@ import com.gy.githubclient.core.data.network.MirrorRewriter
 import com.gy.githubclient.core.domain.model.mirror.TrafficKind
 import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.discover.data.catalog.BundledFeatured
 import com.gy.githubclient.feature.discover.data.local.DiscoverDao
 import com.gy.githubclient.feature.discover.data.local.toDomain
 import com.gy.githubclient.feature.discover.data.local.toEntity
 import com.gy.githubclient.feature.discover.data.remote.GitHubReleaseApi
+import com.gy.githubclient.feature.discover.domain.model.CreateReleaseParams
+import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.FeaturedRepo
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
@@ -111,6 +114,14 @@ class DiscoverRepositoryImpl(
         name: String,
         perPage: Int,
     ): NetworkResult<List<TagInfo>> = api.listTags(owner, name, perPage)
+
+    /** 创建 Release（不可幂等，3.3）。 */
+    override suspend fun createRelease(
+        owner: String,
+        name: String,
+        params: CreateReleaseParams,
+    ): MutationResult<CreatedRelease> =
+        api.createRelease(owner, name, params.tag, params.title, params.body, params.prerelease)
 
     override fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink {
         if (!MirrorRewriter.shouldRewrite(assetUrl)) {

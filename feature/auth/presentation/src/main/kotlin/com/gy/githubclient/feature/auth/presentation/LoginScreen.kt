@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -69,7 +70,7 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<AuthMessage?>(null) }
     val scrollState = rememberScrollState()
     val tokenFocus = remember { FocusRequester() }
 
@@ -77,8 +78,8 @@ fun LoginScreen(
         viewModel.events.collect { event ->
             when (event) {
                 AuthEvent.LoginSuccess -> onLoginSuccess()
-                AuthEvent.NotificationBound -> message = "通知通道已绑定"
                 is AuthEvent.ShowMessage -> message = event.message
+                AuthEvent.NotificationBound -> message = AuthMessage.NotificationBound
             }
         }
     }
@@ -114,7 +115,7 @@ fun LoginScreen(
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
-            text = "管理仓库 · 发现应用 · 加速下载",
+            text = stringResource(R.string.login_tagline),
             style = MaterialTheme.typography.bodyMedium,
             color = LocalFrostColors.current.textTertiary,
         )
@@ -124,7 +125,7 @@ fun LoginScreen(
         if (message != null) {
             Spacer(Modifier.height(16.dp))
             Text(
-                text = message.orEmpty(),
+                text = message?.asText().orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalFrostColors.current.danger,
                 // 错误信息是**状态更新**：必须主动朗读，否则弱视用户完全感知不到失败。
@@ -140,17 +141,16 @@ fun LoginScreen(
         FrostCard {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = "GitHub 账号登录 · Token（推荐）",
+                    text = stringResource(R.string.login_token_card_title),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text =
-                        "粘贴一次 Token 即可登录。Token 走 api.github.com（国内通常可达）；" +
-                            "创建路径：GitHub → Settings → Developer settings → Personal access tokens。",
+                    text = stringResource(R.string.login_token_card_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalFrostColors.current.textTertiary,
                 )
                 Spacer(Modifier.height(8.dp))
+                val tokenFieldDesc = stringResource(R.string.login_token_field_desc)
                 OutlinedTextField(
                     value = uiState.primaryToken,
                     onValueChange = viewModel::onPrimaryTokenChange,
@@ -162,7 +162,7 @@ fun LoginScreen(
                         Modifier
                             .fillMaxWidth()
                             // 读屏时说明这是什么凭证、粘在哪里（label 只是占位示例）。
-                            .semantics { contentDescription = "Fine-grained Token 输入框" }
+                            .semantics { contentDescription = tokenFieldDesc }
                             .focusRequester(tokenFocus),
                     enabled = !uiState.isSubmitting,
                 )
@@ -181,7 +181,7 @@ fun LoginScreen(
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("登录")
+                        Text(stringResource(R.string.login_sign_in))
                     }
                 }
             }
@@ -203,11 +203,11 @@ fun LoginScreen(
         FrostCard {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = "通知通道 · Classic Token（可选）",
+                    text = stringResource(R.string.login_notif_card_title),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = "仅 /notifications 支持 classic PAT，需勾选 notifications + repo 权限。不填则通知页走网页兜底。",
+                    text = stringResource(R.string.login_notif_card_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalFrostColors.current.textTertiary,
                 )
@@ -230,7 +230,7 @@ fun LoginScreen(
                             viewModel.bindNotification()
                         },
                     ) {
-                        Text("绑定通知通道")
+                        Text(stringResource(R.string.login_bind_notification))
                     }
                 }
             }
@@ -250,13 +250,11 @@ private fun OAuthDeviceFlowCard(
     FrostCard {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = "GitHub 授权登录 · 授权码（需能直连 github.com）",
+                text = stringResource(R.string.login_df_card_title),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text =
-                    "在浏览器输入 8 位授权码即可完成登录，无需创建 Token。" +
-                        "但该流程的端点固定在 github.com，国内常被阻断 —— 一直转圈请取消，改用上方 Token。",
+                text = stringResource(R.string.login_df_card_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalFrostColors.current.textTertiary,
             )
@@ -268,7 +266,7 @@ private fun OAuthDeviceFlowCard(
                         onClick = onStart,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("发起授权码登录")
+                        Text(stringResource(R.string.login_df_start))
                     }
                 }
 
@@ -282,18 +280,19 @@ private fun OAuthDeviceFlowCard(
                                 modifier = Modifier.height(20.dp),
                                 strokeWidth = 2.dp,
                             )
-                            Text("正在获取授权码…", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                stringResource(R.string.login_df_requesting),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                         // 之前这里只有一个转圈：失败前最长要等 96 秒，期间既没有进度也没有出口，
                         // 观感就是"卡死"。现在把预算（约 26 秒）与退路（取消 / 改用 Token）写在界面上。
                         Text(
-                            text =
-                                "最长约 26 秒；若是 github.com 无法直连会一直无响应，" +
-                                    "可取消后改用上方 Token 登录。",
+                            text = stringResource(R.string.login_df_requesting_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalFrostColors.current.textTertiary,
                         )
-                        TextButton(onClick = onCancel) { Text("取消") }
+                        TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
                     }
                 }
 
@@ -314,7 +313,7 @@ private fun OAuthDeviceFlowCard(
                     }
 
                     Text(
-                        text = "第 1 步：在任意浏览器打开",
+                        text = stringResource(R.string.login_df_step1),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
@@ -325,7 +324,7 @@ private fun OAuthDeviceFlowCard(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "第 2 步：输入以下授权码",
+                        text = stringResource(R.string.login_df_step2),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
@@ -340,12 +339,12 @@ private fun OAuthDeviceFlowCard(
                         OutlinedButton(
                             onClick = { clipboard.setText(AnnotatedString(deviceFlow.userCode)) },
                         ) {
-                            Text("复制授权码")
+                            Text(stringResource(R.string.login_df_copy))
                         }
                         OutlinedButton(
                             onClick = { uriHandler.openUri(deviceFlow.verificationUri) },
                         ) {
-                            Text("打开授权页")
+                            Text(stringResource(R.string.login_df_open))
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -360,39 +359,43 @@ private fun OAuthDeviceFlowCard(
                         Text(
                             text =
                                 if (remainingSeconds > 0L) {
-                                    "等待授权中…有效期剩余 ${remainingSeconds / 60} 分 ${remainingSeconds % 60} 秒"
+                                    stringResource(
+                                        R.string.login_df_awaiting,
+                                        (remainingSeconds / 60).toInt(),
+                                        (remainingSeconds % 60).toInt(),
+                                    )
                                 } else {
-                                    "授权码已过期"
+                                    stringResource(R.string.login_df_expired_short)
                                 },
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalFrostColors.current.textTertiary,
                         )
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = onCancel) { Text("取消") }
+                        TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
                     }
                 }
 
                 DeviceFlowUiState.Expired -> {
                     Text(
-                        text = "授权码已过期，请重新发起登录。",
+                        text = stringResource(R.string.login_df_expired),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalFrostColors.current.danger,
                     )
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
-                        Text("重新发起")
+                        Text(stringResource(R.string.login_restart))
                     }
                 }
 
                 DeviceFlowUiState.Denied -> {
                     Text(
-                        text = "你拒绝了对本应用的授权。",
+                        text = stringResource(R.string.login_df_denied),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalFrostColors.current.danger,
                     )
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
-                        Text("重新发起")
+                        Text(stringResource(R.string.login_restart))
                     }
                 }
             }

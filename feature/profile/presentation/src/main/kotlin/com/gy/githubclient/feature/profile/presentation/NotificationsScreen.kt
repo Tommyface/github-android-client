@@ -79,6 +79,14 @@ fun NotificationsScreen(
             state.items.isEmpty() -> EmptyBlock()
 
             else -> {
+                // 写操作失败提示：礼貌级 liveRegion，出现时读屏会播报。
+                state.actionError?.let { actionError ->
+                    ActionErrorBlock(
+                        error = actionError,
+                        onDismiss = viewModel::consumeActionError,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.items, key = { it.id }) { notification ->
                         NotificationCard(
@@ -89,6 +97,7 @@ fun NotificationsScreen(
                                 // subject.url 是 API 地址；浏览器打开转 html 形式不可得，直接外抛 API url 由 GitHub 重定向。
                                 runCatching { uriHandler.openUri(subjectUrl ?: return@NotificationCard) }
                             },
+                            onMarkRead = { viewModel.onMarkRead(notification) },
                         )
                     }
                 }
@@ -150,11 +159,45 @@ private fun NotificationsError.asText(): String =
         NotificationsError.UNKNOWN -> stringResource(R.string.error_unknown)
     }
 
+/** 标为已读（写操作）失败的语义类型 → 界面文案；与加载错误同为"分类归界面层"。 */
+@Composable
+private fun NotificationsActionError.asText(): String =
+    when (this) {
+        NotificationsActionError.UNAUTHORIZED -> stringResource(R.string.action_error_unauthorized)
+        NotificationsActionError.FORBIDDEN -> stringResource(R.string.action_error_forbidden)
+        NotificationsActionError.RATE_LIMITED -> stringResource(R.string.error_rate_limited)
+        NotificationsActionError.UNKNOWN -> stringResource(R.string.action_error_unknown)
+    }
+
+/** 写操作失败提示块：可关闭，礼貌级 liveRegion 保证读屏播报。 */
+@Composable
+private fun ActionErrorBlock(
+    error: NotificationsActionError,
+    onDismiss: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = error.asText(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = frost.danger,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.dismiss)) }
+    }
+}
+
 @Composable
 private fun NotificationCard(
     notification: GitHubNotification,
     locallyRead: Boolean,
     onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
 ) {
     val frost = LocalFrostColors.current
     val unread = notification.unread && !locallyRead
@@ -203,6 +246,9 @@ private fun NotificationCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = frost.textTertiary,
             )
+        }
+        if (unread) {
+            TextButton(onClick = onMarkRead) { Text(stringResource(R.string.mark_read)) }
         }
     }
 }

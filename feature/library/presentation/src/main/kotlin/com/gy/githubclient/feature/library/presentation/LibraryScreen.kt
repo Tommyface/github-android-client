@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,8 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostCard
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.library.domain.model.AbiVariant
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
 import org.koin.androidx.compose.koinViewModel
@@ -46,19 +53,25 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val frost = LocalFrostColors.current
     var showAdd by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("应用库", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = frost.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
             TextButton(onClick = { showAdd = !showAdd }) {
-                Text(if (showAdd) "收起" else "＋ 添加")
+                Text(stringResource(if (showAdd) R.string.collapse else R.string.add))
             }
         }
         Text(
-            "追踪仓库 Release · 批量检查更新 · 安全下载校验",
+            stringResource(R.string.subtitle),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = frost.textSecondary,
         )
         Spacer(Modifier.height(8.dp))
 
@@ -76,14 +89,14 @@ fun LibraryScreen(
                 enabled = !uiState.isChecking && uiState.entries.isNotEmpty(),
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (uiState.isChecking) "正在检查更新…" else "检查更新")
+                Text(stringResource(if (uiState.isChecking) R.string.checking_updates else R.string.check_updates))
             }
             OutlinedButton(
                 onClick = viewModel::updateAll,
                 enabled = uiState.entries.any { it.hasUpdate },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("全部更新")
+                Text(stringResource(R.string.update_all))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -91,22 +104,22 @@ fun LibraryScreen(
         when {
             uiState.entries.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("还没有追踪的应用，点「＋ 添加」开始", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.empty_hint), color = frost.textTertiary)
                 }
             }
 
             else -> {
                 val updatable = uiState.entries.filter { it.hasUpdate }
                 val upToDate = uiState.entries.filter { !it.hasUpdate }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
                     if (updatable.isNotEmpty()) {
-                        item { SectionTitle("${updatable.size} 个可用更新 · 逐个审查或一键全部更新") }
+                        item { SectionTitle(stringResource(R.string.updatable_section, updatable.size)) }
                         items(updatable, key = { it.app.fullName }) { entry ->
                             EntryCard(entry, onOpenRelease, viewModel::update, viewModel::remove)
                         }
                     }
                     if (upToDate.isNotEmpty()) {
-                        item { SectionTitle("已是最新 · ${upToDate.size}") }
+                        item { SectionTitle(stringResource(R.string.up_to_date_section, upToDate.size)) }
                         items(upToDate, key = { it.app.fullName }) { entry ->
                             EntryCard(entry, onOpenRelease, onUpdate = null, onRemove = viewModel::remove)
                         }
@@ -119,7 +132,12 @@ fun LibraryScreen(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        // 小字号强调文字用 primaryInk（深绿），保证对比度 ≥ 4.5:1。
+        color = LocalFrostColors.current.primaryInk,
+    )
 }
 
 @Composable
@@ -130,28 +148,32 @@ private fun AddTrackedForm(onAdd: (String, String, String, String, String) -> Un
     var installed by remember { mutableStateOf("") }
     var abi by remember { mutableStateOf(AbiVariant.ANY) }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
             OutlinedTextField(value = owner, onValueChange = {
                 owner = it
-            }, label = { Text("Owner（如 aiooby）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }, label = { Text(stringResource(R.string.label_owner)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(value = name, onValueChange = {
                 name = it
-            }, label = { Text("仓库名（如 zhenguojian-tv）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }, label = { Text(stringResource(R.string.label_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(value = display, onValueChange = {
                 display = it
-            }, label = { Text("显示名（可选）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }, label = { Text(stringResource(R.string.label_display_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(value = installed, onValueChange = {
                 installed = it
-            }, label = { Text("已安装版本（如 v0.8.31，可留空）") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }, label = { Text(stringResource(R.string.label_installed_version)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(Modifier.height(8.dp))
-            Text("变体", style = MaterialTheme.typography.labelMedium)
+            Text(
+                stringResource(R.string.variant_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = LocalFrostColors.current.textSecondary,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AbiVariant.entries.forEach { variant ->
-                    androidx.compose.material3.FilterChip(
+                    FilterChip(
                         selected = abi == variant,
                         onClick = { abi = variant },
                         label = { Text(variant.label) },
@@ -164,7 +186,7 @@ private fun AddTrackedForm(onAdd: (String, String, String, String, String) -> Un
                 enabled = owner.isNotBlank() && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("添加追踪")
+                Text(stringResource(R.string.add_tracking))
             }
         }
     }
@@ -177,47 +199,71 @@ private fun EntryCard(
     onUpdate: ((LibraryEntry) -> Unit)?,
     onRemove: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(entry.app.displayName, style = MaterialTheme.typography.titleMedium)
-            Text(entry.app.fullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val frost = LocalFrostColors.current
+    FrostCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                entry.app.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                color = frost.textPrimary,
+            )
+            Text(
+                entry.app.fullName,
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textTertiary,
+            )
             Spacer(Modifier.height(4.dp))
             when {
                 entry.error != null ->
                     Text(
-                        "检查失败：${entry.error}",
+                        stringResource(R.string.check_failed, entry.error.orEmpty()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = frost.danger,
+                        // 单项检查失败是状态变化，主动朗读。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 entry.hasUpdate -> {
+                    val fromVersion = entry.app.installedVersion.ifBlank { stringResource(R.string.not_installed) }
                     Text(
-                        "${entry.app.installedVersion.ifBlank { "未安装" }} → ${entry.latestVersion.orEmpty()}",
+                        stringResource(R.string.version_upgrade, fromVersion, entry.latestVersion.orEmpty()),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = frost.primaryInk,
+                        // 发现可更新版本是关键状态变化，主动朗读。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
-                    entry.download?.let { Text("变体：${it.assetName}", style = MaterialTheme.typography.labelSmall) }
+                    entry.download?.let {
+                        Text(
+                            stringResource(R.string.asset_variant, it.assetName),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textSecondary,
+                        )
+                    }
                     entry.publishedAt?.let {
                         Text(
                             it,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = frost.textTertiary,
                         )
                     }
                 }
                 else ->
                     Text(
-                        "${entry.latestVersion.orEmpty()} ${entry.publishedAt.orEmpty()} · 已是最新",
+                        stringResource(R.string.up_to_date_line, entry.latestVersion.orEmpty(), entry.publishedAt.orEmpty()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = frost.textTertiary,
                     )
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onUpdate != null && entry.hasUpdate) {
-                    Button(onClick = { onUpdate(entry) }) { Text("更新") }
+                    Button(onClick = { onUpdate(entry) }) { Text(stringResource(R.string.update)) }
                 }
-                TextButton(onClick = { onOpenRelease(entry.app.owner, entry.app.name) }) { Text("详情") }
-                TextButton(onClick = { onRemove(entry.app.fullName) }) { Text("移除") }
+                TextButton(onClick = { onOpenRelease(entry.app.owner, entry.app.name) }) {
+                    Text(stringResource(R.string.detail))
+                }
+                TextButton(onClick = { onRemove(entry.app.fullName) }) {
+                    Text(stringResource(R.string.remove))
+                }
             }
         }
     }

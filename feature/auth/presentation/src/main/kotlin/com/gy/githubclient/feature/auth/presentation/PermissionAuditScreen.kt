@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.core.presentation.theme.FrostCard
@@ -48,13 +49,17 @@ fun PermissionAuditScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回") }
-            Text("权限体检", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = viewModel::refresh) { Text("重新体检") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.perm_audit_back)) }
+            Text(
+                stringResource(R.string.perm_audit_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.perm_audit_refresh)) }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "GitHub 凭证的权限由创建/授权时决定；本页只展示当前凭证实际可用范围。修改权限请在 GitHub 网页端调整。",
+            stringResource(R.string.perm_audit_intro),
             style = MaterialTheme.typography.labelSmall,
             color = LocalFrostColors.current.textTertiary,
         )
@@ -68,12 +73,15 @@ fun PermissionAuditScreen(
                 ) { CircularProgressIndicator() }
             }
 
-            uiState.errorMessage != null -> {
+            uiState.report == null -> {
                 FrostCard {
                     Column(Modifier.padding(16.dp)) {
-                        Text("体检失败", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.perm_audit_failed), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
-                        Text(uiState.errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            uiState.errorMessage ?: stringResource(R.string.perm_audit_error_fallback),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -107,18 +115,23 @@ private fun RateLimitCard(rateLimit: RateLimitInfo) {
     val ratio = if (rateLimit.limit > 0) rateLimit.remaining.toFloat() / rateLimit.limit else 0f
     FrostCard {
         Column(Modifier.padding(16.dp)) {
-            Text("API 限流余量", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.perm_audit_rate_limit_title), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(4.dp))
             Text(
-                "核心 API：剩余 ${rateLimit.remaining} / ${rateLimit.limit} 次，$resetText 重置",
+                stringResource(
+                    R.string.perm_audit_rate_limit_summary,
+                    rateLimit.remaining,
+                    rateLimit.limit,
+                    resetText,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 when {
-                    ratio <= 0.1f -> "额度紧张：部分请求可能被限流，稍后自动恢复"
-                    ratio <= 0.3f -> "额度偏低：大文件下载与搜索建议错峰使用"
-                    else -> "额度充足"
+                    ratio <= 0.1f -> stringResource(R.string.perm_audit_quota_low)
+                    ratio <= 0.3f -> stringResource(R.string.perm_audit_quota_mild)
+                    else -> stringResource(R.string.perm_audit_quota_ok)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalFrostColors.current.textTertiary,
@@ -131,26 +144,26 @@ private fun RateLimitCard(rateLimit: RateLimitInfo) {
 private fun ReportSummary(report: PermissionReport) {
     val methodLabel =
         when (report.method) {
-            AuthMethod.OAUTH -> "OAuth 账号授权"
+            AuthMethod.OAUTH -> stringResource(R.string.perm_audit_method_oauth)
             AuthMethod.PAT -> "Personal Access Token"
-            null -> "未知"
+            null -> stringResource(R.string.perm_audit_method_unknown)
         }
     FrostCard {
         Column(Modifier.padding(16.dp)) {
-            Text("凭证：$methodLabel", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.perm_audit_credential, methodLabel), style = MaterialTheme.typography.titleSmall)
             report.login?.let {
                 Spacer(Modifier.height(2.dp))
-                Text("账号：$it", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.perm_audit_account, it), style = MaterialTheme.typography.bodySmall)
             }
             if (report.scopes.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("授予的 scope", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.perm_audit_scopes), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
                 RowOrFlow(report.scopes)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "已确认可用 ${report.grantedCount}/${report.capabilities.size} 项功能面",
+                stringResource(R.string.perm_audit_granted, report.grantedCount, report.capabilities.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalFrostColors.current.primaryInk,
             )
@@ -189,7 +202,7 @@ private fun CapabilityCard(capability: Capability) {
             Text(capability.features, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(2.dp))
             Text(
-                "依据：${capability.basis}",
+                stringResource(R.string.perm_audit_basis, capability.basis),
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalFrostColors.current.textTertiary,
             )

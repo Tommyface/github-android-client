@@ -24,8 +24,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -42,17 +47,22 @@ fun UploadFileScreen(
     viewModel: UploadFileViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val frost = LocalFrostColors.current
 
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(FrostDimens.PagePadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(stringResource(R.string.upload_file_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.upload_file_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = frost.textPrimary,
+            )
         }
         Spacer(Modifier.height(8.dp))
 
@@ -63,7 +73,15 @@ fun UploadFileScreen(
             placeholder = { Text(stringResource(R.string.upload_file_path_hint)) },
             singleLine = true,
             isError = uiState.pathError != null,
-            supportingText = { uiState.pathError?.let { Text(it) } },
+            supportingText = {
+                uiState.pathError?.let {
+                    Text(
+                        it,
+                        // 路径校验错误加 liveRegion，读屏主动播报。
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
@@ -98,14 +116,24 @@ fun UploadFileScreen(
 
         uiState.error?.let { error ->
             Spacer(Modifier.height(8.dp))
-            Text(error.asMessage(), color = MaterialTheme.colorScheme.error)
+            Text(
+                error.asMessage(),
+                color = frost.danger,
+                // 上传失败是关键状态更新：liveRegion 保证读屏播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             error.detailOrNull()?.let { detail ->
-                Text(detail, style = MaterialTheme.typography.labelSmall)
+                Text(detail, style = MaterialTheme.typography.labelSmall, color = frost.textSecondary)
             }
         }
         if (uiState.success) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.upload_file_done), color = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.upload_file_done),
+                color = frost.primaryInk,
+                // 上传成功也要播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }

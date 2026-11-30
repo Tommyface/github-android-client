@@ -15,6 +15,7 @@ import com.gy.githubclient.feature.discover.data.local.DiscoverDatabase
 import com.gy.githubclient.feature.discover.data.remote.GitHubReleaseApi
 import com.gy.githubclient.feature.discover.domain.repository.DiscoverRepository
 import com.gy.githubclient.feature.discover.domain.usecase.BuildShareTextUseCase
+import com.gy.githubclient.feature.discover.domain.usecase.CreateReleaseUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.GetFeaturedReposUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ListReleasesUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ListTagsUseCase
@@ -55,6 +56,7 @@ val discoverDataModule =
         factory { GetFeaturedReposUseCase(get<DiscoverRepository>()) }
         factory { ListReleasesUseCase(get<DiscoverRepository>()) }
         factory { ListTagsUseCase(get<DiscoverRepository>()) }
+        factory { CreateReleaseUseCase(get<DiscoverRepository>()) }
         factory { ResolveDownloadLinkUseCase(get<DiscoverRepository>()) }
         factory { BuildShareTextUseCase(get<DiscoverRepository>()) }
     }

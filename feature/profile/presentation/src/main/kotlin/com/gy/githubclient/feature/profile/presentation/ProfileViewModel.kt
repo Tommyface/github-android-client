@@ -21,10 +21,34 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * 需要提示给用户的消息（**语义化**，不含文案）。
+ *
+ * 文案属于界面层：ViewModel 只说"发生了什么"，界面（ProfileScreen）负责怎么说。
+ */
+sealed interface ProfileMessage {
+    /** 请求失败。 */
+    data class Error(
+        val kind: ProfileErrorKind,
+        val code: Int? = null,
+        val detail: String? = null,
+    ) : ProfileMessage
+}
+
+/** 请求失败的分类。 */
+enum class ProfileErrorKind {
+    UNAUTHORIZED,
+    RATE_LIMITED,
+    NOT_FOUND,
+    NETWORK,
+    HTTP,
+    UNKNOWN,
+}
+
 /** 个人资料 UI 的一次性事件。 */
 sealed interface ProfileEvent {
     data class ShowMessage(
-        val message: String,
+        val message: ProfileMessage,
     ) : ProfileEvent
 }
 
@@ -70,14 +94,14 @@ class ProfileViewModel(
         }
     }
 
-    private fun errorMessage(error: ApiError): String =
+    private fun errorMessage(error: ApiError): ProfileMessage.Error =
         when (error) {
-            ApiError.Unauthorized -> "登录已失效，请重新登录"
-            is ApiError.RateLimited -> "API 限流，请稍后再试"
-            ApiError.NotFound -> "资源不存在"
-            is ApiError.Network -> "网络错误：${error.cause}"
-            is ApiError.Http -> "请求失败（${error.code}）"
-            is ApiError.Unknown -> "未知错误：${error.message}"
+            ApiError.Unauthorized -> ProfileMessage.Error(ProfileErrorKind.UNAUTHORIZED)
+            is ApiError.RateLimited -> ProfileMessage.Error(ProfileErrorKind.RATE_LIMITED)
+            ApiError.NotFound -> ProfileMessage.Error(ProfileErrorKind.NOT_FOUND)
+            is ApiError.Network -> ProfileMessage.Error(ProfileErrorKind.NETWORK, detail = error.cause)
+            is ApiError.Http -> ProfileMessage.Error(ProfileErrorKind.HTTP, code = error.code)
+            is ApiError.Unknown -> ProfileMessage.Error(ProfileErrorKind.UNKNOWN, detail = error.message)
         }
 
     private companion object {

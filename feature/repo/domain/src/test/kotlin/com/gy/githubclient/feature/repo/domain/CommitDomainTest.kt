@@ -88,6 +88,42 @@ class CommitDomainTest {
                 message: String,
             ): MutationResult<Unit> = MutationResult.Success(Unit)
 
+            override suspend fun createIssue(
+                owner: String,
+                name: String,
+                title: String,
+                body: String?,
+            ): MutationResult<com.gy.githubclient.feature.repo.domain.model.CreatedIssue> =
+                MutationResult.Success(
+                    com.gy.githubclient.feature.repo.domain.model
+                        .CreatedIssue(0, ""),
+                )
+
+            override suspend fun addIssueComment(
+                owner: String,
+                name: String,
+                number: Int,
+                body: String,
+            ): MutationResult<Unit> = MutationResult.Success(Unit)
+
+            override suspend fun setIssueState(
+                owner: String,
+                name: String,
+                number: Int,
+                close: Boolean,
+            ): MutationResult<Unit> = MutationResult.Success(Unit)
+
+            override suspend fun mergePullRequest(
+                owner: String,
+                name: String,
+                number: Int,
+                mergeMethod: com.gy.githubclient.feature.repo.domain.model.MergeMethod,
+            ): MutationResult<com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult> =
+                MutationResult.Success(
+                    com.gy.githubclient.feature.repo.domain.model
+                        .MergePullRequestResult(true, null, null),
+                )
+
             override suspend fun setStarred(
                 owner: String,
                 name: String,
@@ -169,6 +205,25 @@ class CommitDomainTest {
                     com.gy.githubclient.feature.repo.domain.model
                         .WorkflowRunPage(emptyList(), false),
                 )
+
+            override suspend fun listRunJobs(
+                owner: String,
+                name: String,
+                runId: Long,
+                page: Int,
+                perPage: Int,
+            ): NetworkResult<com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage> =
+                NetworkResult.Success(
+                    com.gy.githubclient.feature.repo.domain.model
+                        .WorkflowJobPage(emptyList(), false),
+                )
+
+            override suspend fun getJobLog(
+                owner: String,
+                name: String,
+                jobId: Long,
+            ): NetworkResult<com.gy.githubclient.feature.repo.domain.model.JobLog> =
+                NetworkResult.Failure(com.gy.githubclient.core.domain.network.ApiError.NotFound)
 
             override suspend fun listFileCommits(
                 owner: String,

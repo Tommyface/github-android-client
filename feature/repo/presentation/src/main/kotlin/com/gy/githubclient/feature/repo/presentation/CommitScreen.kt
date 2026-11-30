@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -55,10 +56,14 @@ fun CommitScreen(
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = if (uiState.detail != null) viewModel::closeDetail else onBack) {
-                Text(if (uiState.detail != null) "← 返回提交列表" else "← 返回")
+                Text(stringResource(if (uiState.detail != null) R.string.commit_back_to_list else R.string.common_back))
             }
             Text(
-                if (uiState.detail != null) "提交详情" else "$owner/$name · 提交历史",
+                if (uiState.detail != null) {
+                    stringResource(R.string.commit_detail_title)
+                } else {
+                    "$owner/$name · " + stringResource(R.string.commit_history_title)
+                },
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )
@@ -67,8 +72,19 @@ fun CommitScreen(
         uiState.error?.let { error ->
             FrostCard {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = viewModel::dismissError) { Text("关闭") }
+                    Text(
+                        stringResource(
+                            if (error.what == CommitFailure.LOAD_DETAIL) {
+                                R.string.commit_detail_load_failed
+                            } else {
+                                R.string.commit_history_load_failed
+                            },
+                            error.cause.asText(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.repo_common_close)) }
                 }
             }
         }
@@ -94,18 +110,20 @@ private fun CommitListView(
 
         uiState.commits.isEmpty() -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("暂无提交记录", color = LocalFrostColors.current.textTertiary)
+                Text(stringResource(R.string.commit_empty), color = LocalFrostColors.current.textTertiary)
             }
         }
 
         else -> {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(uiState.commits, key = { it.sha }) { commit ->
+                    // 说明文字先在组合期取好：semantics 的 lambda 不是 composable 上下文。
+                    val commitDescription = stringResource(R.string.commit_open_detail_desc, commit.shortSha)
                     FrostCard(onClick = { viewModel.openDetail(commit.sha) }) {
                         Column(
                             Modifier
                                 .padding(12.dp)
-                                .semantics { contentDescription = "查看提交 ${commit.shortSha} 的详情" },
+                                .semantics { contentDescription = commitDescription },
                         ) {
                             Text(commit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                             Spacer(Modifier.height(4.dp))
@@ -126,10 +144,15 @@ private fun CommitListView(
                 item {
                     when {
                         uiState.isLoadingMore -> CircularProgressIndicator()
-                        uiState.hasMore -> TextButton(onClick = viewModel::loadNextPage) { Text("加载更多") }
+                        uiState.hasMore ->
+                            TextButton(
+                                onClick = viewModel::loadNextPage,
+                            ) {
+                                Text(stringResource(R.string.repo_common_load_more))
+                            }
                         else ->
                             Text(
-                                "已加载全部",
+                                stringResource(R.string.commit_loaded_all),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = LocalFrostColors.current.textTertiary,
                             )
@@ -153,13 +176,13 @@ private fun CommitDetailView(detail: CommitDetail) {
                     color = LocalFrostColors.current.textTertiary,
                 )
                 Text(
-                    "+${detail.totalAdditions} / -${detail.totalDeletions} · ${detail.files.size} 个文件变更",
+                    stringResource(R.string.commit_files_changed, detail.totalAdditions, detail.totalDeletions, detail.files.size),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
         }
         if (detail.files.isEmpty()) {
-            item { Text("该提交无文件变更信息。", style = MaterialTheme.typography.bodySmall) }
+            item { Text(stringResource(R.string.commit_no_files), style = MaterialTheme.typography.bodySmall) }
         }
         items(detail.files, key = { it.filename }) { file ->
             FrostCard {
@@ -172,7 +195,7 @@ private fun CommitDetailView(detail: CommitDetail) {
                     )
                     val patch = file.patch
                     if (patch == null) {
-                        Text("二进制文件，无文本 diff。", style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.commit_binary_file), style = MaterialTheme.typography.labelSmall)
                     } else {
                         Spacer(Modifier.height(6.dp))
                         parseDiffPatch(patch).forEach { line ->

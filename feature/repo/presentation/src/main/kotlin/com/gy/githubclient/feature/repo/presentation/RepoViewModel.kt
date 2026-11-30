@@ -7,7 +7,6 @@ package com.gy.githubclient.feature.repo.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gy.githubclient.core.domain.network.ApiError
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
@@ -64,7 +63,7 @@ data class RepoListUiState(
 /** 一次性事件。 */
 sealed interface RepoEvent {
     data class ShowMessage(
-        val message: String,
+        val message: RepoMessage,
     ) : RepoEvent
 
     data object OpenDetail : RepoEvent
@@ -234,7 +233,7 @@ class RepoViewModel(
                     }
                 }
 
-                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(errorMessage(result.error)))
+                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(RepoMessage.Error(result.error.toRepoError())))
             }
         }
     }
@@ -259,7 +258,7 @@ class RepoViewModel(
                     loadForks(owner, name)
                 }
 
-                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(errorMessage(result.error)))
+                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(RepoMessage.Error(result.error.toRepoError())))
             }
         }
     }
@@ -274,11 +273,11 @@ class RepoViewModel(
                         _detail.value = _detail.value?.copy(isStarred = next)
                     }
                     _events.trySend(
-                        RepoEvent.ShowMessage(if (next) "已 Star ${repo.fullName}" else "已取消 Star ${repo.fullName}"),
+                        RepoEvent.ShowMessage(RepoMessage.StarToggled(repo.fullName, next)),
                     )
                 }
 
-                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(errorMessage(result.error)))
+                is NetworkResult.Failure -> _events.trySend(RepoEvent.ShowMessage(RepoMessage.Error(result.error.toRepoError())))
             }
         }
     }
@@ -289,7 +288,7 @@ class RepoViewModel(
         _selectedRef.value = branchName
         val repo = _detail.value ?: return
         loadChecks(repo.owner.login, repo.name, branchName)
-        _events.trySend(RepoEvent.ShowMessage("已切换到分支：$branchName"))
+        _events.trySend(RepoEvent.ShowMessage(RepoMessage.BranchSwitched(branchName)))
     }
 
     /**
@@ -343,7 +342,7 @@ class RepoViewModel(
                 when (val result = getIssueDetail(currentOwner, currentRepo, number)) {
                     is NetworkResult.Success -> result.data
                     is NetworkResult.Failure -> {
-                        _events.trySend(RepoEvent.ShowMessage("Issue 详情加载失败：${errorMessage(result.error)}"))
+                        _events.trySend(RepoEvent.ShowMessage(RepoMessage.IssueDetailFailed(result.error.toRepoError())))
                         null
                     }
                 }
@@ -353,6 +352,20 @@ class RepoViewModel(
     /** 收起 Issue 详情。 */
     fun closeIssue() {
         _issueDetail.value = null
+    }
+
+    /** 写操作（创建 / 评论 / 关闭）成功后刷新 Issue 列表（3.1）；失败静默，不打断主流程。 */
+    fun refreshIssues() {
+        viewModelScope.launch {
+            when (val result = listIssues(currentOwner, currentRepo)) {
+                is NetworkResult.Success -> {
+                    _issues.value = result.data.items
+                    _issuesTruncated.value = result.data.truncated
+                }
+
+                is NetworkResult.Failure -> Unit
+            }
+        }
     }
 
     /**
@@ -377,11 +390,11 @@ class RepoViewModel(
             when (val result = forkRepository(repo.owner.login, repo.name)) {
                 is NetworkResult.Success ->
                     _events.trySend(
-                        RepoEvent.ShowMessage("已发起 Fork → ${result.data.fullName}，稍后可在你的仓库列表查看"),
+                        RepoEvent.ShowMessage(RepoMessage.ForkStarted(result.data.fullName)),
                     )
 
                 is NetworkResult.Failure ->
-                    _events.trySend(RepoEvent.ShowMessage("Fork 失败：${errorMessage(result.error)}"))
+                    _events.trySend(RepoEvent.ShowMessage(RepoMessage.ForkFailed(result.error.toRepoError())))
             }
         }
     }
@@ -408,8 +421,8 @@ class RepoViewModel(
                     useMirror = true,
                 )
             runCatching { enqueueDownload(request) }
-                .onSuccess { _events.trySend(RepoEvent.ShowMessage("已加入下载队列：$fileName")) }
-                .onFailure { _events.trySend(RepoEvent.ShowMessage("下载失败：${it.message ?: "未知错误"}")) }
+                .onSuccess { _events.trySend(RepoEvent.ShowMessage(RepoMessage.DownloadEnqueued(fileName))) }
+                .onFailure { _events.trySend(RepoEvent.ShowMessage(RepoMessage.DownloadFailed(it.message))) }
         }
     }
 
@@ -513,19 +526,9 @@ class RepoViewModel(
 
     private fun handleCountResult(result: NetworkResult<Int>) {
         if (result is NetworkResult.Failure) {
-            _events.trySend(RepoEvent.ShowMessage(errorMessage(result.error)))
+            _events.trySend(RepoEvent.ShowMessage(RepoMessage.Error(result.error.toRepoError())))
         }
     }
-
-    private fun errorMessage(error: ApiError): String =
-        when (error) {
-            ApiError.Unauthorized -> "登录已失效，请重新登录"
-            is ApiError.RateLimited -> "API 限流，请稍后再试"
-            ApiError.NotFound -> "资源不存在"
-            is ApiError.Network -> "网络错误：${error.cause}"
-            is ApiError.Http -> "请求失败（${error.code}）"
-            is ApiError.Unknown -> "未知错误：${error.message}"
-        }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

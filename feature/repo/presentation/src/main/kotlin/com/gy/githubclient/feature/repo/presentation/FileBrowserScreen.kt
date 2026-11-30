@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -60,60 +61,29 @@ fun FileBrowserScreen(
     viewModel: FileBrowserViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // 说明文字先在组合期取好：semantics 的 lambda 不是 composable 上下文。
+    val goUpDescription = stringResource(R.string.file_browser_go_up_desc)
 
     LaunchedEffect(owner, name, ref) {
         viewModel.init(owner, name, ref)
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回") }
-            Text("$owner/$name", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            // v0.16.0 P2-a：在逐级浏览 / 完整文件树之间切换。
-            TextButton(
-                onClick = { viewModel.toggleTreeMode() },
-                // 按钮文本是 emoji + 词，朗读时给纯文字说明（含当前处于哪种模式）。
-                modifier =
-                    Modifier.semantics {
-                        contentDescription =
-                            if (uiState.treeMode) {
-                                "当前为逐级浏览，切换到完整文件树"
-                            } else {
-                                "当前为完整文件树，切换到逐级浏览"
-                            }
-                    },
-            ) {
-                Text(if (uiState.treeMode) "📁 逐级" else "🌳 完整树")
-            }
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(
-                onClick = { viewModel.navigateUp() },
-                enabled = uiState.currentPath.isNotBlank(),
-                modifier = Modifier.semantics { contentDescription = "返回上一级目录" },
-            ) {
-                Text("↑ 上级")
-            }
-            Text(
-                uiState.currentPath.ifBlank { "/ (根目录)" },
-                style = MaterialTheme.typography.labelMedium,
-                color = LocalFrostColors.current.textTertiary,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        FileBrowserModeRow(
+            owner = owner,
+            name = name,
+            uiState = uiState,
+            onBack = onBack,
+            viewModel = viewModel,
+        )
+        FileBrowserPathRow(
+            uiState = uiState,
+            viewModel = viewModel,
+            goUpDescription = goUpDescription,
+        )
 
         uiState.error?.let { error ->
-            FrostCard {
-                Row(
-                    Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { viewModel.dismissError() }) { Text("关闭") }
-                }
-            }
+            FileBrowserErrorCard(error = error, onDismiss = { viewModel.dismissError() })
         }
 
         val openFile = uiState.openFile
@@ -132,33 +102,129 @@ fun FileBrowserScreen(
             }
 
             else -> {
-                if (uiState.isLoading) {
-                    Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                DirectoryList(uiState = uiState, viewModel = viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileBrowserModeRow(
+    owner: String,
+    name: String,
+    uiState: FileBrowserUiState,
+    onBack: () -> Unit,
+    viewModel: FileBrowserViewModel,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onBack) { Text(stringResource(R.string.file_browser_back)) }
+        Text("$owner/$name", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        // v0.16.0 P2-a：在逐级浏览 / 完整文件树之间切换。
+        val treeModeDesc =
+            stringResource(
+                if (uiState.treeMode) {
+                    R.string.file_browser_switch_to_tree_desc
+                } else {
+                    R.string.file_browser_switch_to_list_desc
+                },
+            )
+        TextButton(
+            onClick = { viewModel.toggleTreeMode() },
+            // 按钮文本是 emoji + 词，朗读时给纯文字说明（含当前处于哪种模式）。
+            // stringResource 先在组合期取出再进 semantics（交接报告 5.2 教训）。
+            modifier =
+                Modifier.semantics {
+                    contentDescription = treeModeDesc
+                },
+        ) {
+            Text(stringResource(if (uiState.treeMode) R.string.file_browser_mode_list else R.string.file_browser_mode_tree))
+        }
+    }
+}
+
+@Composable
+private fun FileBrowserPathRow(
+    uiState: FileBrowserUiState,
+    viewModel: FileBrowserViewModel,
+    goUpDescription: String,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = { viewModel.navigateUp() },
+            enabled = uiState.currentPath.isNotBlank(),
+            modifier = Modifier.semantics { contentDescription = goUpDescription },
+        ) {
+            Text(stringResource(R.string.file_browser_go_up))
+        }
+        Text(
+            uiState.currentPath.ifBlank { stringResource(R.string.file_browser_root) },
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalFrostColors.current.textTertiary,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun FileBrowserErrorCard(
+    error: FileBrowserError,
+    onDismiss: () -> Unit,
+) {
+    FrostCard {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(
+                    when (error.what) {
+                        FileBrowserFailure.LOAD_TREE -> R.string.file_browser_tree_load_failed
+                        FileBrowserFailure.LOAD_DIRECTORY -> R.string.file_browser_dir_load_failed
+                        FileBrowserFailure.READ_FILE -> R.string.file_browser_read_failed
+                        FileBrowserFailure.LOAD_HISTORY -> R.string.file_browser_history_load_failed
+                    },
+                    error.cause.asText(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.repo_common_close)) }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryList(
+    uiState: FileBrowserUiState,
+    viewModel: FileBrowserViewModel,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (uiState.isLoading) {
+            Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (!uiState.isLoading && uiState.entries.isEmpty() && uiState.error == null) {
+                item {
+                    Text(
+                        stringResource(R.string.file_browser_empty_dir),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalFrostColors.current.textTertiary,
+                    )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (!uiState.isLoading && uiState.entries.isEmpty() && uiState.error == null) {
-                        item {
-                            Text(
-                                "该目录为空。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalFrostColors.current.textTertiary,
-                            )
-                        }
-                    }
-                    items(uiState.entries, key = { "entry_${it.path}" }) { entry ->
-                        FileEntryRow(
-                            entry = entry,
-                            onClick = {
-                                if (entry.isDirectory) viewModel.enterDirectory(entry.name) else viewModel.openFile(entry)
-                            },
-                        )
-                    }
-                }
+            }
+            items(uiState.entries, key = { "entry_${it.path}" }) { entry ->
+                FileEntryRow(
+                    entry = entry,
+                    onClick = {
+                        if (entry.isDirectory) viewModel.enterDirectory(entry.name) else viewModel.openFile(entry)
+                    },
+                )
             }
         }
     }
@@ -206,14 +272,14 @@ private fun TreeView(
         }
         if (tree != null) {
             Text(
-                "文件 ${tree.fileCount} · 目录 ${tree.dirCount}",
+                stringResource(R.string.file_browser_tree_summary, tree.fileCount, tree.dirCount),
                 style = MaterialTheme.typography.labelMedium,
                 color = LocalFrostColors.current.textTertiary,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
             if (tree.isTruncated) {
                 Text(
-                    "⚠ GitHub 返回的树已截断（文件过多），当前仅显示部分节点。",
+                    stringResource(R.string.file_browser_tree_truncated),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalFrostColors.current.danger,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -228,10 +294,10 @@ private fun TreeView(
                 }
             }
         } else if (!isLoading) {
-            Text("尚未加载文件树。", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.file_browser_tree_not_loaded), style = MaterialTheme.typography.bodySmall)
         }
         Text(
-            "数据来源：GitHub REST · git/trees?recursive=1（只读）",
+            stringResource(R.string.file_browser_tree_source),
             style = MaterialTheme.typography.labelSmall,
             color = LocalFrostColors.current.textTertiary,
             modifier = Modifier.padding(top = 4.dp),
@@ -274,19 +340,19 @@ private fun FileContentView(
     val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("← 返回目录") }
+            TextButton(onClick = onClose) { Text(stringResource(R.string.file_browser_back_to_dir)) }
             Text(file.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onShowHistory) { Text("🕘 文件历史") }
+            TextButton(onClick = onShowHistory) { Text(stringResource(R.string.file_browser_history)) }
         }
         // v0.14.0 A4 降级：REST 无公开 blame 端点，改用 commits?path= 展示逐次提交。
         if (fileHistory != null) {
             FrostCard {
                 Column(Modifier.padding(12.dp)) {
-                    Text("文件提交历史（${fileHistory.size}）", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.file_browser_history_title, fileHistory.size), style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
                     if (fileHistory.isEmpty()) {
                         Text(
-                            "该文件暂无提交历史记录。",
+                            stringResource(R.string.file_browser_empty_history),
                             style = MaterialTheme.typography.bodySmall,
                             color = LocalFrostColors.current.textTertiary,
                         )
@@ -299,7 +365,7 @@ private fun FileContentView(
                         }
                     }
                     Text(
-                        "数据来源：GitHub REST · commits?path=（非逐行 blame）",
+                        stringResource(R.string.file_browser_history_source),
                         style = MaterialTheme.typography.labelSmall,
                         color = LocalFrostColors.current.textTertiary,
                     )
@@ -311,12 +377,12 @@ private fun FileContentView(
             FrostCard {
                 Column(Modifier.padding(12.dp)) {
                     Text(
-                        "该文件过大或非文本文件，无法在 App 内展示（${formatFileSize(file.size)}）。",
+                        stringResource(R.string.file_browser_file_too_large, formatFileSize(file.size)),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     file.downloadUrl?.let { url ->
                         TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
-                            Text("🌐 在浏览器中打开")
+                            Text(stringResource(R.string.file_browser_open_in_browser))
                         }
                     }
                 }

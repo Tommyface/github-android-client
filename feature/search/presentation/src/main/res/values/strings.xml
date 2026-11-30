@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  search 域界面文案（M0-18 字符串化）。
+
+  约定：界面文案进资源；ViewModel 只产出**语义事件**（SearchMessage），
+  由界面层映射成文案——这样 ViewModel 里不会残留中文字面量。
+-->
+<resources>
+    <string name="search_placeholder">搜索 %1$s</string>
+
+    <string name="type_repository">仓库</string>
+    <string name="type_code">代码</string>
+    <string name="type_issue">Issue</string>
+    <string name="type_user">用户</string>
+    <string name="type_commit">提交</string>
+
+    <string name="hint_enter_keyword">输入关键字开始搜索</string>
+    <string name="empty_results">没有找到结果</string>
+    <string name="result_count">共 %1$d 条结果</string>
+    <string name="load_more">加载更多</string>
+
+    <string name="star_done">已收藏</string>
+    <string name="star_action">★ 收藏</string>
+    <string name="follow">关注</string>
+    <string name="unfollow">取消关注</string>
+    <string name="follow_check_status">关注 / 查看状态</string>
+
+    <string name="detected_link_title">识别到 GitHub 链接</string>
+    <string name="link_target_repository">仓库 %1$s</string>
+    <string name="link_target_files">文件浏览 %1$s · %2$s</string>
+    <string name="link_target_release_tag">Release %1$s · %2$s</string>
+    <string name="link_target_releases">Releases %1$s</string>
+    <string name="link_target_commits">提交历史 %1$s</string>
+    <string name="link_target_actions">Actions %1$s</string>
+    <string name="link_target_notifications">通知中心</string>
+    <string name="link_target_trending">Trending（无应用内页面）</string>
+    <string name="link_target_gists">我的 Gist 列表</string>
+    <string name="link_target_home">GitHub 首页（无应用内页面）</string>
+    <string name="link_target_download">下载 %1$s</string>
+    <string name="link_target_external">外部页面（无应用内页面）</string>
+    <string name="action_enqueue_download">加入下载队列</string>
+    <string name="action_open_in_browser">用浏览器打开</string>
+    <string name="action_open_in_app">在应用内打开</string>
+
+    <!-- 语义消息 → 文案 -->
+    <string name="msg_starred">已收藏 %1$s</string>
+    <string name="msg_already_starred">%1$s 已在本次会话中收藏</string>
+    <string name="msg_already_following">你已关注 %1$s，再次点击可取消关注</string>
+    <string name="msg_followed">已关注 %1$s</string>
+    <string name="msg_unfollowed">已取消关注 %1$s</string>
+
+    <!-- 搜索类错误 -->
+    <string name="error_search_unauthorized">登录已失效，请重新登录</string>
+    <string name="error_search_rate_limited">搜索太频繁，已触发 GitHub 限流，请稍后再试</string>
+    <string name="error_search_not_found">未找到相关资源</string>
+    <string name="error_search_forbidden_403">搜索被 GitHub 拒绝（403）：可能触发频次保护，请稍后重试；已登录时上限为每分钟 30 次</string>
+    <string name="error_search_http">搜索失败（%1$d）</string>
+    <string name="error_search_forbidden">GitHub 拒绝了此操作，请稍后重试</string>
+    <string name="error_search_conflict">服务端内容已变更，请刷新后重试</string>
+    <string name="error_search_validation">输入未通过校验，请修改后重试</string>
+
+    <!-- 收藏类错误 -->
+    <string name="error_star_unauthorized">登录已失效，请重新登录后再收藏</string>
+    <string name="error_star_rate_limited">操作过于频繁，已触发 GitHub 限流，请稍后再试</string>
+    <string name="error_star_not_found">仓库不存在或已删除，无法收藏</string>
+    <string name="error_star_forbidden_403">收藏失败（403）：当前凭证没有星标写权限。fine-grained PAT 需在 GitHub 勾选「Starring: Read and write」；OAuth 账号请重新授权。可到「我的 → 权限体检」核对当前凭证能力</string>
+    <string name="error_star_http">收藏失败（%1$d）</string>
+
+    <!-- 通用错误 -->
+    <string name="error_network">网络错误：%1$s</string>
+    <string name="error_unknown">未知错误：%1$s</string>
+</resources>

@@ -28,7 +28,7 @@ data class FileBrowserUiState(
     val entries: List<FileEntry> = emptyList(),
     val openFile: FileContent? = null,
     val isLoading: Boolean = false,
-    val error: String? = null,
+    val error: FileBrowserError? = null,
     /** 当前打开文件的提交历史（v0.14.0 A4 降级）；null=未加载。 */
     val fileHistory: List<CommitSummary>? = null,
     /** 是否处于「完整文件树」视图（v0.16.0 P2-a）。 */
@@ -85,7 +85,10 @@ class FileBrowserViewModel(
             when (val result = getTree(owner, name, ref)) {
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(tree = result.data)
                 is NetworkResult.Failure ->
-                    _uiState.value = _uiState.value.copy(error = "文件树加载失败：${result.error}")
+                    _uiState.value =
+                        _uiState.value.copy(
+                            error = FileBrowserError(what = FileBrowserFailure.LOAD_TREE, cause = result.error.toRepoError()),
+                        )
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
@@ -100,7 +103,10 @@ class FileBrowserViewModel(
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(entries = result.data)
                 is NetworkResult.Failure ->
                     _uiState.value =
-                        _uiState.value.copy(entries = emptyList(), error = "目录加载失败：${result.error}")
+                        _uiState.value.copy(
+                            entries = emptyList(),
+                            error = FileBrowserError(what = FileBrowserFailure.LOAD_DIRECTORY, cause = result.error.toRepoError()),
+                        )
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
@@ -125,7 +131,10 @@ class FileBrowserViewModel(
             when (val result = getFileContent(owner, name, entry.path, ref)) {
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(openFile = result.data)
                 is NetworkResult.Failure ->
-                    _uiState.value = _uiState.value.copy(error = "文件读取失败：${result.error}")
+                    _uiState.value =
+                        _uiState.value.copy(
+                            error = FileBrowserError(what = FileBrowserFailure.READ_FILE, cause = result.error.toRepoError()),
+                        )
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }
@@ -143,7 +152,10 @@ class FileBrowserViewModel(
             when (val result = listFileCommits(owner, name, file.path, ref)) {
                 is NetworkResult.Success -> _uiState.value = _uiState.value.copy(fileHistory = result.data)
                 is NetworkResult.Failure ->
-                    _uiState.value = _uiState.value.copy(error = "文件历史加载失败：${result.error}")
+                    _uiState.value =
+                        _uiState.value.copy(
+                            error = FileBrowserError(what = FileBrowserFailure.LOAD_HISTORY, cause = result.error.toRepoError()),
+                        )
             }
             _uiState.value = _uiState.value.copy(isLoading = false)
         }

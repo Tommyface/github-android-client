@@ -13,7 +13,9 @@ import com.gy.githubclient.feature.repo.data.local.RepoDatabase
 import com.gy.githubclient.feature.repo.data.remote.GitHubRepoApi
 import com.gy.githubclient.feature.repo.data.remote.GitHubWriteApi
 import com.gy.githubclient.feature.repo.domain.repository.RepoRepository
+import com.gy.githubclient.feature.repo.domain.usecase.AddIssueCommentUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ClearRepoCacheUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.CreateIssueUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.CreateRepositoryUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.DeleteRepositoryUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ForkRepositoryUseCase
@@ -24,6 +26,7 @@ import com.gy.githubclient.feature.repo.domain.usecase.GetIssueDetailUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetLanguagesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetReadmeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetRepositoryUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.GetRunJobLogUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetStarHistoryUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetTreeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.IsStarredUseCase
@@ -36,9 +39,12 @@ import com.gy.githubclient.feature.repo.domain.usecase.ListForksUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListIssuesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListLabelsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListMilestonesUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListRunJobsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListWorkflowRunsUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.MergePullRequestUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ObserveRepositoriesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.RefreshRepositoriesUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.SetIssueStateUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.SetStarredUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.UpdateRepoSettingsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.UploadFileUseCase
@@ -87,6 +93,8 @@ val repoDataModule =
         factory { GetCommitDetailUseCase(get<RepoRepository>()) }
         factory { GetCheckOverviewUseCase(get<RepoRepository>()) }
         factory { ListWorkflowRunsUseCase(get<RepoRepository>()) }
+        factory { ListRunJobsUseCase(get<RepoRepository>()) }
+        factory { GetRunJobLogUseCase(get<RepoRepository>()) }
         factory { ListFileCommitsUseCase(get<RepoRepository>()) }
         factory { GetTreeUseCase(get<RepoRepository>()) }
         factory { GetLanguagesUseCase(get<RepoRepository>()) }
@@ -102,4 +110,9 @@ val repoDataModule =
         factory { DeleteRepositoryUseCase(get<RepoRepository>()) }
         factory { CreateRepositoryUseCase(get<RepoRepository>()) }
         factory { UploadFileUseCase(get<RepoRepository>()) }
+        // 3.1：Issue / PR 写操作（创建、评论、关闭）
+        factory { CreateIssueUseCase(get<RepoRepository>()) }
+        factory { AddIssueCommentUseCase(get<RepoRepository>()) }
+        factory { SetIssueStateUseCase(get<RepoRepository>()) }
+        factory { MergePullRequestUseCase(get<RepoRepository>()) }
     }

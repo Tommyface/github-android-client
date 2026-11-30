@@ -50,13 +50,13 @@ fun RepoListScreen(
     val repos by viewModel.repositories.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("我的仓库", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.repo_list_title), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
 
         OutlinedTextField(
             value = uiState.query,
             onValueChange = viewModel::onQueryChange,
-            label = { Text("搜索仓库") },
+            label = { Text(stringResource(R.string.repo_list_search_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -67,7 +67,7 @@ fun RepoListScreen(
                 FilterChip(
                     selected = uiState.filter.type == type,
                     onClick = { viewModel.onTypeSelected(type) },
-                    label = { Text(type.label) },
+                    label = { Text(stringResource(type.labelRes())) },
                 )
             }
         }
@@ -101,7 +101,7 @@ fun RepoListScreen(
                         TextButton(
                             onClick = viewModel::loadMore,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("加载更多") }
+                        ) { Text(stringResource(R.string.repo_common_load_more)) }
                     }
                 }
             }
@@ -112,7 +112,7 @@ fun RepoListScreen(
             modifier = Modifier.fillMaxWidth(),
             enabled = !uiState.isRefreshing,
         ) {
-            Text(if (uiState.isRefreshing) "刷新中…" else "刷新")
+            Text(stringResource(if (uiState.isRefreshing) R.string.repo_list_refreshing else R.string.repo_list_refresh))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
@@ -130,6 +130,12 @@ private fun RepoCard(
     onClick: () -> Unit,
     onToggleStar: () -> Unit,
 ) {
+    // 说明文字先在组合期取好：semantics 的 lambda 不是 composable 上下文。
+    val starDescription =
+        stringResource(
+            if (repo.isStarred) R.string.repo_list_starred_desc else R.string.repo_list_unstarred_desc,
+            repo.fullName,
+        )
     FrostCard(onClick = onClick) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,15 +147,7 @@ private fun RepoCard(
                 TextButton(
                     onClick = onToggleStar,
                     // 只念"★"用户不知道在给谁加星标：补上仓库名与动作。
-                    modifier =
-                        Modifier.semantics {
-                            contentDescription =
-                                if (repo.isStarred) {
-                                    "取消 ${repo.fullName} 的星标"
-                                } else {
-                                    "给 ${repo.fullName} 加星标"
-                                }
-                        },
+                    modifier = Modifier.semantics { contentDescription = starDescription },
                 ) {
                     Text(if (repo.isStarred) "★" else "☆")
                 }
@@ -167,19 +165,18 @@ private fun RepoCard(
                 Text("★ ${repo.stargazersCount}", style = MaterialTheme.typography.labelSmall)
                 Text("⑂ ${repo.forksCount}", style = MaterialTheme.typography.labelSmall)
                 if (repo.isPrivate) {
-                    Text("私有", style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.repo_list_private), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
     }
 }
 
-private val RepoType.label: String
-    get() =
-        when (this) {
-            RepoType.ALL -> "全部"
-            RepoType.OWNER -> "我的"
-            RepoType.PUBLIC -> "公开"
-            RepoType.PRIVATE -> "私有"
-            RepoType.MEMBER -> "成员"
-        }
+private fun RepoType.labelRes(): Int =
+    when (this) {
+        RepoType.ALL -> R.string.repo_type_all
+        RepoType.OWNER -> R.string.repo_type_owner
+        RepoType.PUBLIC -> R.string.repo_type_public
+        RepoType.PRIVATE -> R.string.repo_type_private
+        RepoType.MEMBER -> R.string.repo_type_member
+    }

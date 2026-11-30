@@ -18,18 +18,18 @@ class ListNotificationsUseCase(
         repository.listNotifications(all)
 }
 
-/** 标记单条通知线程已读。 */
+/** 标记单条通知线程已读（写操作，mutate 留痕）。 */
 class MarkNotificationReadUseCase(
     private val repository: ProfileRepository,
 ) {
-    suspend operator fun invoke(threadId: Long): NetworkResult<Unit> = repository.markThreadRead(threadId)
+    suspend operator fun invoke(threadId: Long): MutationResult<Unit> = repository.markThreadRead(threadId)
 }
 
-/** 一键全部标记已读（githup 通知批量处理等价能力）。 */
+/** 一键全部标记已读（githup 通知批量处理等价能力，写操作）。 */
 class MarkAllNotificationsReadUseCase(
     private val repository: ProfileRepository,
 ) {
-    suspend operator fun invoke(): NetworkResult<Unit> = repository.markAllNotificationsRead()
+    suspend operator fun invoke(): MutationResult<Unit> = repository.markAllNotificationsRead()
 }
 
 /** 查询是否已关注某用户。 */

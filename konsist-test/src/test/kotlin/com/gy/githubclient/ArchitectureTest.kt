@@ -541,41 +541,7 @@ class ArchitectureTest {
          * 确保"不再新增技术债"这件事本身是可机器校验的。
          */
         val LEGACY_HARDCODED_STRING_FILES: Set<String> =
-            setOf(
-                "app/src/main/kotlin/com/gy/githubclient/update/UpdateCheckScreen.kt",
-                "app/src/main/kotlin/com/gy/githubclient/update/UpdateCheckViewModel.kt",
-                "app/src/main/kotlin/com/gy/githubclient/update/UpdateCheckWorker.kt",
-                "feature/search/presentation/src/main/kotlin/com/gy/githubclient/feature/search/presentation/SearchScreen.kt",
-                "feature/search/presentation/src/main/kotlin/com/gy/githubclient/feature/search/presentation/SearchViewModel.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/ActionsScreen.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/ActionsViewModel.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/CommitScreen.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/CommitViewModel.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/FileBrowserScreen.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/FileBrowserViewModel.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/RepoDetailScreen.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/RepoListScreen.kt",
-                "feature/repo/presentation/src/main/kotlin/com/gy/githubclient/feature/repo/presentation/RepoViewModel.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/ActivityScreen.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/ActivityViewModel.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/GistScreen.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/GistViewModel.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/OrgScreen.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/OrgViewModel.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/ProfileScreen.kt",
-                "feature/profile/presentation/src/main/kotlin/com/gy/githubclient/feature/profile/presentation/ProfileViewModel.kt",
-                "feature/library/presentation/src/main/kotlin/com/gy/githubclient/feature/library/presentation/LibraryScreen.kt",
-                "feature/download/presentation/src/main/kotlin/com/gy/githubclient/feature/download/presentation/DownloadScreen.kt",
-                "feature/download/presentation/src/main/kotlin/com/gy/githubclient/feature/download/presentation/MirrorSettingsScreen.kt",
-                "feature/download/presentation/src/main/kotlin/com/gy/githubclient/feature/download/presentation/MirrorSettingsViewModel.kt",
-                "feature/discover/presentation/src/main/kotlin/com/gy/githubclient/feature/discover/presentation/ReleaseDetailScreen.kt",
-                "feature/discover/presentation/src/main/kotlin/com/gy/githubclient/feature/discover/presentation/ReleaseListScreen.kt",
-                "feature/discover/presentation/src/main/kotlin/com/gy/githubclient/feature/discover/presentation/ReleasePresentationShared.kt",
-                "feature/auth/presentation/src/main/kotlin/com/gy/githubclient/feature/auth/presentation/AuthViewModel.kt",
-                "feature/auth/presentation/src/main/kotlin/com/gy/githubclient/feature/auth/presentation/LoginScreen.kt",
-                "feature/auth/presentation/src/main/kotlin/com/gy/githubclient/feature/auth/presentation/PermissionAuditScreen.kt",
-                "feature/auth/presentation/src/main/kotlin/com/gy/githubclient/feature/auth/presentation/PermissionAuditViewModel.kt",
-            )
+            setOf()
 
         /**
          * 已登记的 feature 横向依赖存量（23 项，R7 已与实测逐条核对一致）。

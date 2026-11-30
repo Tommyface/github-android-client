@@ -8,10 +8,14 @@ package com.gy.githubclient.feature.discover.data.remote
 import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubJson
 import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.mutation.MutationResult
+import com.gy.githubclient.core.mutation.MutationSpec
+import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPath
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -68,4 +72,71 @@ class GitHubReleaseApi(
                 GitHubJson.decode(ListSerializer(TagDto.serializer()), response.bodyAsText()).map { it.toDomain() }
             },
         )
+
+    /**
+     * 创建 Release（3.3）。POST /repos/{o}/{r}/releases。
+     *
+     * 走 mutation 统一信封：不可幂等（失败不自动重试，避免重复发布）、非危险操作。
+     * tag 必填；title / body / prerelease 可选。
+     */
+    @Suppress("LongParameterList")
+    suspend fun createRelease(
+        owner: String,
+        name: String,
+        tag: String,
+        title: String?,
+        body: String?,
+        prerelease: Boolean,
+    ): MutationResult<CreatedRelease> {
+        val payload =
+            buildString {
+                append("{\"tag_name\":${tag.asJsonString()}}")
+                title?.let { insert(length - 1, ",\"name\":${it.asJsonString()}") }
+                body?.let { insert(length - 1, ",\"body\":${it.asJsonString()}") }
+                if (prerelease) insert(length - 1, ",\"prerelease\":true")
+            }
+        return client.mutate(
+            spec =
+                MutationSpec(
+                    action = "release.create",
+                    target = "$owner/$name",
+                    idempotent = false,
+                    dangerous = false,
+                ),
+            method = HttpMethod.Post,
+            path = "/repos/${owner.encodeURLPath()}/${name.encodeURLPath()}/releases",
+            body = payload,
+        ) { response -> response.createdRelease() }
+    }
+}
+
+/** 最小 JSON 字符串转义（只处理引号、反斜杠与控制字符）。 */
+internal fun String.asJsonString(): String {
+    val escaped =
+        this
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t")
+    return "\"$escaped\""
+}
+
+/** 从响应体解析创建 Release 的结果（容错：字段缺失时给占位）。 */
+private suspend fun HttpResponse.createdRelease(): CreatedRelease {
+    val text = runCatching { bodyAsText() }.getOrDefault("")
+    val tagName =
+        Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
+    val htmlUrl =
+        Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
+    val isPrerelease = Regex("\"prerelease\"\\s*:\\s*(true|false)").find(text)?.groupValues?.get(1) == "true"
+    return CreatedRelease(tagName = tagName, htmlUrl = htmlUrl, isPrerelease = isPrerelease)
 }

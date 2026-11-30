@@ -8,7 +8,10 @@ package com.gy.githubclient.feature.repo.data.remote
 import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.core.mutation.MutationSpec
+import com.gy.githubclient.feature.repo.domain.model.CreatedIssue
 import com.gy.githubclient.feature.repo.domain.model.CreatedRepository
+import com.gy.githubclient.feature.repo.domain.model.MergeMethod
+import com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -139,6 +142,124 @@ class GitHubWriteApi(
             body = body,
         ) { _: HttpResponse -> Unit }
     }
+
+    /** 创建 Issue（不可幂等：失败不自动重试，避免重复建单；3.1）。 */
+    suspend fun createIssue(
+        owner: String,
+        name: String,
+        title: String,
+        body: String?,
+    ): MutationResult<CreatedIssue> {
+        val payload =
+            buildString {
+                append("{\"title\":${title.asJsonString()}")
+                if (!body.isNullOrBlank()) append(",\"body\":${body.asJsonString()}")
+                append("}")
+            }
+        return client.mutate(
+            spec =
+                MutationSpec(
+                    action = "issue.create",
+                    target = "$owner/$name",
+                    idempotent = false,
+                    dangerous = false,
+                ),
+            method = HttpMethod.Post,
+            path = "/repos/$owner/$name/issues",
+            body = payload,
+        ) { response -> response.createdIssue() }
+    }
+
+    /** 发表 Issue / PR 评论（不可幂等：失败不自动重试，避免重复发布；3.1）。 */
+    suspend fun addIssueComment(
+        owner: String,
+        name: String,
+        number: Int,
+        body: String,
+    ): MutationResult<Unit> =
+        client.mutate(
+            spec =
+                MutationSpec(
+                    action = "issue.comment.create",
+                    target = "$owner/$name#$number",
+                    idempotent = false,
+                    dangerous = false,
+                ),
+            method = HttpMethod.Post,
+            path = "/repos/$owner/$name/issues/$number/comments",
+            body = "{\"body\":${body.asJsonString()}}",
+        ) { _: HttpResponse -> Unit }
+
+    /**
+     * 合并 PR（3.2）。
+     *
+     * PUT /repos/{o}/{r}/pulls/{n}/merge。合并是**危险操作**（dangerous = true，
+     * UI 必须经 DangerConfirmSheet 二次确认），但**幂等**（idempotent = true）：
+     * 重复合并同一 PR 不会产生第二次合并，网络抖动可安全自动重试。
+     * 失败态（405 不可合并 / 409 分支漂移 / 403 无权限）由统一错误层归类，
+     * 界面层映射为可行动提示。
+     */
+    suspend fun mergePullRequest(
+        owner: String,
+        name: String,
+        number: Int,
+        mergeMethod: MergeMethod,
+    ): MutationResult<MergePullRequestResult> =
+        client.mutate(
+            spec =
+                MutationSpec(
+                    action = "pr.merge",
+                    target = "$owner/$name#$number",
+                    idempotent = true,
+                    dangerous = true,
+                ),
+            method = HttpMethod.Put,
+            path = "/repos/$owner/$name/pulls/$number/merge",
+            body = "{\"merge_method\":${mergeMethod.apiValue.asJsonString()}}",
+        ) { response -> response.mergedPullRequest() }
+
+    /**
+     * 关闭 / 重开 Issue / PR（3.1）。
+     *
+     * REST issues 端点同时覆盖 Issue 与 PR。关闭是可逆但敏感的操作：
+     * 标记 `dangerous = true`，UI 必须经 DangerConfirmSheet 二次确认。
+     */
+    suspend fun setIssueState(
+        owner: String,
+        name: String,
+        number: Int,
+        close: Boolean,
+    ): MutationResult<Unit> =
+        client.mutate(
+            spec =
+                MutationSpec(
+                    action = if (close) "issue.close" else "issue.reopen",
+                    target = "$owner/$name#$number",
+                    idempotent = true,
+                    dangerous = close,
+                ),
+            method = HttpMethod.Patch,
+            path = "/repos/$owner/$name/issues/$number",
+            body = "{\"state\":\"${if (close) "closed" else "open"}\"}",
+        ) { _: HttpResponse -> Unit }
+}
+
+/** 从响应体解析创建 Issue 的结果（容错：字段缺失时给可读占位）。 */
+private suspend fun HttpResponse.createdIssue(): CreatedIssue {
+    val text = bodyAsTextOrEmpty()
+    val number =
+        Regex("\"number\"\\s*:\\s*(\\d+)")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull() ?: 0
+    val htmlUrl =
+        Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
+    return CreatedIssue(number = number, htmlUrl = htmlUrl)
 }
 
 /** 从响应体解析创建结果（容错：字段缺失时给出可读占位）。 */
@@ -158,6 +279,23 @@ private suspend fun HttpResponse.createdRepository(): CreatedRepository {
             .orEmpty()
     val isPrivate = Regex("\"private\"\\s*:\\s*(true|false)").find(text)?.groupValues?.get(1) == "true"
     return CreatedRepository(fullName = fullName, htmlUrl = htmlUrl, private = isPrivate)
+}
+
+/** 从响应体解析合并 PR 的结果（容错：字段缺失时给占位）。 */
+private suspend fun HttpResponse.mergedPullRequest(): MergePullRequestResult {
+    val text = bodyAsTextOrEmpty()
+    val merged = Regex("\"merged\"\\s*:\\s*(true|false)").find(text)?.groupValues?.get(1) == "true"
+    val sha =
+        Regex("\"sha\"\\s*:\\s*\"([0-9a-f]+)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+    val htmlUrl =
+        Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+    return MergePullRequestResult(merged = merged, sha = sha, htmlUrl = htmlUrl)
 }
 
 private suspend fun HttpResponse.bodyAsTextOrEmpty(): String =

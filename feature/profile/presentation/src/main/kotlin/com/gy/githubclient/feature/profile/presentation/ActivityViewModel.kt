@@ -18,11 +18,38 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
+/**
+ * 需要提示给用户的消息（**语义化**，不含文案）。
+ *
+ * 文案属于界面层：ViewModel 只说"发生了什么"，界面（ActivityScreen）负责怎么说。
+ */
+sealed interface ActivityMessage {
+    /** 未获取到用户信息（尚未登录或缓存为空）。 */
+    data object NoProfile : ActivityMessage
+
+    /** 请求失败。 */
+    data class Error(
+        val kind: ActivityErrorKind,
+        val code: Int? = null,
+        val detail: String? = null,
+    ) : ActivityMessage
+}
+
+/** 请求失败的分类。 */
+enum class ActivityErrorKind {
+    UNAUTHORIZED,
+    RATE_LIMITED,
+    NOT_FOUND,
+    NETWORK,
+    HTTP,
+    UNKNOWN,
+}
+
 /** 个人动态页 UI 状态。 */
 data class ActivityUiState(
     val events: List<UserEvent> = emptyList(),
     val isLoading: Boolean = false,
-    val message: String? = null,
+    val message: ActivityMessage? = null,
 )
 
 /** 个人动态 ViewModel（v0.10.0 N4）。 */
@@ -41,7 +68,7 @@ class ActivityViewModel(
         viewModelScope.launch {
             val profile = observeProfile().firstOrNull()
             if (profile == null) {
-                _uiState.value = _uiState.value.copy(message = "未获取到用户信息，请先登录", isLoading = false)
+                _uiState.value = _uiState.value.copy(message = ActivityMessage.NoProfile, isLoading = false)
                 return@launch
             }
             _uiState.value = _uiState.value.copy(isLoading = true, message = null)
@@ -54,13 +81,13 @@ class ActivityViewModel(
         }
     }
 
-    private fun errorMessage(error: ApiError): String =
+    private fun errorMessage(error: ApiError): ActivityMessage.Error =
         when (error) {
-            ApiError.Unauthorized -> "登录已失效，请重新登录"
-            is ApiError.RateLimited -> "API 限流，请稍后再试"
-            ApiError.NotFound -> "未找到用户动态"
-            is ApiError.Network -> "网络错误：${error.cause}"
-            is ApiError.Http -> "请求失败（${error.code}）"
-            is ApiError.Unknown -> "未知错误：${error.message}"
+            ApiError.Unauthorized -> ActivityMessage.Error(ActivityErrorKind.UNAUTHORIZED)
+            is ApiError.RateLimited -> ActivityMessage.Error(ActivityErrorKind.RATE_LIMITED)
+            ApiError.NotFound -> ActivityMessage.Error(ActivityErrorKind.NOT_FOUND)
+            is ApiError.Network -> ActivityMessage.Error(ActivityErrorKind.NETWORK, detail = error.cause)
+            is ApiError.Http -> ActivityMessage.Error(ActivityErrorKind.HTTP, code = error.code)
+            is ApiError.Unknown -> ActivityMessage.Error(ActivityErrorKind.UNKNOWN, detail = error.message)
         }
 }

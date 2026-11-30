@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  profile 域 · 通知中心界面文案（M0-18 字符串化，批次 2）。
+  profile 域界面文案（M0-18 字符串化，批次 3）。
 
   约定：界面文案一律进资源；ViewModel 只产出**语义错误类型**（NotificationsError），
   由界面层（NotificationsScreen）映射成文案——ViewModel 里不残留任何中文字面量。
@@ -21,4 +21,80 @@
     <string name="error_unauthorized">登录态已失效，请重新登录</string>
     <string name="error_forbidden">当前凭证没有通知读取权限（可在权限体检页核对）</string>
     <string name="error_unknown">通知加载失败，请重试</string>
+
+    <!-- ===== 标为已读（写操作） ===== -->
+    <string name="mark_read">标为已读</string>
+    <string name="dismiss">知道了</string>
+    <string name="action_error_unauthorized">登录态已失效，标记已读未成功</string>
+    <string name="action_error_forbidden">当前凭证没有通知写权限，标记已读未成功</string>
+    <string name="action_error_unknown">标记已读失败，请重试</string>
+
+    <!-- ===== 共享错误分类文案（Activity/Gist/Org/Profile 语义消息映射用，批次 3） ===== -->
+    <string name="error_rate_limited">API 限流，请稍后再试</string>
+    <string name="error_not_found">资源不存在</string>
+    <string name="error_network">网络错误：%1$s</string>
+    <string name="error_http">请求失败（%1$d）</string>
+    <string name="error_unknown_detail">未知错误：%1$s</string>
+    <string name="no_profile">未获取到用户信息，请先登录</string>
+
+    <!-- ===== 个人动态页 ===== -->
+    <string name="activity_title">个人动态</string>
+    <string name="refresh">刷新</string>
+    <string name="activity_empty">暂无公开动态</string>
+
+    <!-- ===== Gist 页 ===== -->
+    <string name="gist_title">我的 Gist</string>
+    <string name="back_to_list">← 返回列表</string>
+    <string name="gist_source_note">数据来源：GitHub REST /users/{login}/gists（只读）。文件正文在打开单条时按 /gists/{id} 加载。</string>
+    <string name="gist_unnamed">未命名 Gist</string>
+    <string name="gist_files_count">%1$d 个文件</string>
+    <string name="gist_owner_visibility">@%1$s · %2$s</string>
+    <string name="gist_visibility_public">公开</string>
+    <string name="gist_visibility_private">私密</string>
+    <string name="gist_view_in_browser">在浏览器查看 Gist</string>
+    <string name="gist_truncated">文件过大，正文已截断；请在浏览器查看完整内容。</string>
+    <string name="gist_no_content">列表端点未返回正文，请稍后重试或到浏览器查看。</string>
+
+    <!-- ===== 组织信息页 ===== -->
+    <string name="org_title">组织信息</string>
+    <string name="org_query_label">组织名称（如 github）</string>
+    <string name="org_query_button">查询</string>
+    <string name="org_empty_query">请输入组织名称</string>
+    <string name="org_not_found">未找到该组织</string>
+    <string name="org_members_count">成员（%1$d）</string>
+    <string name="org_source_note">数据来源：GitHub REST /orgs/{org} 与 /orgs/{org}/members（只读）。成员列表可能因隐私设置不完整。</string>
+    <string name="org_stats">公开仓库 %1$d · 关注者 %2$d</string>
+    <string name="org_view_in_browser">在浏览器查看组织主页</string>
+
+    <!-- ===== 「我的」页 ===== -->
+    <string name="profile_title">我的</string>
+    <string name="profile_section_features">功能</string>
+    <string name="profile_entry_starred">⭐ 星标仓库</string>
+    <string name="profile_entry_starred_desc">星标仓库</string>
+    <string name="profile_entry_activity">🕒 个人动态</string>
+    <string name="profile_entry_activity_desc">个人动态</string>
+    <string name="profile_entry_gists">📝 我的 Gist</string>
+    <string name="profile_entry_gists_desc">我的 Gist</string>
+    <string name="profile_entry_org">🏢 组织信息</string>
+    <string name="profile_entry_org_desc">组织信息</string>
+    <string name="profile_entry_library">📱 应用库</string>
+    <string name="profile_entry_library_desc">应用库</string>
+    <string name="profile_entry_notifications">🔔 通知中心</string>
+    <string name="profile_entry_notifications_desc">通知中心</string>
+    <string name="profile_entry_downloads">下载管理</string>
+    <string name="profile_entry_mirror">镜像加速设置</string>
+    <string name="profile_entry_settings">🎨 外观与缓存</string>
+    <string name="profile_entry_settings_desc">外观与缓存</string>
+    <string name="profile_entry_permission">🔐 权限体检</string>
+    <string name="profile_entry_permission_desc">权限体检</string>
+    <string name="profile_entry_update">⬆️ 检查更新</string>
+    <string name="profile_entry_update_desc">检查更新</string>
+    <string name="profile_entry_heatmap">📊 贡献热力图（网页查看）</string>
+    <string name="profile_entry_heatmap_desc">贡献热力图，在浏览器中查看</string>
+    <string name="profile_heatmap_note">热力图数据仅 GitHub GraphQL 提供，当前登录方式不支持；已为您跳转网页查看。</string>
+    <string name="profile_sign_out">退出登录</string>
+    <string name="profile_created_at">创建于：%1$s</string>
+    <string name="stat_repos">仓库</string>
+    <string name="stat_followers">关注者</string>
+    <string name="stat_following">关注</string>
 </resources>

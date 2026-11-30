@@ -17,10 +17,12 @@ import com.gy.githubclient.feature.repo.domain.model.FileContent
 import com.gy.githubclient.feature.repo.domain.model.FileEntry
 import com.gy.githubclient.feature.repo.domain.model.IssueComment
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
+import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
+import com.gy.githubclient.platform.diagnostics.Redactor
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
@@ -287,6 +289,46 @@ class GitHubRepoApi(
                 GitHubJson
                     .decode(WorkflowRunsResponseDto.serializer(), response.bodyAsText())
                     .toPage(perPage)
+            },
+        )
+
+    /**
+     * 某 run 的 job 列表（v0.14.0 A5）：GET /repos/{o}/{r}/actions/runs/{run_id}/jobs?page=&per_page=。
+     * 日志读取的前置步骤：先列 jobs，再逐 job 取纯文本日志。
+     */
+    suspend fun listRunJobs(
+        owner: String,
+        name: String,
+        runId: Long,
+        page: Int,
+        perPage: Int,
+    ): NetworkResult<com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage> =
+        client.request(
+            path = "/repos/$owner/$name/actions/runs/$runId/jobs?page=$page&per_page=$perPage",
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(WorkflowJobsResponseDto.serializer(), response.bodyAsText())
+                    .toJobPage(perPage)
+            },
+        )
+
+    /**
+     * 某 job 的运行日志（v0.14.0 A5）：GET /repos/{o}/{r}/actions/jobs/{job_id}/logs。
+     * 服务端 302 到纯文本（客户端跟随重定向）；内容在出口即脱敏，
+     * 任何凭据/token 形态文本都不会进入领域与展示层。
+     */
+    suspend fun getJobLog(
+        owner: String,
+        name: String,
+        jobId: Long,
+    ): NetworkResult<com.gy.githubclient.feature.repo.domain.model.JobLog> =
+        client.request(
+            path = "/repos/$owner/$name/actions/jobs/$jobId/logs",
+            mapper = { response: HttpResponse ->
+                JobLog(
+                    jobId = jobId,
+                    content = Redactor.redact(response.bodyAsText()),
+                )
             },
         )
 

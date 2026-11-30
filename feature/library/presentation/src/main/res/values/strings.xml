@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  library 域界面文案（M0-18 字符串化）。
+
+  约定：界面文案进资源；ViewModel 只产出语义状态/事件，由界面层映射成文案。
+-->
+<resources>
+    <string name="title">应用库</string>
+    <string name="subtitle">追踪仓库 Release · 批量检查更新 · 安全下载校验</string>
+    <string name="collapse">收起</string>
+    <string name="add">＋ 添加</string>
+
+    <string name="checking_updates">正在检查更新…</string>
+    <string name="check_updates">检查更新</string>
+    <string name="update_all">全部更新</string>
+
+    <string name="empty_hint">还没有追踪的应用，点「＋ 添加」开始</string>
+    <string name="updatable_section">%1$d 个可用更新 · 逐个审查或一键全部更新</string>
+    <string name="up_to_date_section">已是最新 · %1$d</string>
+
+    <string name="label_owner">Owner（如 aiooby）</string>
+    <string name="label_name">仓库名（如 zhenguojian-tv）</string>
+    <string name="label_display_name">显示名（可选）</string>
+    <string name="label_installed_version">已安装版本（如 v0.8.31，可留空）</string>
+    <string name="variant_label">变体</string>
+    <string name="add_tracking">添加追踪</string>
+
+    <string name="check_failed">检查失败：%1$s</string>
+    <string name="not_installed">未安装</string>
+    <string name="version_upgrade">%1$s → %2$s</string>
+    <string name="asset_variant">变体：%1$s</string>
+    <string name="up_to_date_line">%1$s %2$s · 已是最新</string>
+
+    <string name="update">更新</string>
+    <string name="detail">详情</string>
+    <string name="remove">移除</string>
+</resources>

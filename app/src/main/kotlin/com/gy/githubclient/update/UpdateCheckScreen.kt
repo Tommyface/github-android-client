@@ -29,9 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.BuildConfig
+import com.gy.githubclient.R
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import org.koin.androidx.compose.koinViewModel
 
@@ -48,12 +50,16 @@ fun UpdateCheckScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← 返回") }
-            Text("检查更新", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text(stringResource(R.string.update_back)) }
+            Text(
+                stringResource(R.string.update_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "当前版本 ${BuildConfig.VERSION_NAME}（versionCode ${BuildConfig.VERSION_CODE}）",
+            stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -70,11 +76,11 @@ fun UpdateCheckScreen(
         when (val s = state) {
             UpdateCheckUiState.Idle -> {
                 Button(onClick = viewModel::checkNow, modifier = Modifier.fillMaxWidth()) {
-                    Text("立即检查")
+                    Text(stringResource(R.string.update_check_now))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "后台每 6 小时自动检查一次（304 条件请求，不消耗 API 配额）。",
+                    stringResource(R.string.update_auto_check_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -84,12 +90,12 @@ fun UpdateCheckScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.padding(8.dp))
                     Spacer(Modifier.height(0.dp).width(8.dp))
-                    Text("正在检查…")
+                    Text(stringResource(R.string.update_checking))
                 }
             }
 
             is UpdateCheckUiState.UpToDate -> {
-                Text("已是最新版本（${s.currentVersion}）")
+                Text(stringResource(R.string.update_up_to_date, s.currentVersion))
                 if (s.reason.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -116,44 +122,56 @@ fun UpdateCheckScreen(
             }
 
             is UpdateCheckUiState.Skipped -> {
-                Text("已跳过 ${s.version}（按指纹记录，同一产物不再提醒）")
+                Text(stringResource(R.string.update_skipped, s.version))
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = viewModel::checkNow) { Text("重新检查") }
+                TextButton(onClick = viewModel::checkNow) { Text(stringResource(R.string.update_recheck)) }
             }
 
             is UpdateCheckUiState.Silent -> {
                 Text(
-                    "暂无可比较的更新信息：${s.reason}",
+                    stringResource(R.string.update_silent, s.reason),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = viewModel::checkNow) { Text("重试") }
+                TextButton(onClick = viewModel::checkNow) { Text(stringResource(R.string.update_retry)) }
             }
 
             is UpdateCheckUiState.Queued -> {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("已加入下载队列", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.update_queued_title), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${s.fileName}\n下载完成后将自动校验 SHA-256 与 APK 签名指纹，任一不匹配即删除告警。",
+                            stringResource(R.string.update_queued_body, s.fileName),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onOpenDownloads) { Text("前往下载管理 →") }
+                        TextButton(onClick = onOpenDownloads) { Text(stringResource(R.string.update_open_downloads)) }
                     }
                 }
             }
 
             is UpdateCheckUiState.Error -> {
-                Text(s.message, color = MaterialTheme.colorScheme.error)
+                Text(
+                    s.detail ?: s.kind.asErrorText(),
+                    color = MaterialTheme.colorScheme.error,
+                )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = viewModel::checkNow) { Text("重试") }
+                Button(onClick = viewModel::checkNow) { Text(stringResource(R.string.update_retry)) }
             }
         }
     }
 }
+
+/** 错误语义分类 → 用户可读文案。 */
+@Composable
+private fun UpdateErrorKind.asErrorText(): String =
+    when (this) {
+        UpdateErrorKind.CHECK_FAILED -> stringResource(R.string.update_error_check_failed)
+        UpdateErrorKind.NO_APK_ASSET -> stringResource(R.string.update_error_no_apk)
+        UpdateErrorKind.ENQUEUE_FAILED -> stringResource(R.string.update_error_enqueue_failed)
+    }
 
 /**
  * 更新状态机可视化（P-101 八态胶囊）。
@@ -215,9 +233,9 @@ private fun PrereleaseSwitch(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            Text("包含预发布版本", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.update_include_prerelease), style = MaterialTheme.typography.titleSmall)
             Text(
-                "开启后扫描最近 15 个 Release（含 prerelease），按 versionCode 取最新",
+                stringResource(R.string.update_include_prerelease_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -244,7 +262,11 @@ private fun NewVersionCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                if (state.forced) "必须更新：${state.tagName}" else "发现新版本：${state.tagName}",
+                if (state.forced) {
+                    stringResource(R.string.update_forced_title, state.tagName)
+                } else {
+                    stringResource(R.string.update_available_title, state.tagName)
+                },
                 style = MaterialTheme.typography.titleMedium,
             )
             if (state.reason.isNotBlank()) {
@@ -253,27 +275,27 @@ private fun NewVersionCard(
             Spacer(Modifier.height(4.dp))
             if (state.sizeBytes > 0) {
                 Text(
-                    "APK 大小：%.1f MB".format(state.sizeBytes / BYTES_PER_MB),
+                    stringResource(R.string.update_apk_size, state.sizeBytes / BYTES_PER_MB),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             Text(
-                state.sha256?.let { "官方 SHA-256 前 16 位：${it.take(16)}…" }
-                    ?: "官方摘要缺失：下载后将仅做 APK 签名指纹校验",
+                state.sha256?.let { stringResource(R.string.update_sha256_prefix, it.take(16)) }
+                    ?: stringResource(R.string.update_sha256_missing),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-                Text("应用内下载（自动校验）")
+                Text(stringResource(R.string.update_download))
             }
             if (onSkip != null) {
                 TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
-                    Text("跳过此版（按指纹记录）")
+                    Text(stringResource(R.string.update_skip))
                 }
             } else {
                 Text(
-                    "主/次版本变化：需升级后才能继续使用，不提供跳过。",
+                    stringResource(R.string.update_forced_no_skip),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                 )

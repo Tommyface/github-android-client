@@ -32,10 +32,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.core.presentation.components.DangerConfirmRequest
 import com.gy.githubclient.core.presentation.components.DangerConfirmSheet
+import com.gy.githubclient.core.presentation.theme.FrostDimens
+import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -54,6 +60,7 @@ fun RepoSettingsScreen(
     viewModel: RepoSettingsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val frost = LocalFrostColors.current
     var confirmDelete by remember { mutableStateOf(false) }
     var typedInput by remember { mutableStateOf("") }
 
@@ -71,11 +78,15 @@ fun RepoSettingsScreen(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(FrostDimens.PagePadding),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(stringResource(R.string.repo_settings_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.repo_settings_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = frost.textPrimary,
+            )
         }
         Spacer(Modifier.height(8.dp))
 
@@ -85,7 +96,9 @@ fun RepoSettingsScreen(
         if (uiState.loadFailed) {
             Text(
                 stringResource(R.string.repo_settings_load_failed),
-                color = MaterialTheme.colorScheme.error,
+                color = frost.danger,
+                // 加载失败加 liveRegion，读屏主动播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
 
@@ -102,11 +115,19 @@ fun RepoSettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Switch(checked = uiState.isPrivate, onCheckedChange = viewModel::onPrivateChange)
+            val visibilitySwitchDesc = stringResource(R.string.write_visibility_switch)
+            Switch(
+                checked = uiState.isPrivate,
+                onCheckedChange = viewModel::onPrivateChange,
+                // Switch 无自带文字，读屏必须知道它控制可见性（旁边 label 含当前状态）。
+                // stringResource 先在组合期取出再进 semantics（见交接报告 5.2 的教训）。
+                modifier = Modifier.semantics { contentDescription = visibilitySwitchDesc },
+            )
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.repo_settings_visibility_label) + "：" + visibilityLabel(uiState.isPrivate),
                 style = MaterialTheme.typography.bodyMedium,
+                color = frost.textSecondary,
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -115,17 +136,23 @@ fun RepoSettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Switch(checked = uiState.isArchived, onCheckedChange = viewModel::onArchivedChange)
+            val archiveSwitchDesc = stringResource(R.string.write_archive_switch)
+            Switch(
+                checked = uiState.isArchived,
+                onCheckedChange = viewModel::onArchivedChange,
+                modifier = Modifier.semantics { contentDescription = archiveSwitchDesc },
+            )
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.repo_settings_archived_label),
                 style = MaterialTheme.typography.bodyMedium,
+                color = frost.textSecondary,
             )
         }
         Text(
             stringResource(R.string.repo_settings_archived_hint),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = frost.textTertiary,
         )
         Spacer(Modifier.height(16.dp))
 
@@ -144,24 +171,40 @@ fun RepoSettingsScreen(
             enabled = !uiState.saving && !uiState.deleting,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.repo_settings_delete), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.repo_settings_delete), color = frost.danger)
         }
 
         if (uiState.saving || uiState.deleting) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.write_working), style = MaterialTheme.typography.labelSmall)
+            Text(
+                stringResource(R.string.write_working),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textTertiary,
+                // 进行中状态也播报，避免提交期间读屏沉默。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
 
         uiState.error?.let { error ->
             Spacer(Modifier.height(8.dp))
-            Text(error.asMessage(), color = MaterialTheme.colorScheme.error)
+            Text(
+                error.asMessage(),
+                color = frost.danger,
+                // 保存/删除失败是关键状态更新：liveRegion 保证读屏播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             error.detailOrNull()?.let { detail ->
-                Text(detail, style = MaterialTheme.typography.labelSmall)
+                Text(detail, style = MaterialTheme.typography.labelSmall, color = frost.textSecondary)
             }
         }
         if (uiState.success == WriteSuccessKind.SETTINGS_SAVED) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.repo_settings_saved), color = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.repo_settings_saved),
+                color = frost.primaryInk,
+                // 保存成功也要播报。
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 

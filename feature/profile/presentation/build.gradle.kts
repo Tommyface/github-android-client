@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(projects.core.domain)
+    implementation(projects.core.mutation)
     implementation(projects.core.presentation)
     implementation(projects.feature.auth.domain)
     implementation(projects.feature.profile.domain)

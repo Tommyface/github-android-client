@@ -19,12 +19,39 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
+/**
+ * 需要提示给用户的消息（**语义化**，不含文案）。
+ *
+ * 文案属于界面层：ViewModel 只说"发生了什么"，界面（GistScreen）负责怎么说。
+ */
+sealed interface GistMessage {
+    /** 未获取到用户信息（尚未登录或缓存为空）。 */
+    data object NoProfile : GistMessage
+
+    /** 请求失败。 */
+    data class Error(
+        val kind: GistErrorKind,
+        val code: Int? = null,
+        val detail: String? = null,
+    ) : GistMessage
+}
+
+/** 请求失败的分类。 */
+enum class GistErrorKind {
+    UNAUTHORIZED,
+    RATE_LIMITED,
+    NOT_FOUND,
+    NETWORK,
+    HTTP,
+    UNKNOWN,
+}
+
 /** Gist 列表页 UI 状态（v0.15.0 A6）。 */
 data class GistUiState(
     val gists: List<GistItem> = emptyList(),
     val detail: GistItem? = null,
     val isLoading: Boolean = false,
-    val message: String? = null,
+    val message: GistMessage? = null,
 )
 
 /** Gist 浏览 ViewModel（只读，v0.15.0 A6）。 */
@@ -44,7 +71,7 @@ class GistViewModel(
         viewModelScope.launch {
             val profile = observeProfile().firstOrNull()
             if (profile == null) {
-                _uiState.value = _uiState.value.copy(message = "未获取到用户信息，请先登录", isLoading = false)
+                _uiState.value = _uiState.value.copy(message = GistMessage.NoProfile, isLoading = false)
                 return@launch
             }
             _uiState.value = _uiState.value.copy(isLoading = true, message = null)
@@ -72,13 +99,13 @@ class GistViewModel(
         _uiState.value = _uiState.value.copy(detail = null)
     }
 
-    private fun errorMessage(error: ApiError): String =
+    private fun errorMessage(error: ApiError): GistMessage.Error =
         when (error) {
-            ApiError.Unauthorized -> "登录已失效，请重新登录"
-            is ApiError.RateLimited -> "API 限流，请稍后再试"
-            ApiError.NotFound -> "未找到 Gist"
-            is ApiError.Network -> "网络错误：${error.cause}"
-            is ApiError.Http -> "请求失败（${error.code}）"
-            is ApiError.Unknown -> "未知错误：${error.message}"
+            ApiError.Unauthorized -> GistMessage.Error(GistErrorKind.UNAUTHORIZED)
+            is ApiError.RateLimited -> GistMessage.Error(GistErrorKind.RATE_LIMITED)
+            ApiError.NotFound -> GistMessage.Error(GistErrorKind.NOT_FOUND)
+            is ApiError.Network -> GistMessage.Error(GistErrorKind.NETWORK, detail = error.cause)
+            is ApiError.Http -> GistMessage.Error(GistErrorKind.HTTP, code = error.code)
+            is ApiError.Unknown -> GistMessage.Error(GistErrorKind.UNKNOWN, detail = error.message)
         }
 }

@@ -1,3 +1,5 @@
+import com.android.build.gradle.internal.api.BaseVariantOutputImpl
+
 plugins {
     id("gy.android.app")
     alias(libs.plugins.ksp)
@@ -26,6 +28,30 @@ android {
             matchingFallbacks += listOf("release")
             isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    // ABI 拆分瘦身：ML Kit 的四架构 .so 占了 APK 绝大部分体积（v0.19.5 约 63.9MB），
+    // 拆分后单架构产物可降到 ~18MB。保留全部四个架构的拆分 + universal 全量包，
+    // 由用户在 Release 页自选；version.json 的更新链路仍指向 universal 全量包。
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
+    // 产物命名含版本号 + ABI，保持可校验性（sha256 逐个对应）。
+    applicationVariants.all {
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            val abi =
+                output.getFilter("ABI")
+                    ?: "universal"
+            val version = project.property("ghcVersionName") as String
+            output.outputFileName = "github-android-client-$version-$abi.apk"
         }
     }
 }

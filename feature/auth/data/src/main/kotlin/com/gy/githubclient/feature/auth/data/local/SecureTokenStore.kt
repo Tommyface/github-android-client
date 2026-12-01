@@ -11,6 +11,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
 import com.gy.githubclient.feature.auth.domain.model.TokenChannel
+import com.gy.githubclient.feature.auth.domain.totp.TotpAttemptState
 
 /**
  * 基于 EncryptedSharedPreferences 的 token 安全存储。
@@ -59,6 +60,34 @@ class SecureTokenStore(
         prefs.edit().putString(KEY_AUTH_METHOD, method.name).apply()
     }
 
+    /**
+     * TOTP 第二因子：secret 以标准 Base32 存入加密偏好（同 token 走 Keystore 主密钥加密），
+     * 失败计数与锁定时间一并存储以支撑登录时 2FA 挑战的次数限制。
+     */
+    fun getTotpSecret(): String? = prefs.getString(KEY_TOTP_SECRET, null)?.takeIf { it.isNotEmpty() }
+
+    fun saveTotpSecret(base32: String) {
+        prefs.edit().putString(KEY_TOTP_SECRET, base32).apply()
+    }
+
+    fun clearTotpSecret() {
+        prefs.edit().remove(KEY_TOTP_SECRET).apply()
+    }
+
+    fun getTotpAttemptState(): TotpAttemptState =
+        TotpAttemptState(
+            consecutiveFailures = prefs.getInt(KEY_TOTP_FAILURES, 0),
+            lockedUntilMillis = prefs.getLong(KEY_TOTP_LOCKED_UNTIL, 0L),
+        )
+
+    fun saveTotpAttemptState(state: TotpAttemptState) {
+        prefs
+            .edit()
+            .putInt(KEY_TOTP_FAILURES, state.consecutiveFailures)
+            .putLong(KEY_TOTP_LOCKED_UNTIL, state.lockedUntilMillis)
+            .apply()
+    }
+
     /** OAuth 实际授予的 scope（空格分隔原文），PAT 登录不保存。 */
     fun getScopes(): List<String> =
         prefs
@@ -84,5 +113,8 @@ class SecureTokenStore(
         const val KEY_NOTIFICATION_TOKEN = "notification_token"
         const val KEY_AUTH_METHOD = "auth_method"
         const val KEY_SCOPES = "oauth_scopes"
+        const val KEY_TOTP_SECRET = "totp_secret"
+        const val KEY_TOTP_FAILURES = "totp_failures"
+        const val KEY_TOTP_LOCKED_UNTIL = "totp_locked_until"
     }
 }

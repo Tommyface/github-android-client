@@ -19,6 +19,31 @@
     <string name="login_restart">重新发起</string>
     <string name="common_cancel">取消</string>
 
+    <!-- TOTP 两步验证卡片 -->
+    <string name="login_totp_card_title">两步验证 · TOTP（可选）</string>
+    <string name="login_totp_card_hint">登记后每次登录需输入 6 位动态码作为第二道校验。secret 仅保存在本机加密存储，不上传。可扫描验证器应用的二维码，或手动粘贴 secret。</string>
+    <string name="login_totp_setup">设置两步验证</string>
+    <string name="login_totp_secret_label">Secret 或 otpauth:// 链接</string>
+    <string name="login_totp_secret_field_desc">两步验证 Secret 输入框</string>
+    <string name="login_totp_qr_hint">二维码图片请从相册选择（验证器应用导出或截图均可），或直接粘贴 secret。</string>
+    <string name="login_totp_pick_qr">从相册选择二维码</string>
+    <string name="login_totp_enroll">保存并启用</string>
+    <string name="login_totp_enabled">已启用两步验证</string>
+    <string name="login_totp_remove">解除</string>
+    <string name="login_totp_challenge_title">两步验证</string>
+    <string name="login_totp_challenge_hint">请输入验证器应用当前显示的 6 位动态码。</string>
+    <string name="login_totp_code_label">6 位动态码</string>
+    <string name="login_totp_code_field_desc">两步验证动态码输入框</string>
+    <string name="login_totp_challenge_verify">验证</string>
+    <string name="auth_totp_code_required">已启用两步验证，请输入 6 位动态码。</string>
+    <string name="auth_totp_code_invalid">动态码不正确或已过期，请重试。</string>
+    <string name="auth_totp_locked">连续失败次数过多，两步验证已临时锁定，请 5 分钟后再试。</string>
+    <string name="auth_totp_secret_required">请先粘贴 secret 或选择二维码。</string>
+    <string name="auth_totp_secret_invalid">无法识别输入：请确认是有效的 Base32 secret 或 otpauth:// 链接。</string>
+    <string name="auth_totp_secret_enrolled">两步验证已启用。</string>
+    <string name="auth_totp_secret_cleared">两步验证已解除。</string>
+    <string name="auth_totp_qr_not_found">所选图片中未识别到二维码，请换一张更清晰的图片。</string>
+
     <!-- Device Flow 卡片 -->
     <string name="login_df_card_title">GitHub 授权登录 · 授权码（需能直连 github.com）</string>
     <string name="login_df_card_hint">在浏览器输入 8 位授权码即可完成登录，无需创建 Token。但该流程的端点固定在 github.com，国内常被阻断 —— 一直转圈请取消，改用上方 Token。</string>

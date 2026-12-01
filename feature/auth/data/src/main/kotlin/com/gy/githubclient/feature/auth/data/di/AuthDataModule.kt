@@ -12,6 +12,7 @@ import com.gy.githubclient.feature.auth.data.AuthRepositoryImpl
 import com.gy.githubclient.feature.auth.data.AuthTokenProviderImpl
 import com.gy.githubclient.feature.auth.data.OAuthDeviceFlowRepositoryImpl
 import com.gy.githubclient.feature.auth.data.PermissionAuditRepositoryImpl
+import com.gy.githubclient.feature.auth.data.TotpRepositoryImpl
 import com.gy.githubclient.feature.auth.data.local.SecureTokenStore
 import com.gy.githubclient.feature.auth.data.remote.GitHubAuthApi
 import com.gy.githubclient.feature.auth.data.remote.GitHubOAuthApi
@@ -19,6 +20,7 @@ import com.gy.githubclient.feature.auth.data.remote.GitHubPermissionApi
 import com.gy.githubclient.feature.auth.domain.repository.AuthRepository
 import com.gy.githubclient.feature.auth.domain.repository.OAuthDeviceFlowRepository
 import com.gy.githubclient.feature.auth.domain.repository.PermissionAuditRepository
+import com.gy.githubclient.feature.auth.domain.repository.TotpRepository
 import com.gy.githubclient.feature.auth.domain.usecase.AuditPermissionsUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.BindNotificationTokenUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.GetCurrentSessionUseCase
@@ -69,6 +71,8 @@ val authDataModule =
             )
         }
 
+        single<TotpRepository> { TotpRepositoryImpl(tokenStore = get()) }
+
         // client_id 由 app 模块 BuildConfig 经 Koin properties 注入；缺省兜底保证单测可构造。
         single<OAuthDeviceFlowRepository> {
             OAuthDeviceFlowRepositoryImpl(
@@ -90,4 +94,20 @@ val authDataModule =
         factory { StartDeviceFlowUseCase(get<OAuthDeviceFlowRepository>()) }
         factory { PollDeviceTokenUseCase(get<OAuthDeviceFlowRepository>()) }
         factory { AuditPermissionsUseCase(get<PermissionAuditRepository>()) }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .EnrollTotpUseCase(get<TotpRepository>())
+        }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .VerifyTotpUseCase(get<TotpRepository>())
+        }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .TotpEnrollmentUseCase(get<TotpRepository>())
+        }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .ClearTotpUseCase(get<TotpRepository>())
+        }
     }

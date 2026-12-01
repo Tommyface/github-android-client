@@ -23,6 +23,10 @@ val authPresentationModule =
                 observeAuthState = get(),
                 signOut = get(),
                 restoreSession = get(),
+                enrollTotp = get(),
+                verifyTotp = get(),
+                totpEnrollment = get(),
+                clearTotp = get(),
             )
         }
         viewModel { PermissionAuditViewModel(auditPermissions = get()) }

@@ -6,10 +6,12 @@
 package com.gy.githubclient
 
 import android.app.Application
+import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.gy.githubclient.di.appModules
+import com.gy.githubclient.platform.diagnostics.AcraCrashCapture
 import com.gy.githubclient.platform.diagnostics.CrashRecorder
 import com.gy.githubclient.platform.diagnostics.StructuredLogger
 import com.gy.githubclient.update.UpdateCheckWorker
@@ -18,12 +20,19 @@ import org.koin.core.context.startKoin
 import java.util.concurrent.TimeUnit
 
 class GithubClientApp : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // ACRA 崩溃采集必须最先装（早于 Koin 与任何业务初始化）：
+        // 仅采集 + 本地映射 sender，零上传；失败静默，由 CrashRecorder 兜底落盘。
+        val acraReady = AcraCrashCapture.install(this)
+        val logger = StructuredLogger(base)
+        CrashRecorder.install(base, logger, writeFallback = !acraReady)
+    }
+
     override fun onCreate() {
         super.onCreate()
-        // 崩溃捕获必须**最先**安装（早于 Koin 与任何业务初始化），
-        // 否则初始化阶段的崩溃会静默丢失，现场无处可查。
+        // 崩溃捕获已在 attachBaseContext 安装（ACRA 采集 + CrashRecorder 本地留痕）。
         val logger = StructuredLogger(this)
-        CrashRecorder.install(this, logger)
         logger.info("app_start", mapOf("version" to BuildConfig.VERSION_NAME))
         startKoin {
             androidContext(this@GithubClientApp)

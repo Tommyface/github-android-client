@@ -33,6 +33,8 @@ class StructuredLogger(
         ERROR("E"),
     }
 
+    private val appContext: Context = context.applicationContext
+
     private val logDir: File = File(context.filesDir, DIR_NAME).apply { mkdirs() }
 
     /** 记录一条日志（自动脱敏）。 */
@@ -83,8 +85,8 @@ class StructuredLogger(
         return target
     }
 
-    /** 崩溃日志文件（由 [CrashRecorder] 写入）。 */
-    fun crashLog(): File? = File(logDir, CRASH_FILE).takeIf { it.exists() }
+    /** 最新一条崩溃记录文件（由 [CrashRecorder] 写入 `crashes/` 子目录）。 */
+    fun crashLog(): File? = CrashRecorder.crashReports(appContext).firstOrNull()
 
     /** 最近 [limitDays] 天的日志全文。 */
     fun recentLogText(limitDays: Int = keepDays): String =
@@ -113,51 +115,13 @@ class StructuredLogger(
         const val DIR_NAME = "diagnostics"
         const val LOG_PREFIX = "log-"
         const val LOG_SUFFIX = ".txt"
-        const val CRASH_FILE = "crash.txt"
+
+        /** 崩溃记录子目录与文件名前缀（crash-<时间戳>.txt，由 CrashRecorder 写入）。 */
+        const val CRASH_DIR = "crashes"
+        const val CRASH_PREFIX = "crash-"
         const val DEFAULT_KEEP_DAYS = 7
 
         private val DATE_FORMAT = SimpleDateFormat("yyyyMMdd", Locale.US)
         private val TIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
     }
-}
-
-/**
- * 崩溃捕获：安装全局未捕获异常处理器，把堆栈写到诊断目录。
- *
- * 注意：崩溃处理器里**不做任何复杂操作**（不写网络、不加锁），
- * 避免二次崩溃；写完即交回系统默认处理（进程仍会退出）。
- */
-object CrashRecorder {
-    /** 安装处理器，返回是否成功。 */
-    fun install(
-        context: Context,
-        logger: StructuredLogger,
-    ): Boolean =
-        runCatching {
-            val previous = Thread.getDefaultUncaughtExceptionHandler()
-            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                runCatching {
-                    // 同时落一条结构化日志：崩溃摘要也能出现在导出的诊断报告里。
-                    logger.error(
-                        "crash",
-                        mapOf(
-                            "thread" to thread.name,
-                            "exception" to throwable::class.java.name,
-                            "message" to (throwable.message ?: ""),
-                        ),
-                    )
-                    val file = File(context.filesDir, "${StructuredLogger.DIR_NAME}/${StructuredLogger.CRASH_FILE}")
-                    file.parentFile?.mkdirs()
-                    file.writeText(
-                        "thread: ${thread.name}\n" +
-                            "time: ${System.currentTimeMillis()}\n" +
-                            "exception: ${throwable::class.java.name}\n" +
-                            "message: ${throwable.message}\n" +
-                            "stack:\n${throwable.stackTraceToString()}\n",
-                    )
-                }
-                previous?.uncaughtException(thread, throwable)
-            }
-            true
-        }.getOrDefault(false)
 }

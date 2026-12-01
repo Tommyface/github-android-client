@@ -153,8 +153,8 @@ jobs:
           if [ -z "$CERT_SHA256" ]; then
             echo "::error::无法从 apksigner 输出解析签名证书 SHA-256（fingerprint 禁止回退为 APK 摘要）"; cat "/tmp/certs-$(basename "$UNIVERSAL_APK").txt"; exit 1
           fi
-          echo "UNIVERSAL_APK=$UNIVERSAL_APK"
           echo "APK_PATH=$UNIVERSAL_APK" >> "$GITHUB_ENV"
+          echo "UNIVERSAL_APK=$UNIVERSAL_APK" >> "$GITHUB_ENV"
           echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
           cat "/tmp/certs-$(basename "$UNIVERSAL_APK").txt"
 

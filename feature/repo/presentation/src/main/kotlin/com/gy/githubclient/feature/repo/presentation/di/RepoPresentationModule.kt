@@ -10,6 +10,7 @@ import com.gy.githubclient.feature.repo.presentation.ActionsViewModel
 import com.gy.githubclient.feature.repo.presentation.CommitViewModel
 import com.gy.githubclient.feature.repo.presentation.CreateRepositoryViewModel
 import com.gy.githubclient.feature.repo.presentation.FileBrowserViewModel
+import com.gy.githubclient.feature.repo.presentation.IssueTranslateViewModel
 import com.gy.githubclient.feature.repo.presentation.IssueWriteViewModel
 import com.gy.githubclient.feature.repo.presentation.RepoSettingsViewModel
 import com.gy.githubclient.feature.repo.presentation.RepoViewModel
@@ -52,4 +53,6 @@ val repoPresentationModule =
         viewModel { UploadFileViewModel(get()) }
         // 3.1：Issue / PR 写操作界面；3.2：PR 合并
         viewModel { IssueWriteViewModel(get(), get(), get(), get<MergePullRequestUseCase>()) }
+        // 正文离线翻译（ML Kit on-device）：语义状态由界面映射文案
+        viewModel { IssueTranslateViewModel(get(), get()) }
     }

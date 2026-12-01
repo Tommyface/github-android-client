@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.BuildConfig
 import com.gy.githubclient.R
 import com.gy.githubclient.core.domain.share.ShareManager
+import com.gy.githubclient.core.domain.translate.TranslationDecider
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostLevel
@@ -126,6 +127,37 @@ fun SettingsScreen(
                         fontSize = settings.codeFontSizeSp.sp,
                     ),
                 color = frost.textPrimary,
+            )
+        }
+
+        FrostCard {
+            SectionTitle(stringResource(R.string.settings_section_translation))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_translation_target_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsChip(
+                    selected = settings.translationTargetLanguage == null,
+                    label = stringResource(R.string.settings_translation_follow_system),
+                    onClick = { store.setTranslationTargetLanguage(null) },
+                )
+                TranslationDecider.supportedLanguages.forEach { code ->
+                    SettingsChip(
+                        selected = settings.translationTargetLanguage == code,
+                        label = translationLanguageLabel(code),
+                        onClick = { store.setTranslationTargetLanguage(code) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.settings_translation_privacy),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textSecondary,
             )
         }
 
@@ -233,4 +265,19 @@ private fun themeModeLabel(mode: ThemeMode): String =
         ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
         ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
         ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
+    }
+
+/** 离线翻译目标语言的显示文案（来自资源，可被本地化）。 */
+@Composable
+private fun translationLanguageLabel(code: String): String =
+    when (code) {
+        "zh" -> stringResource(R.string.settings_lang_zh)
+        "en" -> stringResource(R.string.settings_lang_en)
+        "ja" -> stringResource(R.string.settings_lang_ja)
+        "ko" -> stringResource(R.string.settings_lang_ko)
+        "fr" -> stringResource(R.string.settings_lang_fr)
+        "de" -> stringResource(R.string.settings_lang_de)
+        "es" -> stringResource(R.string.settings_lang_es)
+        "ru" -> stringResource(R.string.settings_lang_ru)
+        else -> code
     }

@@ -34,6 +34,11 @@ zxingCore = "3.5.3"
 # 5.13.1+ 用 Kotlin 2.2 编译，与工程 Kotlin 2.0.21 不兼容，锁定 5.12.0。
 acra = "5.12.0"
 
+# 离线翻译（ML Kit on-device）：模型下载后完全离线，正文不出本机
+mlkitTranslate = "17.0.3"
+mlkitLanguageId = "17.0.4"
+coroutinesPlayServices = "1.9.0"
+
 # 质量门禁
 detekt = "1.23.7"
 spotless = "6.25.0"
@@ -69,6 +74,10 @@ datastore-preferences = { module = "androidx.datastore:datastore-preferences", v
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkitLanguageId" }
+mlkit-modeldownloader = { module = "com.google.firebase:firebase-ml-modeldownloader", version = "25.0.1" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.7.3" }
 

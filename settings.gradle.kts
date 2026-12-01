@@ -23,6 +23,12 @@ dependencyResolutionManagement {
                 // Maven Central 的 Google 官方镜像：优先于直连 Central，规避 429 限流
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
 mavenCentral()
+        // 腾讯云 Maven 镜像（代理 Central + Google Maven）：dl.google.com 不可达时的备用通道，
+        // 仅限 Google 组工件走此镜像（ML Kit 等），其余仍按上面顺序解析。
+        maven {
+            url = uri("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/")
+            content { includeGroupByRegex("com\\.google.*") }
+        }
     }
 }
 

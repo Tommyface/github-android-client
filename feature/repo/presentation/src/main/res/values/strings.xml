@@ -286,4 +286,20 @@
     <string name="repo_detail_milestones_source">数据来源：GitHub REST · milestones（只读）</string>
     <string name="repo_detail_no_forks">该仓库暂无 Fork</string>
     <string name="repo_detail_forks_source">数据来源：GitHub REST · forks（只读，最多显示 10 个）</string>
+
+    <!-- Issue / PR 正文离线翻译（ML Kit on-device，译文在本机生成） -->
+    <string name="issue_translate_button">翻译正文</string>
+    <string name="issue_translate_translating">正在本机翻译…</string>
+    <string name="issue_translate_downloading">正在下载离线翻译模型…</string>
+    <string name="issue_translate_show_original">查看原文</string>
+    <string name="issue_translate_show_translation">查看译文</string>
+    <string name="issue_translate_download_title">下载离线翻译模型</string>
+    <string name="issue_translate_download_body">首次翻译「%1$s」正文需要下载对应的离线翻译模型（仅下载一次，之后完全离线）。译文在本机生成，正文内容不会上传到任何服务器。</string>
+    <string name="issue_translate_download_confirm">下载模型</string>
+    <string name="issue_translate_download_cancel">暂不下载</string>
+    <string name="issue_translate_error_download">模型下载失败：请确认网络可用后，再次点击「翻译正文」重试。</string>
+    <string name="issue_translate_error_network">网络不可用：离线模型尚未就绪，请在有网络时先完成一次模型下载。</string>
+    <string name="issue_translate_error_undetected">无法识别正文语言，本次未翻译，正文保持原文。</string>
+    <string name="issue_translate_error_same">正文已是目标语言，无需翻译。</string>
+    <string name="issue_translate_error_failed">翻译失败，正文保持原文，可稍后重试。</string>
 </resources>

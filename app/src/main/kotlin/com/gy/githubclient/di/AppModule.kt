@@ -7,6 +7,8 @@ package com.gy.githubclient.di
 
 import com.gy.githubclient.core.audit.di.auditModule
 import com.gy.githubclient.core.data.di.coreNetworkModule
+import com.gy.githubclient.core.data.di.translateModule
+import com.gy.githubclient.core.domain.translate.TranslationPreferences
 import com.gy.githubclient.core.domain.update.UpdateCoordinator
 import com.gy.githubclient.feature.auth.data.di.authDataModule
 import com.gy.githubclient.feature.auth.presentation.di.authPresentationModule
@@ -25,6 +27,7 @@ import com.gy.githubclient.feature.search.presentation.di.searchPresentationModu
 import com.gy.githubclient.feature.starred.data.di.starredDataModule
 import com.gy.githubclient.feature.starred.presentation.di.starredPresentationModule
 import com.gy.githubclient.settings.AppSettingsStore
+import com.gy.githubclient.settings.AppTranslationPreferences
 import com.gy.githubclient.update.UpdateCandidateSourceImpl
 import com.gy.githubclient.update.UpdateCheckViewModel
 import com.gy.githubclient.update.UpdateSkipLedgerImpl
@@ -56,6 +59,10 @@ val appModules =
         auditModule,
         // 外观设置（主题模式 / 代码字号）：单例，供 MainActivity 与设置页共享
         module { single { AppSettingsStore(androidContext()) } },
+        // 离线翻译目标语言偏好：桥接 AppSettingsStore 与 core:domain 接口
+        module { single<TranslationPreferences> { AppTranslationPreferences(get()) } },
+        // 离线翻译引擎（ML Kit on-device，core:data）
+        translateModule,
         coreNetworkModule,
         authDataModule,
         authPresentationModule,

@@ -24,6 +24,20 @@
     <!-- 离线提示条 -->
     <string name="offline_banner">离线模式 · 显示本地缓存数据</string>
 
+    <!-- 设置页 · 离线翻译 -->
+    <string name="settings_section_translation">离线翻译</string>
+    <string name="settings_translation_target_hint">正文翻译的目标语言（默认跟随系统语言）</string>
+    <string name="settings_translation_follow_system">跟随系统</string>
+    <string name="settings_translation_privacy">译文在本机生成（ML Kit 离线模型），正文内容不会上传到任何服务器；翻译模型首次使用前需经确认下载。</string>
+    <string name="settings_lang_zh">中文</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_ja">日本語</string>
+    <string name="settings_lang_ko">한국어</string>
+    <string name="settings_lang_fr">Français</string>
+    <string name="settings_lang_de">Deutsch</string>
+    <string name="settings_lang_es">Español</string>
+    <string name="settings_lang_ru">Русский</string>
+
     <!-- 设置页 -->
     <string name="settings_section_theme">主题</string>
     <string name="settings_section_crash">崩溃日志</string>

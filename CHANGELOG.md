@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.7] - 0.19.7
+
+### 修复
+- 登录链路 P0 修复——Koin HttpClient 覆盖 + SecureTokenStore 兜底 (#54)（auth）
+
+### 杂项
+- bump 0.19.7（versionCode 28） (#55)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

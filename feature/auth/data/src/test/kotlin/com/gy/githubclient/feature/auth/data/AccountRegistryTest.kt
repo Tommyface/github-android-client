@@ -6,12 +6,16 @@
 package com.gy.githubclient.feature.auth.data
 
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -164,6 +168,7 @@ class AccountRegistryTest {
             registry.upsert(record("bob"), makeActive = false)
 
             val reloaded = AccountRegistry(storage)
+            reloaded.warmUp()
             assertEquals("alice", reloaded.currentActiveLogin())
             assertEquals("token-alice", reloaded.activePrimaryToken())
             assertEquals(listOf("alice", "bob"), reloaded.currentAccounts().map { it.login })
@@ -174,9 +179,83 @@ class AccountRegistryTest {
         runTest {
             val legacyStorage = InMemoryAccountStorage(legacyToken = "legacy-token")
             val registry = AccountRegistry(legacyStorage)
+            registry.warmUp()
 
             assertEquals("legacy-token", registry.activePrimaryToken())
             assertTrue(registry.currentActiveLogin() != null)
+        }
+
+    @Test
+    fun `constructor does no disk IO - initial read deferred until first access`() =
+        runTest {
+            // 用未决 gate 卡住存储读，证明构造函数没有同步读盘：
+            // 若构造函数还在主线程读盘，构造会直接挂死/超时而不是返回空态。
+            val gate = CompletableDeferred<Unit>()
+            val gated =
+                object :
+                    AccountStorage,
+                    LegacyTokenMigratable {
+                    var readCount = 0
+
+                    override fun loadAccounts(): List<AccountRecord> {
+                        readCount++
+                        runBlocking { gate.await() }
+                        return listOf(
+                            AccountRecord(
+                                login = "alice",
+                                displayName = null,
+                                avatarUrl = null,
+                                htmlUrl = "",
+                                primaryToken = "t",
+                                notificationToken = null,
+                                method = null,
+                                scopes = emptyList(),
+                            ),
+                        )
+                    }
+
+                    override fun saveAccounts(records: List<AccountRecord>) = Unit
+
+                    override fun loadActiveLogin(): String? = null
+
+                    override fun saveActiveLogin(login: String?) = Unit
+
+                    override fun migrateLegacyPrimaryToken(): AccountRecord? = null
+                }
+            val registry = AccountRegistry(gated)
+            // 关键断言：构造已返回（若构造函数同步读盘会 runBlocking 卡在 gate 上直至超时）。
+            // 注意不能断言 readCount==0——init 的异步预热在 IO 线程随时可能已开跑。
+
+            gate.complete(Unit)
+            registry.warmUp()
+            assertTrue(gated.readCount >= 1)
+            assertEquals(listOf("alice"), registry.currentAccounts().map { it.login })
+        }
+
+    @Test
+    fun `initial disk read runs off the main thread`() =
+        runTest {
+            var readerThread: String? = null
+            val spying =
+                object :
+                    AccountStorage,
+                    LegacyTokenMigratable {
+                    override fun loadAccounts(): List<AccountRecord> {
+                        readerThread = Thread.currentThread().name
+                        return emptyList()
+                    }
+
+                    override fun saveAccounts(records: List<AccountRecord>) = Unit
+
+                    override fun loadActiveLogin(): String? = null
+
+                    override fun saveActiveLogin(login: String?) = Unit
+
+                    override fun migrateLegacyPrimaryToken(): AccountRecord? = null
+                }
+            AccountRegistry(spying).warmUp()
+            assertNotNull(readerThread)
+            assertFalse("初始读盘不应发生在主线程", readerThread!!.startsWith("main"))
         }
 
     @Test

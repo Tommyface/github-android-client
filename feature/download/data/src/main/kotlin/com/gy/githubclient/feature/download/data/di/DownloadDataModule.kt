@@ -34,8 +34,12 @@ import com.gy.githubclient.feature.download.domain.usecase.SetMirrorPreferenceUs
 import io.ktor.client.HttpClient
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.util.concurrent.TimeUnit
+
+/** 镜像测速专用 HttpClient 的 Koin qualifier。 */
+const val DOWNLOAD_HTTP_CLIENT = "downloadHttpClient"
 
 /** download data 层 DI：下载引擎 + Room + WorkManager 门面 + 镜像仓库 + 用例。 */
 val downloadDataModule =
@@ -54,7 +58,9 @@ val downloadDataModule =
 
         // 镜像测速专用 client：无 token、**不设默认超时**（测速自己 per-request 设 timeout），
         // 与 core 的 API client（带 qualifier）隔离；构造走统一工厂（T3）。
-        single {
+        // 带 qualifier 隔离命名空间：无条件化（unnamed）的 HttpClient single 之间会互相覆盖，
+        // 且 Koin 4 不报错——此前 auth 认证 client 与本定义同名，后写者胜，认证超时被吞。
+        single(named(DOWNLOAD_HTTP_CLIENT)) {
             GitHubHttpClientFactory.create(
                 NetworkConfig(
                     connectTimeoutMillis = null,
@@ -64,7 +70,7 @@ val downloadDataModule =
             )
         }
 
-        single<MirrorLatencyProbe> { MirrorLatencyProbeImpl(get<HttpClient>()) }
+        single<MirrorLatencyProbe> { MirrorLatencyProbeImpl(get<HttpClient>(named(DOWNLOAD_HTTP_CLIENT))) }
 
         single { MirrorPreferencesStore(androidContext()) }
 

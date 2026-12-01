@@ -40,3 +40,4 @@ captures/
 # Python 缓存
 __pycache__/
 *.pyc
+.ai-memory/

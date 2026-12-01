@@ -102,5 +102,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockwebserver)
+    testImplementation(libs.koin.test)
+    testImplementation(libs.koin.test.jvm)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }

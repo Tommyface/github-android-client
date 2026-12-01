@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.gy.githubclient.core.domain.link.GitHubLink
+import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditScreen
 import com.gy.githubclient.feature.discover.presentation.DiscoverScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseDetailScreen
@@ -74,6 +75,9 @@ sealed class Route(
 
     /** 外观与缓存设置（v0.16.0）。 */
     data object Settings : Route("settings")
+
+    /** 已登录状态下追加账号：复用登录页，成功后返回设置页。 */
+    data object AccountAdd : Route("account_add")
 
     data object RepoDetail : Route("repo_detail/{owner}/{name}") {
         const val ARG_OWNER = "owner"
@@ -405,7 +409,14 @@ fun AppNavigation(
             )
         }
         composable(Route.Settings.path) {
-            SettingsScreen(onBack = { navController.popBackStack() })
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onAddAccount = { navController.navigate(Route.AccountAdd.path) },
+            )
+        }
+        composable(Route.AccountAdd.path) {
+            // 已登录时追加账号：登录成功后新账号直接入列并设为活跃，返回设置页。
+            LoginScreen(onLoginSuccess = { navController.popBackStack() })
         }
         composable(Route.Activity.path) {
             ActivityScreen(onBack = { navController.popBackStack() })

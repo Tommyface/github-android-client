@@ -8,6 +8,8 @@ package com.gy.githubclient.feature.auth.data.di
 import com.gy.githubclient.core.data.network.GitHubHttpClientFactory
 import com.gy.githubclient.core.data.network.NetworkConfig
 import com.gy.githubclient.core.domain.network.AuthTokenProvider
+import com.gy.githubclient.core.mutation.NoOpAuditSink
+import com.gy.githubclient.feature.auth.data.AccountRegistry
 import com.gy.githubclient.feature.auth.data.AuthRepositoryImpl
 import com.gy.githubclient.feature.auth.data.AuthTokenProviderImpl
 import com.gy.githubclient.feature.auth.data.OAuthDeviceFlowRepositoryImpl
@@ -66,10 +68,15 @@ val authDataModule =
 
         single<AuthRepository> {
             AuthRepositoryImpl(
-                tokenStore = get(),
                 api = get(),
+                registry = get(),
+                // 审计 sink 由 core:audit 提供；测试/独立加载时退化为空实现。
+                auditSink = getOrNull() ?: NoOpAuditSink,
             )
         }
+
+        // 多账号注册表：账号列表 + 活跃账号唯一样式来源（token 全走加密存储）。
+        single { AccountRegistry(get<SecureTokenStore>()) }
 
         single<TotpRepository> { TotpRepositoryImpl(tokenStore = get()) }
 
@@ -91,6 +98,18 @@ val authDataModule =
         factory { RestoreSessionUseCase(get<AuthRepository>()) }
         factory { GetCurrentSessionUseCase(get<AuthRepository>()) }
         factory { SignOutUseCase(get<AuthRepository>()) }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .ObserveAccountsUseCase(get<AuthRepository>())
+        }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .SwitchAccountUseCase(get<AuthRepository>())
+        }
+        factory {
+            com.gy.githubclient.feature.auth.domain.usecase
+                .RemoveAccountUseCase(get<AuthRepository>())
+        }
         factory { StartDeviceFlowUseCase(get<OAuthDeviceFlowRepository>()) }
         factory { PollDeviceTokenUseCase(get<OAuthDeviceFlowRepository>()) }
         factory { AuditPermissionsUseCase(get<PermissionAuditRepository>()) }

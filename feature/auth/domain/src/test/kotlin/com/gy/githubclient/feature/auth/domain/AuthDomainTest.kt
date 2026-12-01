@@ -91,6 +91,18 @@ private open class StubAuthRepository : com.gy.githubclient.feature.auth.domain.
 
     override fun observeAuthState(): Flow<AuthState> = flowOf(AuthState.SignedOut)
 
+    override fun observeAccounts(): Flow<List<com.gy.githubclient.feature.auth.domain.model.AccountProfile>> = flowOf(emptyList())
+
+    override suspend fun switchAccount(
+        login: String,
+    ): com.gy.githubclient.feature.auth.domain.model.AccountSwitchResult =
+        com.gy.githubclient.feature.auth.domain.model.AccountSwitchResult.AccountNotFound
+
+    override suspend fun removeAccount(
+        login: String,
+    ): com.gy.githubclient.feature.auth.domain.model.AccountRemovalResult =
+        com.gy.githubclient.feature.auth.domain.model.AccountRemovalResult.AccountNotFound
+
     override suspend fun currentSession(): AuthSession =
         AuthSession(null, false, false, null)
 

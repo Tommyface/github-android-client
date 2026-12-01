@@ -5,10 +5,15 @@
 
 package com.gy.githubclient.feature.auth.data
 
-import com.gy.githubclient.feature.auth.data.local.SecureTokenStore
+import com.gy.githubclient.core.mutation.AuditEntry
+import com.gy.githubclient.core.mutation.AuditSink
+import com.gy.githubclient.core.mutation.NoOpAuditSink
 import com.gy.githubclient.feature.auth.data.remote.GitHubAuthApi
 import com.gy.githubclient.feature.auth.data.remote.GitHubUserDto
 import com.gy.githubclient.feature.auth.data.remote.RemoteUserResult
+import com.gy.githubclient.feature.auth.domain.model.AccountProfile
+import com.gy.githubclient.feature.auth.domain.model.AccountRemovalResult
+import com.gy.githubclient.feature.auth.domain.model.AccountSwitchResult
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
 import com.gy.githubclient.feature.auth.domain.model.AuthResult
 import com.gy.githubclient.feature.auth.domain.model.AuthSession
@@ -16,41 +21,54 @@ import com.gy.githubclient.feature.auth.domain.model.AuthState
 import com.gy.githubclient.feature.auth.domain.model.AuthUser
 import com.gy.githubclient.feature.auth.domain.model.TokenChannel
 import com.gy.githubclient.feature.auth.domain.repository.AuthRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
- * 认证仓库实现：
- * - token 明文只存在于 [SecureTokenStore]（EncryptedSharedPreferences）。
- * - 领域模型只暴露「是否就绪」与用户画像，不泄露 token。
- * - [MutableStateFlow] 保存已登录用户画像，token 变更时重建会话快照。
+ * 认证仓库实现（多账号版）：
+ * - token 明文只存在于 [SecureTokenStore]（EncryptedSharedPreferences），经 [AccountRegistry] 管理；
+ * - 领域模型只暴露「是否就绪」、用户画像与账号列表，不泄露 token；
+ * - 活跃账号切换通过 [AccountRegistry.version] 触发会话快照重建并广播 [AuthState]，
+ *   网络拦截器与全部 Repository 经由 getPrimaryToken/…拿到切换后的 token；
+ * - 账号切换与移除写入 [AuditSink] 留痕（不含任何 token）。
  */
 class AuthRepositoryImpl(
-    private val tokenStore: SecureTokenStore,
     private val api: GitHubAuthApi,
+    private val registry: AccountRegistry,
+    private val auditSink: AuditSink = NoOpAuditSink,
 ) : AuthRepository {
-    private val userState = MutableStateFlow<AuthUser?>(null)
+    /** 已知用户的画像缓存：login → 用户（恢复会话时按需回查）。 */
+    private val users = MutableStateFlow<Map<String, AuthUser>>(emptyMap())
 
     private val mutableAuthState = MutableStateFlow<AuthState>(AuthState.Loading)
+
+    /** 会话重建监听：活跃账号或账号列表任何变化都会触发重新发布。 */
+    private val registryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        registryScope.launch {
+            registry.version.collect { publish() }
+        }
+    }
 
     override fun observeAuthState(): Flow<AuthState> = mutableAuthState.asStateFlow()
 
     override suspend fun currentSession(): AuthSession = buildSession()
 
     override suspend fun restoreSession(): AuthState {
-        val primaryToken = tokenStore.getToken(TokenChannel.PRIMARY)
+        val primaryToken = registry.activePrimaryToken()
         if (primaryToken == null) {
             mutableAuthState.value = AuthState.SignedOut
             return AuthState.SignedOut
         }
-        // 有 token 但内存无画像（冷启动）时，用 token 反查用户。
-        if (userState.value == null) {
-            when (val result = api.getCurrentUser(primaryToken)) {
-                is RemoteUserResult.Success -> userState.value = result.user.toDomain()
-                else -> Unit // token 失效由后续 API 调用触发 401 时统一清理
-            }
-        }
+        // 有 token 但内存无画像（冷启动 / 迁移占位）时，用 token 反查用户并回填 login。
+        refreshActiveProfile(primaryToken)
         publish()
         return mutableAuthState.value
     }
@@ -69,11 +87,8 @@ class AuthRepositoryImpl(
     ): AuthResult =
         when (val result = api.getCurrentUser(token)) {
             is RemoteUserResult.Success -> {
-                tokenStore.saveToken(TokenChannel.PRIMARY, token)
-                tokenStore.setAuthMethod(method)
-                if (method == AuthMethod.OAUTH) tokenStore.saveScopes(scopes)
-                userState.value = result.user.toDomain()
-                publish()
+                val user = result.user.toDomain()
+                registry.upsert(recordFor(user, token, null, method, scopes), makeActive = true)
                 AuthResult.Success(buildSession())
             }
 
@@ -90,9 +105,15 @@ class AuthRepositoryImpl(
     override suspend fun bindNotificationToken(token: String): AuthResult =
         when (val result = api.getCurrentUser(token)) {
             is RemoteUserResult.Success -> {
-                tokenStore.saveToken(TokenChannel.NOTIFICATION, token)
-                publish()
-                AuthResult.Success(buildSession())
+                val login = registry.currentActiveLogin()
+                val record = login?.let { active -> registry.currentAccounts().firstOrNull { it.login == active } }
+                if (record == null) {
+                    AuthResult.Failure.InvalidToken(TokenChannel.NOTIFICATION)
+                } else {
+                    registry.upsert(record.copy(notificationToken = token), makeActive = false)
+                    publish()
+                    AuthResult.Success(buildSession())
+                }
             }
 
             is RemoteUserResult.Unauthorized ->
@@ -105,32 +126,162 @@ class AuthRepositoryImpl(
                 AuthResult.Failure.Network(result.message)
         }
 
-    override suspend fun getPrimaryToken(): String? = tokenStore.getToken(TokenChannel.PRIMARY)
+    override suspend fun getPrimaryToken(): String? = registry.activePrimaryToken()
 
-    override suspend fun getNotificationToken(): String? =
-        tokenStore.getToken(TokenChannel.NOTIFICATION)
+    override suspend fun getNotificationToken(): String? = registry.activeNotificationToken()
 
     override suspend fun signOut(channel: TokenChannel?) {
-        if (channel == null) {
-            tokenStore.clearAll()
-            userState.value = null
-        } else {
-            tokenStore.clearToken(channel)
-            if (channel == TokenChannel.PRIMARY) userState.value = null
+        val active = registry.currentActiveLogin()
+        if (active != null && (channel == null || channel == TokenChannel.PRIMARY)) {
+            // 登出即移除活跃账号；若还有其它账号，注册表会自动降级切换到下一个。
+            registry.remove(active)
+        } else if (channel == TokenChannel.NOTIFICATION && active != null) {
+            registry.clearNotificationToken(active)
         }
         publish()
     }
 
-    override suspend fun setAuthMethod(method: AuthMethod) = tokenStore.setAuthMethod(method)
+    override suspend fun setAuthMethod(method: AuthMethod) {
+        val login = registry.currentActiveLogin() ?: return
+        registry
+            .currentAccounts()
+            .firstOrNull { it.login == login }
+            ?.let { registry.upsert(it.copy(method = method), makeActive = false) }
+    }
 
-    private fun buildSession(): AuthSession =
-        AuthSession(
-            user = userState.value,
-            hasPrimaryToken = tokenStore.getToken(TokenChannel.PRIMARY) != null,
-            hasNotificationToken = tokenStore.getToken(TokenChannel.NOTIFICATION) != null,
-            method = tokenStore.getAuthMethod(),
-            scopes = tokenStore.getScopes(),
+    override fun observeAccounts(): Flow<List<AccountProfile>> =
+        registry.accounts.map { accounts ->
+            accounts.map { it.toProfile(it.login == registry.currentActiveLogin()) }
+        }
+
+    override suspend fun switchAccount(login: String): AccountSwitchResult {
+        val result =
+            when (registry.switch(login)) {
+                is AccountRegistryResult.Switched -> {
+                    refreshActiveProfile(registry.activePrimaryToken())
+                    auditAccount("account_switch", login, success = true)
+                    AccountSwitchResult.Success(login)
+                }
+
+                AccountRegistryResult.NotFound -> {
+                    auditAccount("account_switch", login, success = false)
+                    AccountSwitchResult.AccountNotFound
+                }
+
+                else -> AccountSwitchResult.AccountNotFound
+            }
+        publish()
+        return result
+    }
+
+    override suspend fun removeAccount(login: String): AccountRemovalResult =
+        when (val removed = registry.remove(login)) {
+            is AccountRegistryResult.RemovedSwitchedTo -> {
+                refreshActiveProfile(registry.activePrimaryToken())
+                auditAccount("account_remove", login, success = true)
+                publish()
+                AccountRemovalResult.ActiveRemovedSwitchedTo(removed.login)
+            }
+
+            AccountRegistryResult.RemovedSignedOut -> {
+                auditAccount("account_remove", login, success = true)
+                publish()
+                AccountRemovalResult.SignedOut
+            }
+
+            AccountRegistryResult.RemovedOther -> {
+                auditAccount("account_remove", login, success = true)
+                publish()
+                AccountRemovalResult.Removed
+            }
+
+            AccountRegistryResult.NotFound -> {
+                auditAccount("account_remove", login, success = false)
+                AccountRemovalResult.AccountNotFound
+            }
+
+            is AccountRegistryResult.Switched -> AccountRemovalResult.Removed
+        }
+
+    /** 用活跃 token 反查用户画像；login 为迁移占位时回填真实 login。 */
+    private suspend fun refreshActiveProfile(token: String?) {
+        if (token == null) return
+        when (val result = api.getCurrentUser(token)) {
+            is RemoteUserResult.Success -> {
+                val user = result.user.toDomain()
+                val login = registry.currentActiveLogin()
+                registry
+                    .currentAccounts()
+                    .firstOrNull { it.login == login }
+                    ?.let { record ->
+                        val target =
+                            if (record.login == LEGACY_PLACEHOLDER_LOGIN) {
+                                user.login
+                            } else {
+                                record.login
+                            }
+                        users.value = users.value + (target to user)
+                        registry.upsert(
+                            record.copy(
+                                login = target,
+                                displayName = user.displayName,
+                                avatarUrl = user.avatarUrl,
+                                htmlUrl = user.htmlUrl,
+                            ),
+                            makeActive = false,
+                        )
+                    }
+            }
+
+            else -> Unit // token 失效由后续 API 调用触发 401 时统一清理
+        }
+    }
+
+    private fun recordFor(
+        user: AuthUser,
+        token: String,
+        notificationToken: String?,
+        method: AuthMethod,
+        scopes: List<String>,
+    ): AccountRecord =
+        AccountRecord(
+            login = user.login,
+            displayName = user.displayName,
+            avatarUrl = user.avatarUrl,
+            htmlUrl = user.htmlUrl,
+            primaryToken = token,
+            notificationToken = notificationToken,
+            method = method,
+            scopes = scopes,
         )
+
+    private suspend fun auditAccount(
+        action: String,
+        target: String,
+        success: Boolean,
+    ) {
+        auditSink.record(
+            AuditEntry(
+                action = action,
+                target = target,
+                success = success,
+                message = null,
+                timestampMillis = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    private fun buildSession(): AuthSession {
+        val active = registry.currentActiveLogin()
+        val record = registry.currentAccounts().firstOrNull { it.login == active }
+        return AuthSession(
+            user = active?.let { users.value[it] },
+            hasPrimaryToken = record != null,
+            hasNotificationToken = record?.notificationToken != null,
+            method = record?.method,
+            scopes = record?.scopes.orEmpty(),
+        )
+    }
 
     private fun publish() {
         val session = buildSession()
@@ -142,6 +293,15 @@ class AuthRepositoryImpl(
             }
     }
 
+    private fun AccountRecord.toProfile(isActive: Boolean): AccountProfile =
+        AccountProfile(
+            login = login,
+            displayName = displayName,
+            avatarUrl = avatarUrl,
+            htmlUrl = htmlUrl,
+            isActive = isActive,
+        )
+
     private fun GitHubUserDto.toDomain(): AuthUser =
         AuthUser(
             login = login,
@@ -149,4 +309,9 @@ class AuthRepositoryImpl(
             avatarUrl = avatarUrl,
             htmlUrl = htmlUrl,
         )
+
+    private companion object {
+        /** 迁移占位 login（与 SecureTokenStore 一致）。 */
+        const val LEGACY_PLACEHOLDER_LOGIN = "@legacy"
+    }
 }

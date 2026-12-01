@@ -54,6 +54,12 @@ class PermissionAuditTest {
 
         override suspend fun setAuthMethod(method: AuthMethod) = Unit
 
+        override fun observeAccounts() = error("not used")
+
+        override suspend fun switchAccount(login: String) = error("not used")
+
+        override suspend fun removeAccount(login: String) = error("not used")
+
         override suspend fun currentSession(): AuthSession =
             AuthSession(
                 user = AuthUser("gy", "Gy", null, "https://github.com/gy"),

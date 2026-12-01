@@ -110,6 +110,10 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
 # 崩溃捕获（acra-core：仅采集与本地留痕；acra-http 等网络 sender 不引入）
 acra-core = { module = "ch.acra:acra-core", version.ref = "acra" }
 
+# DI 图测试（verify / 启动图回归）
+koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
+koin-test-jvm = { module = "io.insert-koin:koin-test-jvm", version.ref = "koin" }
+
 # 测试
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }

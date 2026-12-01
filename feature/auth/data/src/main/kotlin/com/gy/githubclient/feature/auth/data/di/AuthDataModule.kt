@@ -10,6 +10,7 @@ import com.gy.githubclient.core.data.network.NetworkConfig
 import com.gy.githubclient.core.domain.network.AuthTokenProvider
 import com.gy.githubclient.core.mutation.NoOpAuditSink
 import com.gy.githubclient.feature.auth.data.AccountRegistry
+import com.gy.githubclient.feature.auth.data.AccountStorage
 import com.gy.githubclient.feature.auth.data.AuthRepositoryImpl
 import com.gy.githubclient.feature.auth.data.AuthTokenProviderImpl
 import com.gy.githubclient.feature.auth.data.OAuthDeviceFlowRepositoryImpl
@@ -35,16 +36,26 @@ import com.gy.githubclient.feature.auth.domain.usecase.SignOutUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.StartDeviceFlowUseCase
 import io.ktor.client.HttpClient
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+
+/** 认证专用 HttpClient 的 Koin qualifier（与 core/download 的 client 隔离）。 */
+const val AUTH_HTTP_CLIENT = "authHttpClient"
 
 /** auth data 层 DI：安全存储 + 远程 API + 仓库 + 用例。 */
 val authDataModule =
     module {
+        // 同时绑定接口别名：AccountRegistry 的构造参数类型是 AccountStorage，
+        // koin-test verify 按参数类型匹配，缺接口绑定会在 DI 图测试里误报缺绑定。
         single { SecureTokenStore(androidContext()) }
+        single<AccountStorage> { get<SecureTokenStore>() }
 
         // 认证专用 client：不注入 token（token 按调用显式传入以校验）。
         // 超时与 JSON 配置走统一工厂（T3），不再在本模块重复一遍。
-        single {
+        // 必须带 qualifier：Koin 4 对重复定义后写者胜（不报错）。此前本模块的
+        // 无限定 client 与 download 的镜像测速 client（无任何超时）同名互相覆盖，
+        // 导致这里收紧的认证超时被静默吞掉，登录/恢复会话可能无限等待。
+        single(named(AUTH_HTTP_CLIENT)) {
             // 认证端点分两个域名：Device Flow 走 github.com（国内常被阻断），
             // token 校验走 api.github.com（通常可达）。超时按前者收紧：
             // 原 30s×3 次 = 最坏 96s 才报错，界面只有一个转圈，用户以为"卡死"。
@@ -60,11 +71,11 @@ val authDataModule =
             )
         }
 
-        single { GitHubAuthApi(get<HttpClient>()) }
-        single { GitHubPermissionApi(get<HttpClient>()) }
+        single { GitHubAuthApi(get<HttpClient>(named(AUTH_HTTP_CLIENT))) }
+        single { GitHubPermissionApi(get<HttpClient>(named(AUTH_HTTP_CLIENT))) }
         single<PermissionAuditRepository> { PermissionAuditRepositoryImpl(authRepository = get(), api = get()) }
 
-        single { GitHubOAuthApi(get<HttpClient>()) }
+        single { GitHubOAuthApi(get<HttpClient>(named(AUTH_HTTP_CLIENT))) }
 
         single<AuthRepository> {
             AuthRepositoryImpl(

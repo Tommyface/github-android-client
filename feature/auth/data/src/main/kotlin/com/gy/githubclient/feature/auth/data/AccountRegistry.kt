@@ -6,9 +6,13 @@
 package com.gy.githubclient.feature.auth.data
 
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -78,13 +82,35 @@ class AccountRegistry(
 ) {
     private val mutex = Mutex()
 
-    private val mutableAccounts =
-        MutableStateFlow(storage.loadAccounts().ifEmpty { migrateLegacyToken() })
+    /**
+     * 首次磁盘读取移出主线程：本类经 Koin 在主线程首次解析（v0.19.6 启动闪退的次因），
+     * 构造函数不再做任何磁盘 IO——加密 prefs 的读/迁移全部走 [initialLoad]，
+     * 在 IO 调度器上异步执行；所有写操作入口先 [ensureLoaded] 保证时序正确。
+     */
+    private val initialLoadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val mutableActiveLogin = MutableStateFlow(storage.loadActiveLogin())
+    @Volatile
+    private var loaded = false
+
+    private val mutableAccounts = MutableStateFlow(emptyList<AccountRecord>())
+
+    private val mutableActiveLogin = MutableStateFlow<String?>(null)
 
     /** 变更计数：任一账号/活跃状态变化后自增，驱动会话状态重建。 */
     private val mutableVersion = MutableStateFlow(0)
+
+    init {
+        // 构造即预热：IO 线程上异步首读，主线程解析零磁盘 IO。
+        initialLoadScope.launch { initialLoadLocked() }
+    }
+
+    /**
+     * 等待首次磁盘读取完成（测试/需要确定性读态的调用方使用）。
+     * 任何挂起操作（upsert/switch/remove/…）内部都会先确保首读完成，通常无需显式调用。
+     */
+    suspend fun warmUp() {
+        mutex.withLock { ensureLoadedLocked() }
+    }
 
     val accounts: Flow<List<AccountRecord>> = mutableAccounts.asStateFlow()
 
@@ -102,6 +128,21 @@ class AccountRegistry(
     /** 活跃账号的通知通道 token。 */
     fun activeNotificationToken(): String? = activeRecord()?.notificationToken
 
+    /** 首次磁盘读取：锁内执行，加载/迁移一次后置位，后续调用直通。 */
+    private suspend fun initialLoadLocked() {
+        if (loaded) return
+        val accounts = storage.loadAccounts().ifEmpty { migrateLegacyToken() }
+        val active = storage.loadActiveLogin()
+        mutableAccounts.value = accounts
+        mutableActiveLogin.value = active
+        loaded = true
+    }
+
+    /** 写路径入口：保证首读完成后才落盘/变更，避免异步首读覆盖新写入。 */
+    private suspend fun ensureLoadedLocked() {
+        if (!loaded) initialLoadLocked()
+    }
+
     /**
      * 新增或更新账号（登录成功或通知 token 绑定时调用）。
      * [makeActive] 为 true 时把该账号置为活跃（登录页产出的 token 直接入列并生效）。
@@ -111,6 +152,7 @@ class AccountRegistry(
         makeActive: Boolean,
     ) {
         mutex.withLock {
+            ensureLoadedLocked()
             val existing = mutableAccounts.value.filterNot { it.login == record.login }
             mutableAccounts.value = existing + record
             if (makeActive || mutableActiveLogin.value == null) {
@@ -125,6 +167,7 @@ class AccountRegistry(
     /** 切换活跃账号；其它账号凭据保持不变。 */
     suspend fun switch(login: String): AccountRegistryResult =
         mutex.withLock {
+            ensureLoadedLocked()
             if (mutableAccounts.value.none { it.login == login }) {
                 return@withLock AccountRegistryResult.NotFound
             }
@@ -137,6 +180,7 @@ class AccountRegistry(
     /** 移除指定账号；活跃账号被移除时按降级策略切换或登出。 */
     suspend fun remove(login: String): AccountRegistryResult =
         mutex.withLock {
+            ensureLoadedLocked()
             val remaining = mutableAccounts.value.filterNot { it.login == login }
             if (remaining.size == mutableAccounts.value.size) {
                 return@withLock AccountRegistryResult.NotFound
@@ -166,6 +210,7 @@ class AccountRegistry(
     /** 清除某账号的通知通道 token（classic PAT 失效时）。 */
     suspend fun clearNotificationToken(login: String) {
         mutex.withLock {
+            ensureLoadedLocked()
             val updated =
                 mutableAccounts.value.map {
                     if (it.login == login) it.copy(notificationToken = null) else it

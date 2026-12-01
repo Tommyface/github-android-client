@@ -179,7 +179,7 @@ private fun UpdateErrorKind.asErrorText(): String =
  * 状态色 + 文字双编码（色盲可用），当前态高亮；不可横向滚动截断。
  */
 @Composable
-private fun UpdateStateCapsules(state: UpdateCheckUiState) {
+internal fun UpdateStateCapsules(state: UpdateCheckUiState) {
     val current = state.stateName()
     // 状态色一律取 Frost 令牌（单一色源，见 konsist 规则 14）
     val frost = LocalFrostColors.current
@@ -227,7 +227,7 @@ private fun UpdateCheckUiState.stateName(): String =
     }
 
 @Composable
-private fun PrereleaseSwitch(
+internal fun PrereleaseSwitch(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
@@ -245,7 +245,7 @@ private fun PrereleaseSwitch(
 }
 
 /** 新版本卡片的数据（用数据类承载，避免长参数列表）。 */
-private data class NewVersionCardState(
+internal data class NewVersionCardState(
     val tagName: String,
     val sizeBytes: Long,
     val sha256: String?,
@@ -254,7 +254,7 @@ private data class NewVersionCardState(
 )
 
 @Composable
-private fun NewVersionCard(
+internal fun NewVersionCard(
     state: NewVersionCardState,
     onDownload: () -> Unit,
     onSkip: (() -> Unit)?,

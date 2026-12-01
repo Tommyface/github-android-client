@@ -25,6 +25,8 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
+    // 契约测试：MockWebServer 承载录制的真实 GitHub 响应样本。
+    testImplementation(libs.mockwebserver)
 }
 
 // Room schema 导出（M0-10）：导出后 schema 版本历史可入库，

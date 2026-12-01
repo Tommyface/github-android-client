@@ -1,6 +1,8 @@
 plugins {
     id("gy.android.lib")
     id("gy.compose")
+    // Paparazzi 快照试点：仓库详情（信息卡）+ Issue 详情。
+    alias(libs.plugins.paparazzi)
 }
 
 dependencies {

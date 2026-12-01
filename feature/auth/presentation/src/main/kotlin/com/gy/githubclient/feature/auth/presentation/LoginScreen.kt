@@ -286,7 +286,7 @@ fun LoginScreen(
 
 /** OAuth Device Flow 卡片：发起 → 展示 8 位授权码 → 等待浏览器授权 → 自动完成登录。 */
 @Composable
-private fun OAuthDeviceFlowCard(
+internal fun OAuthDeviceFlowCard(
     deviceFlow: DeviceFlowUiState,
     onStart: () -> Unit,
     onCancel: () -> Unit,

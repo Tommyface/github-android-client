@@ -94,4 +94,14 @@
     <string name="update_notify_digest_missing">官方摘要缺失，安装前将做签名指纹校验</string>
 
     <!-- 账号管理入口（文案在 auth presentation 模块） -->
+
+    <!-- Startup crash diagnostics screen (StartupCrashDiagScreen): full-screen
+         stack-trace report shown when the previous launch crashed, so users
+         without adb can screenshot/copy the stack and send it to the developer. -->
+    <string name="diag_crash_title">启动崩溃诊断</string>
+    <string name="diag_crash_hint">应用上次启动发生崩溃。请复制下方堆栈（或直接截图）发给开发者。</string>
+    <string name="diag_crash_time">记录时间：%1$d</string>
+    <string name="diag_crash_copy">复制堆栈</string>
+    <string name="diag_crash_copied">已复制</string>
+    <string name="diag_crash_continue">继续启动</string>
 </resources>

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,8 @@ import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.core.domain.link.GitHubLinkParser
 import com.gy.githubclient.core.presentation.theme.GithubClientTheme
 import com.gy.githubclient.core.presentation.theme.ThemeMode
+import com.gy.githubclient.diagnostics.StartupCrashDiag
+import com.gy.githubclient.diagnostics.StartupCrashDiagScreen
 import com.gy.githubclient.feature.auth.domain.model.AuthState
 import com.gy.githubclient.feature.auth.presentation.AuthViewModel
 import com.gy.githubclient.feature.auth.presentation.LoginScreen
@@ -57,6 +60,22 @@ class MainActivity : ComponentActivity() {
         pendingLink = extractLink(intent)
         requestNotificationPermissionIfNeeded()
         setContent {
+            // P0 崩溃可见化：上次启动崩溃时，先渲染全屏诊断页。
+            // 必须在触碰任何 Koin 注入之前判断，Koin startKoin 失败也能渲染。
+            val diagStore = StartupCrashDiag.prefs(applicationContext)
+            val crashText = remember { StartupCrashDiag.lastCrash(diagStore) }
+            val crashTime = remember { StartupCrashDiag.lastCrashTime(diagStore) }
+            if (crashText != null) {
+                StartupCrashDiagScreen(
+                    crashText = crashText,
+                    crashTimeMillis = crashTime,
+                    onContinue = {
+                        StartupCrashDiag.clear(diagStore)
+                        recreate()
+                    },
+                )
+                return@setContent
+            }
             val settingsStore: AppSettingsStore = koinInject()
             val settings by settingsStore.settings.collectAsStateWithLifecycle()
             // 状态栏/导航栏图标明暗跟随实际生效的主题（浅色底用深色图标，反之亦然）。

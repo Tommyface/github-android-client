@@ -167,7 +167,7 @@ class GitHubApiClientTest {
         GitHubApiClient(
             HttpClient(engine) { expectSuccess = false },
             provider,
-            maxRetries,
+            maxRetries = maxRetries,
         )
 
     private class FakeTokenProvider(

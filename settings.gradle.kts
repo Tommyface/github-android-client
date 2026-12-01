@@ -61,3 +61,7 @@ include(":platform:apkinstall")
 include(":platform:diagnostics")
 
 include(":konsist-test")
+
+// 性能基线（Macrobenchmark / startup / Baseline Profile 生成器）：com.android.test 模块，被测 :app。
+// 云端无真机，仅参与编译与门禁；connected* 任务需真机（见 benchmark/README.md）。
+include(":benchmark")

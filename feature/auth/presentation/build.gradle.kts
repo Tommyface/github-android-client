@@ -1,6 +1,8 @@
 plugins {
     id("gy.android.lib")
     id("gy.compose")
+    // Paparazzi 快照试点：登录（Device Flow 卡片）。
+    alias(libs.plugins.paparazzi)
 }
 
 dependencies {

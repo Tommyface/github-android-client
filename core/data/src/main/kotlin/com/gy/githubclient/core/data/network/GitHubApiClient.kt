@@ -53,9 +53,12 @@ import kotlin.random.Random
  *
  * token 明文不进入本类的日志或领域模型。
  */
+@Suppress("LongParameterList")
 class GitHubApiClient(
     private val httpClient: HttpClient,
     private val tokenProvider: AuthTokenProvider,
+    /** 可注入以便契约测试指向 MockWebServer；生产固定为 GitHub API 基址。 */
+    private val baseUrl: String = BASE_URL,
     private val maxRetries: Int = DEFAULT_MAX_RETRIES,
     private val random: Random = Random.Default,
     /** 写操作审计出口（写操作成功与失败都留痕）。 */
@@ -173,7 +176,7 @@ class GitHubApiClient(
         //    而 detekt 的 TooGenericExceptionCaught 只针对 catch 子句，这样不再需要抑制注解。
         return runCatching<NetworkResult<T>> {
             val response: HttpResponse =
-                httpClient.request(BASE_URL + spec.path) {
+                httpClient.request(baseUrl + spec.path) {
                     this.method = spec.method
                     applyHeaders(this, token, spec.etag)
                 }
@@ -351,7 +354,7 @@ class GitHubApiClient(
 
     /** 绝对 URL → 相对路径（客户端统一拼 BASE_URL）。 */
     private fun toRelativePath(url: String): String =
-        if (url.startsWith(BASE_URL)) url.removePrefix(BASE_URL) else url
+        if (url.startsWith(baseUrl)) url.removePrefix(baseUrl) else url
 
     private companion object {
         const val BASE_URL = "https://api.github.com"

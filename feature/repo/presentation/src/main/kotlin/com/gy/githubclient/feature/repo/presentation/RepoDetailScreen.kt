@@ -748,7 +748,7 @@ private fun IssueListBlock(
 
 @Suppress("LongParameterList")
 @Composable
-private fun IssueDetailView(
+internal fun IssueDetailView(
     detail: IssueDetail,
     translation: TranslationUiState,
     onTranslate: () -> Unit,
@@ -1043,7 +1043,7 @@ internal fun CheckCard(
  * 不引入任何 PATCH 写操作，保持「发现–评估–下载」定位。
  */
 @Composable
-private fun RepoInfoCard(repo: Repository) {
+internal fun RepoInfoCard(repo: Repository) {
     val frost = LocalFrostColors.current
     FrostCard {
         Column(Modifier.fillMaxWidth()) {

@@ -1,6 +1,10 @@
 plugins {
     id("gy.android.app")
     alias(libs.plugins.ksp)
+    // Baseline Profile 收口：:benchmark 生成 profile，:app 消费（真机运行 generateBaselineProfile）。
+    alias(libs.plugins.androidx.baselineprofile)
+    // 视觉回归试点（纯 JVM 快照，无真机依赖）：仅 5 屏，后续增量铺开。
+    alias(libs.plugins.paparazzi)
 }
 
 android {
@@ -14,9 +18,20 @@ android {
         // GitHub OAuth App client_id（公开信息，Device Flow 无需 client_secret）。
         buildConfigField("String", "OAUTH_CLIENT_ID", "\"Ov23li50RuIKE1lG7qe4\"")
     }
+
+    // Macrobenchmark 被测变体：release 衍生、不可调试（benchmark 模块按变体名匹配）。
+    buildTypes {
+        create("benchmark") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies {
+    baselineProfile(projects.benchmark)
     implementation(projects.core.domain)
     implementation(projects.core.audit)
     implementation(projects.core.data)

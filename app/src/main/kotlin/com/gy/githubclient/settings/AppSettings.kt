@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val codeFontSizeSp: Int = AppSettingsStore.DEFAULT_CODE_FONT_SIZE_SP,
+    /** 离线翻译目标语言（语言码）；null = 跟随系统语言。 */
+    val translationTargetLanguage: String? = null,
 )
 
 /**
@@ -41,6 +43,12 @@ class AppSettingsStore(
         _settings.value = _settings.value.copy(codeFontSizeSp = normalized)
     }
 
+    /** 离线翻译目标语言（null = 跟随系统）；语言码合法性由 TranslationDecider 兜底。 */
+    fun setTranslationTargetLanguage(code: String?) {
+        prefs.edit().putString(KEY_TRANSLATE_TARGET, code).apply()
+        _settings.value = _settings.value.copy(translationTargetLanguage = code)
+    }
+
     private fun load(): AppSettings {
         val mode =
             prefs
@@ -52,7 +60,11 @@ class AppSettingsStore(
                 .getInt(KEY_CODE_FONT, DEFAULT_CODE_FONT_SIZE_SP)
                 .takeIf { it in CODE_FONT_SIZES }
                 ?: DEFAULT_CODE_FONT_SIZE_SP
-        return AppSettings(themeMode = mode, codeFontSizeSp = font)
+        return AppSettings(
+            themeMode = mode,
+            codeFontSizeSp = font,
+            translationTargetLanguage = prefs.getString(KEY_TRANSLATE_TARGET, null),
+        )
     }
 
     companion object {
@@ -63,5 +75,6 @@ class AppSettingsStore(
         private const val PREFS_NAME = "app_settings"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_CODE_FONT = "code_font_size"
+        private const val KEY_TRANSLATE_TARGET = "translate_target_language"
     }
 }

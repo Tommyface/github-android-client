@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.gy.githubclient.core.domain.translate.TranslationFailure
 import com.gy.githubclient.core.presentation.components.DangerConfirmRequest
 import com.gy.githubclient.core.presentation.components.DangerConfirmSheet
 import com.gy.githubclient.core.presentation.theme.FrostCard
@@ -398,14 +399,34 @@ internal fun IssueSection(
                 Spacer(Modifier.height(8.dp))
                 androidx.compose.material3.HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
+                val translateViewModel: IssueTranslateViewModel =
+                    org.koin.androidx.compose
+                        .koinViewModel()
+                val translation by translateViewModel.state.collectAsStateWithLifecycle()
                 IssueDetailView(
                     detail = detail,
+                    translation = translation,
+                    onTranslate = { translateViewModel.translate(detail.number, detail.body.orEmpty().take(ISSUE_BODY_PREVIEW_CHARS)) },
+                    onShowOriginal = { translateViewModel.reset() },
                     onClose = onCloseIssue,
                     onComment = { writeViewModel.showCommentForm() },
                     onRequestCloseIssue = { writeViewModel.requestClose(detail.number) },
                     onReopenIssue = { writeViewModel.reopenIssue(owner, name, detail.number) },
                     onRequestMerge = { showMergeMethodDialog = true },
                 )
+                // 模型下载提示必须二次确认（下载是联网大流量操作，正文翻译本身完全离线）。
+                (translation as? TranslationUiState.NeedsModel)?.let { pending ->
+                    ModelDownloadConfirmDialog(
+                        languageCode = pending.languageCode,
+                        onConfirm = {
+                            translateViewModel.confirmDownload(
+                                detail.number,
+                                detail.body.orEmpty().take(ISSUE_BODY_PREVIEW_CHARS),
+                            )
+                        },
+                        onDismiss = { translateViewModel.dismissDownload() },
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
             Text(
@@ -729,6 +750,9 @@ private fun IssueListBlock(
 @Composable
 private fun IssueDetailView(
     detail: IssueDetail,
+    translation: TranslationUiState,
+    onTranslate: () -> Unit,
+    onShowOriginal: () -> Unit,
     onClose: () -> Unit,
     onComment: () -> Unit,
     onRequestCloseIssue: () -> Unit,
@@ -771,7 +795,12 @@ private fun IssueDetailView(
         detail.body?.let { body ->
             if (body.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
-                Text(remember(body) { renderInline(body.take(ISSUE_BODY_PREVIEW_CHARS)) }, style = MaterialTheme.typography.bodySmall)
+                IssueBodyWithTranslation(
+                    body = body.take(ISSUE_BODY_PREVIEW_CHARS),
+                    translation = translation,
+                    onTranslate = onTranslate,
+                    onShowOriginal = onShowOriginal,
+                )
             }
         }
         if (detail.comments.isNotEmpty()) {
@@ -795,6 +824,125 @@ private fun IssueDetailView(
 
 private const val ISSUE_PREVIEW_LIMIT = 20
 private const val ISSUE_BODY_PREVIEW_CHARS = 2000
+
+/**
+ * Issue / PR 正文区（含离线翻译入口）：
+ * - 默认原文；「翻译正文」进入本机翻译（ML Kit on-device，译文不出本机）；
+ * - 译文与原文可来回切换；翻译失败 / 语言不可识别时仅提示，原文展示不受影响。
+ */
+@Composable
+private fun IssueBodyWithTranslation(
+    body: String,
+    translation: TranslationUiState,
+    onTranslate: () -> Unit,
+    onShowOriginal: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    var showTranslation by remember(body) { mutableStateOf(true) }
+    val original = remember(body) { renderInline(body) }
+
+    when (val state = translation) {
+        is TranslationUiState.Done -> {
+            if (showTranslation) {
+                Text(
+                    remember(state.text) { renderInline(state.text) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.primaryInk,
+                )
+            } else {
+                Text(original, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = {
+                if (showTranslation) onShowOriginal() else showTranslation = true
+            }) {
+                Text(
+                    stringResource(
+                        if (showTranslation) R.string.issue_translate_show_original else R.string.issue_translate_show_translation,
+                    ),
+                )
+            }
+        }
+
+        is TranslationUiState.Failed -> {
+            Text(original, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(translationFailureLabelRes(state.failure)),
+                style = MaterialTheme.typography.bodySmall,
+                color = frost.danger,
+            )
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = onShowOriginal) {
+                Text(stringResource(R.string.issue_translate_show_original))
+            }
+        }
+
+        TranslationUiState.Translating, TranslationUiState.DownloadingModel -> {
+            Text(original, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.padding(start = 6.dp))
+                Text(
+                    stringResource(
+                        if (translation == TranslationUiState.Translating) {
+                            R.string.issue_translate_translating
+                        } else {
+                            R.string.issue_translate_downloading
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textSecondary,
+                )
+            }
+        }
+
+        is TranslationUiState.NeedsModel, TranslationUiState.Idle -> {
+            Text(original, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = onTranslate) {
+                Text(stringResource(R.string.issue_translate_button))
+            }
+        }
+    }
+}
+
+/** 模型下载二次确认弹窗：说明用途与隐私边界（译文在本机生成，正文不上传）。 */
+@Composable
+private fun ModelDownloadConfirmDialog(
+    languageCode: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.issue_translate_download_title)) },
+        text = {
+            Text(stringResource(R.string.issue_translate_download_body, languageCode))
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(R.string.issue_translate_download_confirm))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.issue_translate_download_cancel))
+            }
+        },
+    )
+}
+
+/** 翻译失败类别 → 文案资源（helper：避免 Composable 内大 when）。 */
+private fun translationFailureLabelRes(failure: TranslationFailure): Int =
+    when (failure) {
+        TranslationFailure.MODEL_DOWNLOAD_FAILED -> R.string.issue_translate_error_download
+        TranslationFailure.NETWORK -> R.string.issue_translate_error_network
+        TranslationFailure.UNDETECTED -> R.string.issue_translate_error_undetected
+        TranslationFailure.SAME_LANGUAGE -> R.string.issue_translate_error_same
+        TranslationFailure.FAILED -> R.string.issue_translate_error_failed
+    }
 
 /**
  * 星标趋势卡片（v0.7.0 M10）：

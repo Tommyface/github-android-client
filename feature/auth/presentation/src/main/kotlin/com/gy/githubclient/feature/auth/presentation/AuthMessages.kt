@@ -47,6 +47,22 @@ sealed interface AuthMessage {
     ) : AuthMessage
 
     data object NotificationBound : AuthMessage
+
+    data object TotpCodeRequired : AuthMessage
+
+    data object TotpCodeInvalid : AuthMessage
+
+    data object TotpLocked : AuthMessage
+
+    data object TotpSecretRequired : AuthMessage
+
+    data object TotpSecretInvalid : AuthMessage
+
+    data object TotpSecretEnrolled : AuthMessage
+
+    data object TotpSecretCleared : AuthMessage
+
+    data object TotpQrNotFound : AuthMessage
 }
 
 /** Device Flow 网络异常的语义分类（顶层便于单测）。 */
@@ -100,6 +116,23 @@ fun AuthMessage.asText(): String =
         is AuthMessage.DeviceFlowStartFailed, is AuthMessage.DeviceFlowAborted -> deviceFlowText()
         is AuthMessage.LoginFailed -> stringResource(R.string.auth_login_failed, reason.asText())
         AuthMessage.NotificationBound -> stringResource(R.string.login_notification_bound)
+        // 其余均为 TOTP 族消息（主 when 已显式枚举全部非 TOTP 分支）。
+        else -> totpText()
+    }
+
+/** TOTP 语义消息 → 文案；拆出以控主 when 复杂度（detekt ≤15）。 */
+@Composable
+private fun AuthMessage.totpText(): String =
+    when (this) {
+        AuthMessage.TotpCodeRequired -> stringResource(R.string.auth_totp_code_required)
+        AuthMessage.TotpCodeInvalid -> stringResource(R.string.auth_totp_code_invalid)
+        AuthMessage.TotpLocked -> stringResource(R.string.auth_totp_locked)
+        AuthMessage.TotpSecretRequired -> stringResource(R.string.auth_totp_secret_required)
+        AuthMessage.TotpSecretInvalid -> stringResource(R.string.auth_totp_secret_invalid)
+        AuthMessage.TotpSecretEnrolled -> stringResource(R.string.auth_totp_secret_enrolled)
+        AuthMessage.TotpSecretCleared -> stringResource(R.string.auth_totp_secret_cleared)
+        AuthMessage.TotpQrNotFound -> stringResource(R.string.auth_totp_qr_not_found)
+        else -> ""
     }
 
 /** 底层网络异常原文 → 中文指引；未识别的错误原样透传。 */

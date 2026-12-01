@@ -14,6 +14,8 @@ import com.gy.githubclient.feature.auth.domain.model.DeviceFlowPollResult
 import com.gy.githubclient.feature.auth.domain.model.DeviceFlowStartResult
 import com.gy.githubclient.feature.auth.domain.model.TokenChannel
 import com.gy.githubclient.feature.auth.domain.usecase.BindNotificationTokenUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.ClearTotpUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.EnrollTotpUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.ObserveAuthStateUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.PollDeviceTokenUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.RestoreSessionUseCase
@@ -21,6 +23,8 @@ import com.gy.githubclient.feature.auth.domain.usecase.SignInWithOAuthUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.SignInWithPatUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.SignOutUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.StartDeviceFlowUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.TotpEnrollmentUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.VerifyTotpUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -41,6 +45,15 @@ data class AuthUiState(
     val isSubmitting: Boolean = false,
     val isBindingNotification: Boolean = false,
     val deviceFlow: DeviceFlowUiState = DeviceFlowUiState.Idle,
+    /** TOTP 第二因子是否已登记（登记后登录需先通过 2FA 挑战）。 */
+    val totpEnrolled: Boolean = false,
+    /** TOTP 登记表单可见性（手动输入 secret 或扫码）。 */
+    val totpFormVisible: Boolean = false,
+    val totpSecretInput: String = "",
+    /** 2FA 挑战进行中：登录动作被挂起，等 6 位码验证通过后继续。 */
+    val totpChallengeActive: Boolean = false,
+    val totpCode: String = "",
+    val isVerifyingTotp: Boolean = false,
     /**
      * Device Flow 因传输层问题发起失败或轮询中止后置 true。
      *
@@ -95,6 +108,10 @@ class AuthViewModel(
     observeAuthState: ObserveAuthStateUseCase,
     private val signOut: SignOutUseCase,
     private val restoreSession: RestoreSessionUseCase,
+    private val enrollTotp: EnrollTotpUseCase,
+    private val verifyTotp: VerifyTotpUseCase,
+    private val totpEnrollment: TotpEnrollmentUseCase,
+    private val clearTotp: ClearTotpUseCase,
 ) : ViewModel() {
     val authState: StateFlow<AuthState> =
         observeAuthState()
@@ -112,8 +129,16 @@ class AuthViewModel(
 
     private var deviceFlowJob: Job? = null
 
+    /** 2FA 挑战挂起期间暂存的待登录 token（只留在内存，不落盘不落日志）。 */
+    private var pendingPrimaryToken: String? = null
+    private var pendingOAuthAccessToken: String? = null
+    private var pendingOAuthScopes: List<String> = emptyList()
+
     init {
-        viewModelScope.launch { restoreSession() }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(totpEnrolled = totpEnrollment())
+            restoreSession()
+        }
     }
 
     fun onPrimaryTokenChange(value: String) {
@@ -136,27 +161,129 @@ class AuthViewModel(
             _events.trySend(AuthEvent.ShowMessage(AuthMessage.PrimaryTokenRequired))
             return
         }
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSubmitting = true)
-            when (val result = signInWithPat(token)) {
-                is AuthResult.Success -> {
-                    _events.trySend(AuthEvent.LoginSuccess)
-                    _uiState.value = _uiState.value.copy(primaryToken = "")
-                }
+        // 已登记 TOTP 第二因子：先挂起登录动作、弹 2FA 挑战，验证通过后再继续。
+        if (_uiState.value.totpEnrolled && !_uiState.value.totpChallengeActive) {
+            pendingPrimaryToken = token
+            _uiState.value = _uiState.value.copy(totpChallengeActive = true, totpCode = "")
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpCodeRequired))
+            return
+        }
+        viewModelScope.launch { doSignInWithPat(token) }
+    }
 
-                is AuthResult.Failure.InvalidToken ->
-                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenInvalid))
-
-                is AuthResult.Failure.RateLimited ->
-                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.RateLimited))
-
-                is AuthResult.Failure.Network ->
-                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.Network(result.cause.toString())))
-
-                is AuthResult.Failure.UnsupportedScope ->
-                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenScopeInsufficient))
+    private suspend fun doSignInWithPat(token: String) {
+        _uiState.value = _uiState.value.copy(isSubmitting = true)
+        when (val result = signInWithPat(token)) {
+            is AuthResult.Success -> {
+                _events.trySend(AuthEvent.LoginSuccess)
+                _uiState.value = _uiState.value.copy(primaryToken = "")
             }
-            _uiState.value = _uiState.value.copy(isSubmitting = false)
+
+            is AuthResult.Failure.InvalidToken ->
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenInvalid))
+
+            is AuthResult.Failure.RateLimited ->
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.RateLimited))
+
+            is AuthResult.Failure.Network ->
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.Network(result.cause.toString())))
+
+            is AuthResult.Failure.UnsupportedScope ->
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenScopeInsufficient))
+        }
+        _uiState.value = _uiState.value.copy(isSubmitting = false)
+    }
+
+    /** 2FA 挑战：输入 6 位码。验证通过后继续挂起的登录；失败计入次数限制。 */
+    fun submitTotpCode() {
+        val code = _uiState.value.totpCode.trim()
+        if (code.length != TOTP_CODE_LENGTH) {
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpCodeInvalid))
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isVerifyingTotp = true)
+            when (verifyTotp(code)) {
+                // 已锁定：保持挑战界面，用户等待锁定窗口结束。
+                null -> _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpLocked))
+                false -> _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpCodeInvalid))
+                true -> {
+                    val pending = pendingPrimaryToken
+                    val scopes = pendingOAuthScopes
+                    clearTotpChallenge()
+                    pendingPrimaryToken = null
+                    pendingOAuthScopes = emptyList()
+                    if (pending != null) {
+                        doSignInWithPat(pending)
+                    } else if (scopes.isNotEmpty() || pendingOAuthAccessToken != null) {
+                        completeOAuthSignIn(pendingOAuthAccessToken.orEmpty(), scopes)
+                    }
+                }
+            }
+            _uiState.value = _uiState.value.copy(isVerifyingTotp = false)
+        }
+    }
+
+    private fun clearTotpChallenge() {
+        _uiState.value = _uiState.value.copy(totpChallengeActive = false, totpCode = "")
+    }
+
+    fun onTotpCodeChange(value: String) {
+        if (value.length > TOTP_CODE_LENGTH) return
+        _uiState.value = _uiState.value.copy(totpCode = value.filter { it.isDigit() })
+    }
+
+    fun cancelTotpChallenge() {
+        pendingPrimaryToken = null
+        pendingOAuthAccessToken = null
+        pendingOAuthScopes = emptyList()
+        clearTotpChallenge()
+    }
+
+    fun showTotpForm() {
+        _uiState.value = _uiState.value.copy(totpFormVisible = true)
+    }
+
+    fun dismissTotpForm() {
+        _uiState.value = _uiState.value.copy(totpFormVisible = false, totpSecretInput = "")
+    }
+
+    fun onTotpSecretChange(value: String) {
+        _uiState.value = _uiState.value.copy(totpSecretInput = value)
+    }
+
+    /** 登记 TOTP secret：扫码或手动输入后调用；解析失败给出错误提示。 */
+    fun enrollTotpSecret() {
+        val raw = _uiState.value.totpSecretInput
+        if (raw.isBlank()) {
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpSecretRequired))
+            return
+        }
+        viewModelScope.launch {
+            if (enrollTotp(raw)) {
+                _uiState.value = _uiState.value.copy(totpEnrolled = true, totpFormVisible = false, totpSecretInput = "")
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpSecretEnrolled))
+            } else {
+                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpSecretInvalid))
+            }
+        }
+    }
+
+    /** 扫码结果回填（相册导入二维码解析出的 otpauth:// URI 或裸 secret）。 */
+    fun onTotpQrDecoded(raw: String?) {
+        if (raw.isNullOrBlank()) {
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpQrNotFound))
+            return
+        }
+        onTotpSecretChange(raw)
+        enrollTotpSecret()
+    }
+
+    fun removeTotp() {
+        viewModelScope.launch {
+            clearTotp()
+            _uiState.value = _uiState.value.copy(totpEnrolled = false)
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpSecretCleared))
         }
     }
 
@@ -280,6 +407,14 @@ class AuthViewModel(
         accessToken: String,
         scopes: List<String> = emptyList(),
     ) {
+        // OAuth 完成端同样过 2FA 挑战：挂起 token，验证通过后继续入库。
+        if (_uiState.value.totpEnrolled && !_uiState.value.totpChallengeActive) {
+            pendingOAuthAccessToken = accessToken
+            pendingOAuthScopes = scopes
+            _uiState.value = _uiState.value.copy(deviceFlow = DeviceFlowUiState.Idle, totpChallengeActive = true, totpCode = "")
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.TotpCodeRequired))
+            return
+        }
         when (val result = signInWithOAuth(accessToken, scopes)) {
             is AuthResult.Success -> {
                 _uiState.value = _uiState.value.copy(deviceFlow = DeviceFlowUiState.Idle)
@@ -345,5 +480,6 @@ class AuthViewModel(
         const val MIN_INTERVAL_SECONDS = 2
         const val SLOW_DOWN_EXTRA_SECONDS = 5
         const val MAX_CONSECUTIVE_ERRORS = 3
+        const val TOTP_CODE_LENGTH = 6
     }
 }

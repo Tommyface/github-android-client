@@ -17,6 +17,8 @@ import com.gy.githubclient.feature.auth.domain.model.TokenChannel
 import com.gy.githubclient.feature.auth.domain.repository.AuthRepository
 import com.gy.githubclient.feature.auth.domain.repository.OAuthDeviceFlowRepository
 import com.gy.githubclient.feature.auth.domain.usecase.BindNotificationTokenUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.ClearTotpUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.EnrollTotpUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.ObserveAuthStateUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.PollDeviceTokenUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.RestoreSessionUseCase
@@ -24,6 +26,8 @@ import com.gy.githubclient.feature.auth.domain.usecase.SignInWithOAuthUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.SignInWithPatUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.SignOutUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.StartDeviceFlowUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.TotpEnrollmentUseCase
+import com.gy.githubclient.feature.auth.domain.usecase.VerifyTotpUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -127,6 +131,10 @@ class AuthViewModelDeviceFlowTest {
             observeAuthState = ObserveAuthStateUseCase(authRepo),
             signOut = SignOutUseCase(authRepo),
             restoreSession = RestoreSessionUseCase(authRepo),
+            enrollTotp = EnrollTotpUseCase(StubTotpRepository()),
+            verifyTotp = VerifyTotpUseCase(StubTotpRepository()),
+            totpEnrollment = TotpEnrollmentUseCase(StubTotpRepository()),
+            clearTotp = ClearTotpUseCase(StubTotpRepository()),
         )
 
     @Before
@@ -306,4 +314,19 @@ class AuthViewModelDeviceFlowTest {
 
             assertEquals(DeviceFlowUiState.Idle, viewModel.uiState.value.deviceFlow)
         }
+}
+
+/** TOTP 用例测试替身：默认未登记，验证恒为未配置。 */
+private class StubTotpRepository : com.gy.githubclient.feature.auth.domain.repository.TotpRepository {
+    override suspend fun isEnrolled() = false
+
+    override suspend fun enroll(secret: com.gy.githubclient.feature.auth.domain.totp.TotpSecret) = Unit
+
+    override suspend fun clear() = Unit
+
+    override suspend fun verify(code: String, nowMillis: Long) = false
+
+    override suspend fun attemptState() =
+        com.gy.githubclient.feature.auth.domain.totp
+            .TotpAttemptState()
 }

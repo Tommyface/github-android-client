@@ -11,6 +11,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.gy.githubclient.di.appModules
+import com.gy.githubclient.diagnostics.StartupCrashDiag
 import com.gy.githubclient.platform.diagnostics.AcraCrashCapture
 import com.gy.githubclient.platform.diagnostics.CrashRecorder
 import com.gy.githubclient.platform.diagnostics.StructuredLogger
@@ -21,12 +22,19 @@ import java.util.concurrent.TimeUnit
 
 class GithubClientApp : Application() {
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        // ACRA 崩溃采集必须最先装（早于 Koin 与任何业务初始化）：
-        // 仅采集 + 本地映射 sender，零上传；失败静默，由 CrashRecorder 兜底落盘。
-        val acraReady = AcraCrashCapture.install(this)
-        val logger = StructuredLogger(base)
-        CrashRecorder.install(base, logger, writeFallback = !acraReady)
+        // 最早阶段先装「崩溃可见化」处理器（纯 SharedPreferences，零依赖）：
+        // 之后的任何异常（含 ACRA install / CrashRecorder 自身失败）都会落 prefs，
+        // 下次启动 MainActivity 独立渲染全屏诊断页。
+        // 处理器链：本处理器先写 prefs，再交回原处理器兜底。
+        StartupCrashDiag.install(this)
+        runCatching {
+            super.attachBaseContext(base)
+            // ACRA 崩溃采集必须最先装（早于 Koin 与任何业务初始化）：
+            // 仅采集 + 本地映射 sender，零上传；失败静默，由 CrashRecorder 兜底落盘。
+            val acraReady = AcraCrashCapture.install(this)
+            val logger = StructuredLogger(base)
+            CrashRecorder.install(base, logger, writeFallback = !acraReady)
+        }.onFailure { StartupCrashDiag.record(StartupCrashDiag.prefs(base), it, "attachBaseContext") }
     }
 
     override fun onCreate() {
@@ -34,13 +42,20 @@ class GithubClientApp : Application() {
         // 崩溃捕获已在 attachBaseContext 安装（ACRA 采集 + CrashRecorder 本地留痕）。
         val logger = StructuredLogger(this)
         logger.info("app_start", mapOf("version" to BuildConfig.VERSION_NAME))
-        startKoin {
-            androidContext(this@GithubClientApp)
-            // OAuth client_id 下发给 data 层（OAuthDeviceFlowRepositoryImpl）。
-            properties(mapOf("oauth.clientId" to BuildConfig.OAUTH_CLIENT_ID))
-            modules(appModules)
+        // startKoin 失败也不能吞掉崩溃现场：记录到诊断 prefs 后原样抛出，
+        // 由全局处理器接住，MainActivity 下次启动可独立渲染诊断页。
+        runCatching {
+            startKoin {
+                androidContext(this@GithubClientApp)
+                // OAuth client_id 下发给 data 层（OAuthDeviceFlowRepositoryImpl）。
+                properties(mapOf("oauth.clientId" to BuildConfig.OAUTH_CLIENT_ID))
+                modules(appModules)
+            }
+        }.onFailure {
+            StartupCrashDiag.record(StartupCrashDiag.prefs(this), it, "startKoin")
+            throw it
         }
-        scheduleUpdateCheck()
+        runCatching { scheduleUpdateCheck() }
     }
 
     /** 自更新检查：每 6 小时一次，KEEP 策略避免重复排队；304 条件请求零配额消耗。 */

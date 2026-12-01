@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+## [0.19.5] - 0.19.5
+
+### 新增
+- ACRA 崩溃捕获本地留痕（零上传） (#45)（diagnostics）
+- Issue/PR 正文离线翻译（ML Kit on-device） (#48)（translate）
+- TOTP 两步验证登录 + 扫码（第 5 批） (#46)（auth）
+- 多账号管理——账号列表/切换/移除降级（第 5 批） (#47)（auth）
+
+### 杂项
+- bump 0.19.5 (versionCode 26) (#50)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

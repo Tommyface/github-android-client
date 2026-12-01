@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.feature.auth.presentation.di
 
+import com.gy.githubclient.feature.auth.presentation.AccountManagerViewModel
 import com.gy.githubclient.feature.auth.presentation.AuthViewModel
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditViewModel
 import org.koin.core.module.dsl.viewModel
@@ -30,4 +31,11 @@ val authPresentationModule =
             )
         }
         viewModel { PermissionAuditViewModel(auditPermissions = get()) }
+        viewModel {
+            AccountManagerViewModel(
+                observeAccounts = get(),
+                switchAccount = get(),
+                removeAccount = get(),
+            )
+        }
     }

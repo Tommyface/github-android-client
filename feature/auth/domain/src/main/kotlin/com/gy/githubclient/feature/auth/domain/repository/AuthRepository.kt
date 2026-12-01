@@ -5,6 +5,9 @@
 
 package com.gy.githubclient.feature.auth.domain.repository
 
+import com.gy.githubclient.feature.auth.domain.model.AccountProfile
+import com.gy.githubclient.feature.auth.domain.model.AccountRemovalResult
+import com.gy.githubclient.feature.auth.domain.model.AccountSwitchResult
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
 import com.gy.githubclient.feature.auth.domain.model.AuthResult
 import com.gy.githubclient.feature.auth.domain.model.AuthSession
@@ -59,4 +62,13 @@ interface AuthRepository {
 
     /** 记录本次使用的认证方式。 */
     suspend fun setAuthMethod(method: AuthMethod)
+
+    /** 账号列表（含当前活跃标记），按活跃优先排序；token 不在此模型中。 */
+    fun observeAccounts(): Flow<List<AccountProfile>>
+
+    /** 切换活跃账号：此后所有数据层的 token 来源变为该账号的凭据。 */
+    suspend fun switchAccount(login: String): AccountSwitchResult
+
+    /** 移除账号；移除活跃账号时降级到下一个账号或登出态，其它账号凭据不受影响。 */
+    suspend fun removeAccount(login: String): AccountRemovalResult
 }

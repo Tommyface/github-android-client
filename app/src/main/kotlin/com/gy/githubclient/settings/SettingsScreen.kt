@@ -41,6 +41,7 @@ import com.gy.githubclient.core.presentation.theme.FrostLevel
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.core.presentation.theme.LocalFrostContentInsets
 import com.gy.githubclient.core.presentation.theme.ThemeMode
+import com.gy.githubclient.feature.auth.presentation.AccountManagerSection
 import com.gy.githubclient.platform.diagnostics.CrashLogExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,6 +63,7 @@ import org.koin.compose.koinInject
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onAddAccount: () -> Unit = {},
     store: AppSettingsStore = koinInject(),
 ) {
     val settings by store.settings.collectAsStateWithLifecycle()
@@ -167,6 +169,11 @@ fun SettingsScreen(
                     color = frost.textTertiary,
                 )
             }
+        }
+
+        FrostCard {
+            // 卡片标题在 AccountManagerSection 内部（字符串属于 auth presentation 模块）。
+            AccountManagerSection(onAddAccount = onAddAccount)
         }
 
         FrostCard {

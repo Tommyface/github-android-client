@@ -93,6 +93,12 @@ class AuthViewModelDeviceFlowTest {
         override suspend fun setAuthMethod(method: AuthMethod) {
             methodRecorded = method
         }
+
+        override fun observeAccounts() = error("not used")
+
+        override suspend fun switchAccount(login: String) = error("not used")
+
+        override suspend fun removeAccount(login: String) = error("not used")
     }
 
     private class FakeDeviceFlowRepository(

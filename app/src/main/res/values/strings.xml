@@ -78,4 +78,6 @@
     <string name="update_notify_title">GitHub Client 有新版本 %1$s</string>
     <string name="update_notify_text">SHA-256 前 %1$d 位：%2$s（点击查看并下载）</string>
     <string name="update_notify_digest_missing">官方摘要缺失，安装前将做签名指纹校验</string>
+
+    <!-- 账号管理入口（文案在 auth presentation 模块） -->
 </resources>

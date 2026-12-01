@@ -9,9 +9,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.gy.githubclient.feature.auth.data.AccountRecord
+import com.gy.githubclient.feature.auth.data.AccountStorage
+import com.gy.githubclient.feature.auth.data.LegacyTokenMigratable
 import com.gy.githubclient.feature.auth.domain.model.AuthMethod
 import com.gy.githubclient.feature.auth.domain.model.TokenChannel
 import com.gy.githubclient.feature.auth.domain.totp.TotpAttemptState
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /**
  * 基于 EncryptedSharedPreferences 的 token 安全存储。
@@ -19,7 +24,8 @@ import com.gy.githubclient.feature.auth.domain.totp.TotpAttemptState
  */
 class SecureTokenStore(
     context: Context,
-) {
+) : AccountStorage,
+    LegacyTokenMigratable {
     private val masterKey: MasterKey =
         MasterKey
             .Builder(context)
@@ -107,6 +113,66 @@ class SecureTokenStore(
             TokenChannel.NOTIFICATION -> KEY_NOTIFICATION_TOKEN
         }
 
+    // ── 多账号存储（AccountStorage）：账号列表整体以 JSON 存入同一加密偏好文件，
+    //    token 依旧受 Keystore 主密钥加密，明文不落任何非加密位置。
+
+    private val accountJson = Json { ignoreUnknownKeys = true }
+
+    override fun loadAccounts(): List<AccountRecord> =
+        prefs
+            .getString(KEY_ACCOUNTS_JSON, null)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { raw ->
+                runCatching { accountJson.decodeFromString<List<AccountRecord>>(raw) }.getOrNull()
+            }.orEmpty()
+
+    override fun saveAccounts(records: List<AccountRecord>) {
+        prefs
+            .edit()
+            .putString(
+                KEY_ACCOUNTS_JSON,
+                accountJson.encodeToString(ListSerializer(AccountRecord.serializer()), records),
+            ).apply()
+    }
+
+    override fun loadActiveLogin(): String? =
+        prefs.getString(KEY_ACTIVE_LOGIN, null)?.takeIf { it.isNotEmpty() }
+
+    override fun saveActiveLogin(login: String?) {
+        prefs.edit().putString(KEY_ACTIVE_LOGIN, login).apply()
+    }
+
+    override fun migrateLegacyPrimaryToken(): AccountRecord? {
+        val legacyToken = getToken(TokenChannel.PRIMARY) ?: return null
+        val method = getAuthMethod()
+        val scopes = getScopes()
+        val record =
+            AccountRecord(
+                login = LEGACY_UNKNOWN_LOGIN,
+                displayName = null,
+                avatarUrl = null,
+                htmlUrl = "",
+                primaryToken = legacyToken,
+                notificationToken = getToken(TokenChannel.NOTIFICATION),
+                method = method,
+                scopes = scopes,
+            )
+        // 迁移后清除旧键，避免同一 token 双份存放。
+        clearToken(TokenChannel.PRIMARY)
+        clearToken(TokenChannel.NOTIFICATION)
+        clearAllLegacyMeta()
+        return record
+    }
+
+    /** 清除旧版单账号元数据（method/scopes），迁移到账号记录后调用。 */
+    private fun clearAllLegacyMeta() {
+        prefs
+            .edit()
+            .remove(KEY_AUTH_METHOD)
+            .remove(KEY_SCOPES)
+            .apply()
+    }
+
     private companion object {
         const val PREF_NAME = "auth_secure_prefs"
         const val KEY_PRIMARY_TOKEN = "primary_token"
@@ -116,5 +182,10 @@ class SecureTokenStore(
         const val KEY_TOTP_SECRET = "totp_secret"
         const val KEY_TOTP_FAILURES = "totp_failures"
         const val KEY_TOTP_LOCKED_UNTIL = "totp_locked_until"
+        const val KEY_ACCOUNTS_JSON = "accounts_json"
+        const val KEY_ACTIVE_LOGIN = "active_login"
+
+        /** 迁移占位 login：恢复会话拿到真实用户后回填。 */
+        const val LEGACY_UNKNOWN_LOGIN = "@legacy"
     }
 }

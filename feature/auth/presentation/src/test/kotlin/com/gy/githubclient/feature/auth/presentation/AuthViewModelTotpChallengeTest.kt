@@ -94,6 +94,12 @@ class AuthViewModelTotpChallengeTest {
         override suspend fun signOut(channel: TokenChannel?) = Unit
 
         override suspend fun setAuthMethod(method: AuthMethod) = Unit
+
+        override fun observeAccounts() = error("not used")
+
+        override suspend fun switchAccount(login: String) = error("not used")
+
+        override suspend fun removeAccount(login: String) = error("not used")
     }
 
     private class FakeTotpRepository : TotpRepository {

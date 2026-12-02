@@ -88,7 +88,17 @@ class AuthRepositoryImpl(
         when (val result = api.getCurrentUser(token)) {
             is RemoteUserResult.Success -> {
                 val user = result.user.toDomain()
+                // 必须先回填画像缓存，再 upsert：
+                // AuthSession.isSignedIn = hasPrimaryToken && user != null，而 buildSession()
+                // 的 user 取自本缓存。漏掉这一步，publish() 会把刚刚登录成功的会话判成
+                // SignedOut —— API 通了、token 也存了，界面却停在登录页不动，用户看到的就是
+                // 「点登录没反应」；杀掉进程重开反而进得去（冷启动 restoreSession 会经
+                // refreshActiveProfile 补画像）。OAuth 与 PAT 共用本路径，一处修两处通。
+                users.value = users.value + (user.login to user)
                 registry.upsert(recordFor(user, token, null, method, scopes), makeActive = true)
+                // 显式 publish，不等 registry.version 的异步收集：那条链路在
+                // Dispatchers.Default 上跑，与下面立刻执行的 buildSession() 存在竞争。
+                publish()
                 AuthResult.Success(buildSession())
             }
 

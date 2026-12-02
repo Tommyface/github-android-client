@@ -73,8 +73,9 @@ object StartupCrashDiag {
 
     fun prefs(context: Context): Prefs =
         SharedPreferencesPrefs(
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+            // 不绕 applicationContext：attachBaseContext 阶段 Application 的 mBase
+            // 可能尚未赋好（getApplicationContext 会 NPE），直接用传入的 Context。
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
         )
 
     /**

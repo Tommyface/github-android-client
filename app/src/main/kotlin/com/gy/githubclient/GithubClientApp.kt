@@ -22,13 +22,12 @@ import java.util.concurrent.TimeUnit
 
 class GithubClientApp : Application() {
     override fun attachBaseContext(base: Context) {
-        // 最早阶段先装「崩溃可见化」处理器（纯 SharedPreferences，零依赖）：
-        // 之后的任何异常（含 ACRA install / CrashRecorder 自身失败）都会落 prefs，
-        // 下次启动 MainActivity 独立渲染全屏诊断页。
-        // 处理器链：本处理器先写 prefs，再交回原处理器兜底。
+        // 时序 P0：必须先 super.attachBaseContext(base)，再 install(this)。
+        // super 之前 mBase == null，此时若 install 内部走到 Application.getApplicationContext()
+        // 会 NPE（被 runCatching 吞掉）→ 诊断处理器永远装不上，后续崩溃全部不可见。
+        super.attachBaseContext(base)
         StartupCrashDiag.install(this)
         runCatching {
-            super.attachBaseContext(base)
             // ACRA 崩溃采集必须最先装（早于 Koin 与任何业务初始化）：
             // 仅采集 + 本地映射 sender，零上传；失败静默，由 CrashRecorder 兜底落盘。
             val acraReady = AcraCrashCapture.install(this)

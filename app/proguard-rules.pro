@@ -71,6 +71,16 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
+# ── ACRA（platform/diagnostics 的 acra source-set 启用时）────────
+# ACRA 通过 SimplePluginLoader 反射加载 ReportSenderFactory（本仓库的本地留痕
+# sender 工厂），并要求工厂有无参构造；R8 裁掉会导致 sender 装不上、静默丢报告。
+-keep class org.acra.** { *; }
+-keep class * implements org.acra.sender.ReportSenderFactory {
+    <init>();
+}
+-keep class com.gy.githubclient.platform.diagnostics.** { *; }
+-dontwarn org.acra.**
+
 # ── 剔除调试日志 ─────────────────────────────────────────────────
 -assumenosideeffects class android.util.Log {
     public static int v(...);

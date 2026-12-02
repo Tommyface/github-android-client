@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.11] - 0.19.11
+
+### 修复
+- 零 native 包——剔除冗余 .so + extractNativeLibs (#62)（p0）
+
+### 杂项
+- bump 0.19.11（versionCode 32） (#63)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

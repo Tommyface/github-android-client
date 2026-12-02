@@ -31,6 +31,25 @@ android {
         }
     }
 
+    // P0 v0.19.11：剔除包内剩余全部 .so。libandroidx.graphics.path.so 来自
+    // androidx.graphics:graphics-path（compose ui-graphics 1.7.6 的传递依赖，
+    // 本项目代码未调用 graphics.path API，纯传递冗余）；libdatastore_shared_counter.so
+    // 来自 datastore-preferences（仅多进程 DataStore 的跨进程计数器需要，本项目
+    // 全部为单进程 DataStore）。两者均不参与运行时启动路径，直接打包期剔除；
+    // 配合 manifest android:extractNativeLibs=true 强制解压加载，双保险。
+    packaging {
+        jniLibs {
+            // manifest android:extractNativeLibs=true 要求 AGP 走 legacy 打包
+            // （.so 不 page-align 存于 zip 内，安装时解压），否则 packageRelease 校验失败。
+            useLegacyPackaging = true
+            excludes +=
+                setOf(
+                    "lib/**/libandroidx.graphics.path.so",
+                    "lib/**/libdatastore_shared_counter.so",
+                )
+        }
+    }
+
     // ABI 拆分瘦身：ML Kit 的四架构 .so 占了 APK 绝大部分体积（v0.19.5 约 63.9MB），
     // 拆分后单架构产物可降到 ~18MB。保留全部四个架构的拆分 + universal 全量包，
     // 由用户在 Release 页自选；version.json 的更新链路仍指向 universal 全量包。

@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.13] - 0.19.13
+
+### 修复
+- 崩溃捕获移出 attachBaseContext——StructuredLogger 启动 NPE 真凶 (#66)（p0）
+
+### 杂项
+- bump 0.19.13（versionCode 34） (#67)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

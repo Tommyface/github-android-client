@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.9] - 0.19.9
+
+### 修复
+- 剔除 ML Kit language-id——16KB 页内核 native 启动崩溃 (#58)（p0）
+
+### 杂项
+- bump 0.19.9（versionCode 30） (#59)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

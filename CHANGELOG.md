@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.10] - 0.19.10
+
+### 修复
+- ghcDisableAcra 开关——ACRA :acra 独立进程嫌疑二分 (#60)（p0）
+
+### 杂项
+- bump 0.19.10（versionCode 31）+ 补录 ghcDisableAcra (#61)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

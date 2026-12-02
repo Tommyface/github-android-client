@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.19.12] - 0.19.12
+
+### 修复
+- 诊断处理器安装时序 + ACRA keep + 恢复 graphics-path (#64)（p0）
+
+### 杂项
+- bump 0.19.12（versionCode 33） (#65)（release）
+
 （暂无）
 
 ## [0.19.3] - 2026-11-29

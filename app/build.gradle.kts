@@ -31,22 +31,17 @@ android {
         }
     }
 
-    // P0 v0.19.11：剔除包内剩余全部 .so。libandroidx.graphics.path.so 来自
-    // androidx.graphics:graphics-path（compose ui-graphics 1.7.6 的传递依赖，
-    // 本项目代码未调用 graphics.path API，纯传递冗余）；libdatastore_shared_counter.so
-    // 来自 datastore-preferences（仅多进程 DataStore 的跨进程计数器需要，本项目
-    // 全部为单进程 DataStore）。两者均不参与运行时启动路径，直接打包期剔除；
-    // 配合 manifest android:extractNativeLibs=true 强制解压加载，双保险。
+    // P0 v0.19.12：仅剔除 libdatastore_shared_counter.so（仅多进程 DataStore 的
+    // 跨进程计数器需要，本项目全部为单进程 DataStore，纯传递冗余）。
+    // libandroidx.graphics.path.so 必须保留：androidx.graphics:graphics-path 的
+    // PathIteratorImpl 静态块 loadLibrary，误剔后一旦 compose/ui-graphics 走到
+    // PathIterator 路径即 UnsatisfiedLinkError 崩溃。
     packaging {
         jniLibs {
             // manifest android:extractNativeLibs=true 要求 AGP 走 legacy 打包
             // （.so 不 page-align 存于 zip 内，安装时解压），否则 packageRelease 校验失败。
             useLegacyPackaging = true
-            excludes +=
-                setOf(
-                    "lib/**/libandroidx.graphics.path.so",
-                    "lib/**/libdatastore_shared_counter.so",
-                )
+            excludes += setOf("lib/**/libdatastore_shared_counter.so")
         }
     }
 

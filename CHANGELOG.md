@@ -5,7 +5,20 @@
 
 ## [Unreleased]
 
-（暂无）
+### 修复
+
+- **token 登录「没有反应」（P0，登录页可达之后暴露的第一个功能缺陷）**：
+  `AuthRepositoryImpl.signIn()` 在拿到 `/user` 成功后，只把用户写进 `AccountRecord`，
+  **没有写 `users` 画像缓存**。而 `AuthSession.isSignedIn = hasPrimaryToken && user != null`，
+  `buildSession()` 的 `user` 正取自这份缓存 —— 于是 `publish()` 把刚登录成功的会话判成
+  `SignedOut`，MainActivity 停在登录页，用户看到的就是「点登录没反应」；而杀掉进程重开
+  反而进得去（冷启动 `restoreSession()` → `refreshActiveProfile()` 会把画像补上）。
+  现在登录成功时先回填缓存再 `upsert`，并显式 `publish()`（不再依赖
+  `registry.version` 在 `Dispatchers.Default` 上的异步收集，消掉与 `buildSession()` 的竞争）。
+  PAT 与 OAuth 共用 `signIn()`，一处修两处通。
+
+- 补回归测试 `AuthRepositorySignInTest`：断言 token 登录成功后 `observeAuthState()`
+  立即是 `SignedIn`（此前会一直是 `SignedOut`）。
 
 ## [0.19.3] - 2026-11-29
 

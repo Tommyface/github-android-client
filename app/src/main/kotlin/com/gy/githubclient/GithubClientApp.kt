@@ -27,18 +27,18 @@ class GithubClientApp : Application() {
         // 会 NPE（被 runCatching 吞掉）→ 诊断处理器永远装不上，后续崩溃全部不可见。
         super.attachBaseContext(base)
         StartupCrashDiag.install(this)
-        runCatching {
-            // ACRA 崩溃采集必须最先装（早于 Koin 与任何业务初始化）：
-            // 仅采集 + 本地映射 sender，零上传；失败静默，由 CrashRecorder 兜底落盘。
-            val acraReady = AcraCrashCapture.install(this)
-            val logger = StructuredLogger(base)
-            CrashRecorder.install(base, logger, writeFallback = !acraReady)
-        }.onFailure { StartupCrashDiag.record(StartupCrashDiag.prefs(base), it, "attachBaseContext") }
     }
 
     override fun onCreate() {
         super.onCreate()
-        // 崩溃捕获已在 attachBaseContext 安装（ACRA 采集 + CrashRecorder 本地留痕）。
+        // 崩溃捕获移到 onCreate：attachBaseContext 阶段 getApplicationContext()
+        // 尚未就绪（v0.19.5 起 StructuredLogger 在此构造即 NPE → 启动闪退，0.19.12
+        // 诊断页实证）。Application onCreate 时 context 已完整。
+        runCatching {
+            val acraReady = AcraCrashCapture.install(this)
+            val logger = StructuredLogger(this)
+            CrashRecorder.install(this, logger, writeFallback = !acraReady)
+        }
         val logger = StructuredLogger(this)
         logger.info("app_start", mapOf("version" to BuildConfig.VERSION_NAME))
         // startKoin 失败也不能吞掉崩溃现场：记录到诊断 prefs 后原样抛出，

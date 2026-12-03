@@ -11,6 +11,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.core.domain.ops.RateLimitInfo
+import com.gy.githubclient.core.domain.ops.RateLimitReader
 import com.gy.githubclient.core.domain.share.ShareManager
 import com.gy.githubclient.core.presentation.theme.GithubClientTheme
 import com.gy.githubclient.core.presentation.theme.ThemeMode
@@ -27,8 +30,10 @@ import com.gy.githubclient.feature.auth.domain.usecase.ObserveAccountsUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.RemoveAccountUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.SwitchAccountUseCase
 import com.gy.githubclient.feature.auth.presentation.AccountManagerViewModel
+import com.gy.githubclient.settings.AppCacheManager
 import com.gy.githubclient.settings.AppSettingsStore
 import com.gy.githubclient.settings.SettingsScreen
+import com.gy.githubclient.settings.SettingsViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -38,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
@@ -109,6 +115,14 @@ class SettingsScreenSnapshotTest {
         override suspend fun removeAccount(login: String): AccountRemovalResult = throw UnsupportedOperationException()
     }
 
+    /** 固定配额：快照要稳定，不能真发网络请求。 */
+    private object FakeRateLimitReader : RateLimitReader {
+        override suspend fun read(): NetworkResult<RateLimitInfo> =
+            NetworkResult.Success(
+                RateLimitInfo(limit = 5000, remaining = 4213, resetEpochSeconds = 1_800_000_000L),
+            )
+    }
+
     private val fakeRepo = FakeAuthRepository()
 
     @Before
@@ -121,6 +135,12 @@ class SettingsScreenSnapshotTest {
                     single { SwitchAccountUseCase(fakeRepo) }
                     single { RemoveAccountUseCase(fakeRepo) }
                     single { AccountManagerViewModel(get(), get(), get()) }
+                    // M22：设置页新增的缓存 / 配额卡片通过 koinViewModel 注入，
+                    // 快照测试也必须提供，否则渲染到 SettingsScreen 时就抛 NoDefinitionFound。
+                    single { AppCacheManager(paparazzi.context) }
+                    single<RateLimitReader> { FakeRateLimitReader }
+                    // 快照只看渲染结果，VM 用 viewModel 作用域注册即可（与 app 的 DI 一致）。
+                    viewModel { SettingsViewModel(get(), get()) }
                 },
             )
         }

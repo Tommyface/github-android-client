@@ -81,30 +81,13 @@ object InstallPreconditionChecker {
     fun check(
         facts: InstallFacts,
         requireSamePackage: Boolean = true,
-    ): InstallPrecondition {
-        // 第三方 APK：不比对包名 / 签名 / 版本，其余前置条件照旧。
-        if (!requireSamePackage) {
-            if (!facts.apkExists || facts.apkSizeBytes <= 0L) {
-                return InstallPrecondition.Rejected(
-                    InstallPrecondition.Code.APK_MISSING,
-                    "安装包不存在或为空，请重新下载",
-                )
-            }
-            if (facts.incomingSignatureHex == null) {
-                return InstallPrecondition.Rejected(
-                    InstallPrecondition.Code.SIGNATURE_UNREADABLE,
-                    "无法读取安装包签名，已中止以防安装失败",
-                )
-            }
-            return if (facts.canRequestPackageInstalls) {
-                InstallPrecondition.Allowed("校验通过，可安装")
-            } else {
-                InstallPrecondition.Rejected(
-                    InstallPrecondition.Code.UNKNOWN_APPS_PERMISSION,
-                    "需授予「允许安装未知应用」权限后才能安装",
-                )
-            }
-        }
+    ): InstallPrecondition =
+        if (requireSamePackage) checkSelfUpdate(facts) else checkForeignApk(facts)
+
+    /**
+     * 自更新口径：覆盖同一个 App，包名 / 签名 / 降级必须全部匹配。
+     */
+    private fun checkSelfUpdate(facts: InstallFacts): InstallPrecondition {
         val expectedPackageName = facts.expectedPackageName
         val incomingPackageName = facts.incomingPackageName
         val installedSignatureHex = facts.installedSignatureHex
@@ -162,6 +145,39 @@ object InstallPreconditionChecker {
             )
         }
     }
+
+    /**
+     * 第三方 APK 口径（如 CI 构建产物）：没有"已安装的旧版本"可比较，
+     * 包名不同是正常的，只保证包完整、签名可读、有安装权限。
+     */
+    private fun checkForeignApk(facts: InstallFacts): InstallPrecondition {
+        if (!facts.apkExists || facts.apkSizeBytes <= 0L) {
+            return InstallPrecondition.Rejected(
+                InstallPrecondition.Code.APK_MISSING,
+                "安装包不存在或为空，请重新下载",
+            )
+        }
+        if (facts.incomingSignatureHex == null) {
+            return InstallPrecondition.Rejected(
+                InstallPrecondition.Code.SIGNATURE_UNREADABLE,
+                "无法读取安装包签名，已中止以防安装失败",
+            )
+        }
+        return permissionVerdict(facts.canRequestPackageInstalls, "校验通过，可安装")
+    }
+
+    private fun permissionVerdict(
+        canRequestPackageInstalls: Boolean,
+        allowedMessage: String,
+    ): InstallPrecondition =
+        if (canRequestPackageInstalls) {
+            InstallPrecondition.Allowed(allowedMessage)
+        } else {
+            InstallPrecondition.Rejected(
+                InstallPrecondition.Code.UNKNOWN_APPS_PERMISSION,
+                "需授予「允许安装未知应用」权限后才能安装",
+            )
+        }
 
     private fun normalize(hex: String): String = hex.lowercase().replace(":", "").replace(" ", "")
 }

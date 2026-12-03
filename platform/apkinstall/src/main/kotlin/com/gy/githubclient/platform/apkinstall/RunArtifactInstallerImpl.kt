@@ -35,12 +35,14 @@ class RunArtifactInstallerImpl(
 
             // token 只在挂起上下文里取一次，下载函数本身保持非挂起（走阻塞 IO + Dispatchers.IO）。
             val token = tokenProvider()
-            val downloadError = runCatching { download(zipUrl, zip, token) }.exceptionOrNull()
+            val downloadError =
+                runCatching { download(zipUrl, zip, token) }
+                    .getOrElse { it.message ?: "产物下载失败" }
             if (downloadError != null) {
                 zip.delete()
                 return@withContext ArtifactInstallResult.Failed(
                     ArtifactInstallResult.Failed.Code.DOWNLOAD_FAILED,
-                    downloadError.message ?: "产物下载失败",
+                    downloadError,
                 )
             }
 
@@ -72,12 +74,18 @@ class RunArtifactInstallerImpl(
             }
         }
 
-    /** HTTP 下载；GitHub 的 artifact 端点需要 Bearer，重定向到签名 URL 后不再需要。 */
+    /**
+     * HTTP 下载；GitHub 的 artifact 端点需要 Bearer，重定向到签名 URL 后不再需要。
+     *
+     * 返回**错误文案**而不是抛异常：HTTP 非 2xx、产物过大、产物为空、写盘失败
+     * 都是可预期的业务失败，调用方要原样展示给用户；真正的编程错误（如 URL 非法）
+     * 仍会以异常抛出，由上层 runCatching 兜住。
+     */
     private fun download(
         url: String,
         dest: File,
         token: String?,
-    ) {
+    ): String? {
         val part = File(dest.parentFile, "${dest.name}.part")
         part.delete()
         val connection =
@@ -92,18 +100,15 @@ class RunArtifactInstallerImpl(
             }
         try {
             val code = connection.responseCode
-            if (code !in 200..299) {
-                throw java.io.IOException("HTTP $code：产物可能已过期或没有权限")
-            }
+            if (code !in 200..299) return "HTTP $code：产物可能已过期或没有权限"
             val length = connection.contentLengthLong
-            if (length > MAX_ZIP_BYTES) {
-                throw java.io.IOException("产物过大（${length / 1024 / 1024} MB），已跳过")
-            }
+            if (length > MAX_ZIP_BYTES) return "产物过大（${length / 1024 / 1024} MB），已跳过"
             connection.inputStream.use { input ->
                 part.outputStream().use { output -> input.copyTo(output, DEFAULT_BUFFER_SIZE) }
             }
-            if (part.length() <= 0L) throw java.io.IOException("产物为空")
-            if (!part.renameTo(dest)) throw java.io.IOException("无法写入临时文件")
+            if (part.length() <= 0L) return "产物为空"
+            if (!part.renameTo(dest)) return "无法写入临时文件"
+            return null
         } finally {
             connection.disconnect()
             part.delete()

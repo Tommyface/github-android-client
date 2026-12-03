@@ -15,6 +15,7 @@ import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
 import com.gy.githubclient.feature.repo.domain.model.ForkItem
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.Milestone
@@ -27,6 +28,7 @@ import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.usecase.ForkRepositoryUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetCheckOverviewUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetIssueDetailUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetLanguagesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetReadmeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetRepositoryUseCase
@@ -99,6 +101,7 @@ class RepoViewModel(
     private val getStarHistory: GetStarHistoryUseCase,
     private val listIssues: ListIssuesUseCase,
     private val getIssueDetail: GetIssueDetailUseCase,
+    private val listPullFiles: ListPullFilesUseCase,
     private val getCheckOverview: GetCheckOverviewUseCase,
     private val getLanguages: GetLanguagesUseCase,
     private val listContributors: ListContributorsUseCase,
@@ -173,6 +176,14 @@ class RepoViewModel(
 
     private val _issueDetail = MutableStateFlow<IssueDetail?>(null)
     val issueDetail: StateFlow<IssueDetail?> = _issueDetail.asStateFlow()
+
+    /** 当前展开的 PR 变更文件（v0.20.0 M19）；非 PR 或未加载时为空。 */
+    private val _pullFiles = MutableStateFlow<List<PullFile>>(emptyList())
+    val pullFiles: StateFlow<List<PullFile>> = _pullFiles.asStateFlow()
+
+    /** diff 拉取失败（正文仍可用，故与 issueDetail 分开表达）。 */
+    private val _pullFilesError = MutableStateFlow(false)
+    val pullFilesError: StateFlow<Boolean> = _pullFilesError.asStateFlow()
 
     /** 语言构成（v0.16.0 P2-b）：按字节占比降序。 */
     private val _languages = MutableStateFlow<List<LanguageShare>>(emptyList())
@@ -338,7 +349,9 @@ class RepoViewModel(
     /** 展开某条 Issue / PR 的详情与评论时间线。 */
     fun openIssue(number: Int) {
         viewModelScope.launch {
-            _issueDetail.value =
+            // 切到另一条时先清空 diff，避免上一条 PR 的变更文件串到这一条。
+            _pullFiles.value = emptyList()
+            val detail =
                 when (val result = getIssueDetail(currentOwner, currentRepo, number)) {
                     is NetworkResult.Success -> result.data
                     is NetworkResult.Failure -> {
@@ -346,8 +359,37 @@ class RepoViewModel(
                         null
                     }
                 }
+            _issueDetail.value = detail
+            // 仅 PR 才有变更文件；对 Issue 调该端点会 404，所以必须先判类型。
+            if (detail?.isPullRequest == true) loadPullFiles(number)
         }
     }
+
+    /**
+     * 加载 PR 变更文件（v0.20.0 M19 PR diff）。
+     *
+     * 与正文解耦：diff 拉取失败不影响正文与评论的展示，只在界面上提示"变更文件加载失败"，
+     * 并把 [pullFilesError] 置位让 UI 给重试入口。
+     */
+    private suspend fun loadPullFiles(number: Int) {
+        when (val result = listPullFiles(currentOwner, currentRepo, number)) {
+            is NetworkResult.Success -> {
+                _pullFiles.value = result.data
+                _pullFilesError.value = false
+            }
+            is NetworkResult.Failure -> {
+                _pullFiles.value = emptyList()
+                _pullFilesError.value = true
+            }
+        }
+    }
+
+    /** 重试 PR 变更文件（UI 的重试按钮）。 */
+    fun retryPullFiles() {
+        val number = _issueDetail.value?.number ?: return
+        viewModelScope.launch { loadPullFiles(number) }
+    }
+
 
     /** 收起 Issue 详情。 */
     fun closeIssue() {

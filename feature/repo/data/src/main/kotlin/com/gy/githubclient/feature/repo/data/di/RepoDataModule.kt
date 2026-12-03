@@ -23,6 +23,7 @@ import com.gy.githubclient.feature.repo.domain.usecase.GetCheckOverviewUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetCommitDetailUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetFileContentUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetIssueDetailUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetLanguagesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetReadmeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetRepositoryUseCase
@@ -86,6 +87,7 @@ val repoDataModule =
         factory { GetStarHistoryUseCase(get<RepoRepository>()) }
         factory { ListIssuesUseCase(get<RepoRepository>()) }
         factory { GetIssueDetailUseCase(get<RepoRepository>()) }
+        factory { ListPullFilesUseCase(get<RepoRepository>()) }
         factory { ListBranchesUseCase(get<RepoRepository>()) }
         factory { ListContentsUseCase(get<RepoRepository>()) }
         factory { GetFileContentUseCase(get<RepoRepository>()) }

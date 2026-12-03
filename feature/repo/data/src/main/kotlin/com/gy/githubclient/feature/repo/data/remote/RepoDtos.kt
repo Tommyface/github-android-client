@@ -12,6 +12,7 @@ import com.gy.githubclient.feature.repo.domain.model.IssueComment
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LicenseInfo
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoOwner
 import com.gy.githubclient.feature.repo.domain.model.RepoPermission
@@ -210,6 +211,29 @@ fun IssueCommentDto.toDomain(): IssueComment =
         author = user?.login.orEmpty(),
         body = body.orEmpty(),
         createdAt = createdAt,
+    )
+
+/**
+ * GET /repos/{o}/{r}/pulls/{n}/files 单条（v0.20.0 M19 PR diff）。
+ *
+ * 注意 [patch] 对二进制文件与"仅改名"均为空 —— 这是官方行为，不是解析失败。
+ */
+@Serializable
+data class PullFileDto(
+    val filename: String = "",
+    val status: String = "modified",
+    val additions: Int = 0,
+    val deletions: Int = 0,
+    val patch: String? = null,
+)
+
+fun PullFileDto.toDomain(): PullFile =
+    PullFile(
+        filename = filename,
+        status = status,
+        additions = additions,
+        deletions = deletions,
+        patch = patch,
     )
 
 /**

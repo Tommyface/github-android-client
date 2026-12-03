@@ -18,6 +18,7 @@ import com.gy.githubclient.feature.repo.domain.model.FileEntry
 import com.gy.githubclient.feature.repo.domain.model.IssueComment
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.JobLog
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
@@ -195,6 +196,27 @@ class GitHubRepoApi(
             path = "/repos/$owner/$name/issues/$number",
             mapper = { response: HttpResponse ->
                 GitHubJson.decode(IssueDetailDto.serializer(), response.bodyAsText())
+            },
+        )
+
+    /**
+     * PR 变更文件（v0.20.0 M19）：GET /repos/{o}/{r}/pulls/{n}/files。
+     *
+     * 单页取 [ISSUES_PER_PAGE] 条。GitHub 该端点单 PR 最多约 3000 个文件、patch 有截断，
+     * 故不跟随 Link 分页（对 Review 场景首屏足够，逐页追加反而拖慢打开速度）。
+     * 对 Issue（非 PR）调用会返回 404，调用方必须先判 `isPullRequest`。
+     */
+    suspend fun listPullFiles(
+        owner: String,
+        name: String,
+        number: Int,
+    ): NetworkResult<List<PullFile>> =
+        client.request(
+            path = "/repos/$owner/$name/pulls/$number/files?per_page=$ISSUES_PER_PAGE",
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(ListSerializer(PullFileDto.serializer()), response.bodyAsText())
+                    .map { it.toDomain() }
             },
         )
 

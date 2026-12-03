@@ -158,6 +158,13 @@ class CommitDomainTest {
             ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.PullFile>> =
                 NetworkResult.Success(emptyList())
 
+            override suspend fun listRunArtifacts(
+                owner: String,
+                name: String,
+                runId: Long,
+            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RunArtifact>> =
+                NetworkResult.Success(emptyList())
+
             override suspend fun listContents(
                 owner: String,
                 name: String,

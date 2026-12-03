@@ -106,6 +106,30 @@ class InstallGuard(
                 )
         }
 
+    /**
+     * 校验一个**任意第三方 APK**（如 CI 构建产物）能否安装。
+     *
+     * 与 [check] 的区别：不比对包名 / 签名 / 版本——产物装的通常不是本 App，
+     * 包名不同是预期行为。只保证包完整、签名可读、有安装权限。
+     */
+    fun checkAny(apkPath: String): Result {
+        val apk = ApkInspector.inspectApk(context, apkPath)
+        val facts =
+            InstallFacts(
+                expectedPackageName = apk.packageName.orEmpty(),
+                incomingPackageName = apk.packageName,
+                apkExists = apk.exists,
+                apkSizeBytes = apk.sizeBytes,
+                // 第三方包没有可比的"已安装版本"：置空即跳过签名与降级比对。
+                installedSignatureHex = null,
+                incomingSignatureHex = apk.signatureHex,
+                installedVersionCode = 0L,
+                incomingVersionCode = apk.versionCode,
+                canRequestPackageInstalls = canRequestPackageInstalls(),
+            )
+        return toResult(InstallPreconditionChecker.check(facts, requireSamePackage = false))
+    }
+
     /** 是否已获得「安装未知应用」权限（Android 8.0+）。 */
     fun canRequestPackageInstalls(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

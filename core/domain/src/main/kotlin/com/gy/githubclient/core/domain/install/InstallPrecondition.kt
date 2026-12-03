@@ -72,7 +72,39 @@ data class InstallFacts(
  * 本对象只负责判定与给出文案，不执行安装。
  */
 object InstallPreconditionChecker {
-    fun check(facts: InstallFacts): InstallPrecondition {
+    /**
+     * @param requireSamePackage 是否按「覆盖本 App」的严格口径校验。
+     *   默认 true（自更新场景：包名、签名、降级都要卡）；
+     *   传 false 时用于**安装任意第三方 APK**（如 CI 构建产物）——此时没有"已安装的旧版本"
+     *   可比较，包名不同是正常的，只需保证包完整、签名可读、有安装权限。
+     */
+    fun check(
+        facts: InstallFacts,
+        requireSamePackage: Boolean = true,
+    ): InstallPrecondition {
+        // 第三方 APK：不比对包名 / 签名 / 版本，其余前置条件照旧。
+        if (!requireSamePackage) {
+            if (!facts.apkExists || facts.apkSizeBytes <= 0L) {
+                return InstallPrecondition.Rejected(
+                    InstallPrecondition.Code.APK_MISSING,
+                    "安装包不存在或为空，请重新下载",
+                )
+            }
+            if (facts.incomingSignatureHex == null) {
+                return InstallPrecondition.Rejected(
+                    InstallPrecondition.Code.SIGNATURE_UNREADABLE,
+                    "无法读取安装包签名，已中止以防安装失败",
+                )
+            }
+            return if (facts.canRequestPackageInstalls) {
+                InstallPrecondition.Allowed("校验通过，可安装")
+            } else {
+                InstallPrecondition.Rejected(
+                    InstallPrecondition.Code.UNKNOWN_APPS_PERMISSION,
+                    "需授予「允许安装未知应用」权限后才能安装",
+                )
+            }
+        }
         val expectedPackageName = facts.expectedPackageName
         val incomingPackageName = facts.incomingPackageName
         val installedSignatureHex = facts.installedSignatureHex

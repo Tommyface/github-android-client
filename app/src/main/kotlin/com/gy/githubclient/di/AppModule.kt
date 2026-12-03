@@ -8,9 +8,11 @@ package com.gy.githubclient.di
 import com.gy.githubclient.core.audit.di.auditModule
 import com.gy.githubclient.core.data.di.coreNetworkModule
 import com.gy.githubclient.core.data.di.translateModule
+import com.gy.githubclient.core.domain.download.RunArtifactInstaller
 import com.gy.githubclient.core.domain.translate.TranslationPreferences
 import com.gy.githubclient.core.domain.update.UpdateCoordinator
 import com.gy.githubclient.feature.auth.data.di.authDataModule
+import com.gy.githubclient.feature.auth.domain.repository.AuthRepository
 import com.gy.githubclient.feature.auth.presentation.di.authPresentationModule
 import com.gy.githubclient.feature.discover.data.di.discoverDataModule
 import com.gy.githubclient.feature.discover.presentation.di.discoverPresentationModule
@@ -26,6 +28,7 @@ import com.gy.githubclient.feature.search.data.di.searchDataModule
 import com.gy.githubclient.feature.search.presentation.di.searchPresentationModule
 import com.gy.githubclient.feature.starred.data.di.starredDataModule
 import com.gy.githubclient.feature.starred.presentation.di.starredPresentationModule
+import com.gy.githubclient.platform.apkinstall.RunArtifactInstallerImpl
 import com.gy.githubclient.settings.AppSettingsStore
 import com.gy.githubclient.settings.AppTranslationPreferences
 import com.gy.githubclient.update.UpdateCandidateSourceImpl
@@ -59,6 +62,16 @@ val appModules =
         auditModule,
         // 外观设置（主题模式 / 代码字号）：单例，供 MainActivity 与设置页共享
         module { single { AppSettingsStore(androidContext()) } },
+        // CI 产物安装（M20）：下载 artifact zip → 解出 APK → 拉起系统安装器。
+        // token 每次现取（不缓存），退出登录后立即失效。
+        module {
+            single<RunArtifactInstaller> {
+                RunArtifactInstallerImpl(
+                    context = androidContext(),
+                    tokenProvider = { get<AuthRepository>().getPrimaryToken() },
+                )
+            }
+        },
         // 离线翻译目标语言偏好：桥接 AppSettingsStore 与 core:domain 接口
         module { single<TranslationPreferences> { AppTranslationPreferences(get()) } },
         // 离线翻译引擎（ML Kit on-device，core:data）

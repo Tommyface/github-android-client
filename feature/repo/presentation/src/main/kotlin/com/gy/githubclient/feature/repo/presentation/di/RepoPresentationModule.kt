@@ -46,7 +46,7 @@ val repoPresentationModule =
         }
         viewModel { FileBrowserViewModel(get(), get(), get(), get()) }
         viewModel { CommitViewModel(get(), get()) }
-        viewModel { ActionsViewModel(get()) }
+        viewModel { ActionsViewModel(get(), get(), get()) }
         viewModel { RunLogViewModel(get(), get()) }
         // P-205：仓库写操作界面（设置 / 删除 / 创建 / 上传）
         viewModel { RepoSettingsViewModel(get(), get(), get()) }

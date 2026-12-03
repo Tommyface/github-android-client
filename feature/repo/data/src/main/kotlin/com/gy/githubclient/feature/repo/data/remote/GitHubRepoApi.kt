@@ -508,40 +508,42 @@ class GitHubRepoApi(
         owner: String,
         name: String,
     ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
-        client.requestAllPages(
-            path = "/repos/$owner/$name/stargazers?per_page=$USERS_PER_PAGE",
-            maxPages = 1,
-            mapper = { response: HttpResponse ->
-                GitHubJson
-                    .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
-                    .map { it.toDomain() }
-            },
-        ).let { result ->
-            when (result) {
-                is NetworkResult.Success -> NetworkResult.Success(result.data.items)
-                is NetworkResult.Failure -> result
+        client
+            .requestAllPages(
+                path = "/repos/$owner/$name/stargazers?per_page=$USERS_PER_PAGE",
+                maxPages = 1,
+                mapper = { response: HttpResponse ->
+                    GitHubJson
+                        .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
+                        .map { it.toDomain() }
+                },
+            ).let { result ->
+                when (result) {
+                    is NetworkResult.Success -> NetworkResult.Success(result.data.items)
+                    is NetworkResult.Failure -> result
+                }
             }
-        }
 
     /** Watch 的人（M21）：GET /repos/{o}/{r}/subscribers（不是 /watchers，见仓储层注释）。 */
     suspend fun listWatchers(
         owner: String,
         name: String,
     ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
-        client.requestAllPages(
-            path = "/repos/$owner/$name/subscribers?per_page=$USERS_PER_PAGE",
-            maxPages = 1,
-            mapper = { response: HttpResponse ->
-                GitHubJson
-                    .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
-                    .map { it.toDomain() }
-            },
-        ).let { result ->
-            when (result) {
-                is NetworkResult.Success -> NetworkResult.Success(result.data.items)
-                is NetworkResult.Failure -> result
+        client
+            .requestAllPages(
+                path = "/repos/$owner/$name/subscribers?per_page=$USERS_PER_PAGE",
+                maxPages = 1,
+                mapper = { response: HttpResponse ->
+                    GitHubJson
+                        .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
+                        .map { it.toDomain() }
+                },
+            ).let { result ->
+                when (result) {
+                    is NetworkResult.Success -> NetworkResult.Success(result.data.items)
+                    is NetworkResult.Failure -> result
+                }
             }
-        }
 
     /** combined commit status（v0.13.0 A2）：GET /repos/{o}/{r}/commits/{sha}/status。 */
     suspend fun getCombinedStatus(

@@ -25,10 +25,10 @@ import com.gy.githubclient.feature.profile.presentation.GistScreen
 import com.gy.githubclient.feature.profile.presentation.OrgScreen
 import com.gy.githubclient.feature.profile.presentation.ProfileScreen
 import com.gy.githubclient.feature.repo.presentation.ActionsScreen
-import com.gy.githubclient.feature.repo.presentation.RepoCommunityScreen
 import com.gy.githubclient.feature.repo.presentation.CommitScreen
 import com.gy.githubclient.feature.repo.presentation.CreateRepositoryScreen
 import com.gy.githubclient.feature.repo.presentation.FileBrowserScreen
+import com.gy.githubclient.feature.repo.presentation.RepoCommunityScreen
 import com.gy.githubclient.feature.repo.presentation.RepoDetailScreen
 import com.gy.githubclient.feature.repo.presentation.RepoListScreen
 import com.gy.githubclient.feature.repo.presentation.RepoSettingsScreen

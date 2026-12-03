@@ -23,7 +23,6 @@ import com.gy.githubclient.feature.repo.domain.usecase.GetCheckOverviewUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetCommitDetailUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetFileContentUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetIssueDetailUseCase
-import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetLanguagesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetReadmeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetRepositoryUseCase
@@ -40,6 +39,7 @@ import com.gy.githubclient.feature.repo.domain.usecase.ListForksUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListIssuesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListLabelsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListMilestonesUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListRunJobsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListWorkflowRunsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.MergePullRequestUseCase

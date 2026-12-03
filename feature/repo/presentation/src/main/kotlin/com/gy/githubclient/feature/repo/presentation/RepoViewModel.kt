@@ -15,10 +15,10 @@ import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
 import com.gy.githubclient.feature.repo.domain.model.ForkItem
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
-import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.Milestone
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.RepoLabel
@@ -28,7 +28,6 @@ import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.usecase.ForkRepositoryUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetCheckOverviewUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetIssueDetailUseCase
-import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetLanguagesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetReadmeUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.GetRepositoryUseCase
@@ -39,6 +38,7 @@ import com.gy.githubclient.feature.repo.domain.usecase.ListForksUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListIssuesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListLabelsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListMilestonesUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ObserveRepositoriesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.RefreshRepositoriesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.SetStarredUseCase
@@ -389,7 +389,6 @@ class RepoViewModel(
         val number = _issueDetail.value?.number ?: return
         viewModelScope.launch { loadPullFiles(number) }
     }
-
 
     /** 收起 Issue 详情。 */
     fun closeIssue() {

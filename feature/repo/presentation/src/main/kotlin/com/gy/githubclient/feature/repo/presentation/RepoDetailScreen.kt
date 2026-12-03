@@ -67,11 +67,11 @@ import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
 import com.gy.githubclient.feature.repo.domain.model.ForkItem
 import com.gy.githubclient.feature.repo.domain.model.IssueDetail
-import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.MergeMethod
 import com.gy.githubclient.feature.repo.domain.model.Milestone
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.RepoLabel
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
@@ -950,8 +950,12 @@ private fun PullFilesBlock(
 }
 
 /** diff 增行 / 删行配色：用低饱和绿红，深色主题下也不刺眼。 */
-private val PullAddColor = androidx.compose.ui.graphics.Color(0xFF2E7D32)
-private val PullDelColor = androidx.compose.ui.graphics.Color(0xFFC62828)
+private val PullAddColor =
+    androidx.compose.ui.graphics
+        .Color(0xFF2E7D32)
+private val PullDelColor =
+    androidx.compose.ui.graphics
+        .Color(0xFFC62828)
 
 /** 单文件 patch 首屏最多显示的行数。 */
 private const val PULL_PATCH_PREVIEW_LINES = 120

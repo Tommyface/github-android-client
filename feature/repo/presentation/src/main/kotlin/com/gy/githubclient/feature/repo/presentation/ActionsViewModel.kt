@@ -33,9 +33,31 @@ data class ActionsUiState(
     val artifactsLoading: Boolean = false,
     /** 正在下载安装的产物 id；同一时刻只允许一个，避免并发解压覆盖同名文件。 */
     val installingArtifactId: Long? = null,
-    /** 产物链路的可读提示（失败原因 / 已拉起安装器）。 */
-    val artifactNotice: String? = null,
+    /** 产物链路的提示（失败 / 过期 / 已拉起安装器）；文案由 UI 层用 stringResource 渲染。 */
+    val artifactNotice: ArtifactNotice? = null,
 )
+
+/**
+ * 产物链路的提示类型（M20）。
+ *
+ * 这里只表达「发生了什么」，不持有可读文案——文案集中在 strings.xml，
+ * ViewModel 里出现中文字面量会让 UI 债务棘轮（tools/ui_audit.py）超标。
+ */
+sealed interface ArtifactNotice {
+    /** 产物列表拉取失败（可重试）。 */
+    data object LoadFailed : ArtifactNotice
+
+    /** 该产物已过期，GitHub 侧已清理。 */
+    data object Expired : ArtifactNotice
+
+    /** 已成功拉起系统安装器。 */
+    data object Launched : ArtifactNotice
+
+    /** 安装链路自身给出的可读失败文案（来自 core:domain 的 ArtifactInstallResult.Failed）。 */
+    data class Failed(
+        val message: String,
+    ) : ArtifactNotice
+}
 
 /** Actions workflow run 只读 ViewModel（v0.14.0 A3）。 */
 class ActionsViewModel(
@@ -126,7 +148,7 @@ class ActionsViewModel(
                     _uiState.value =
                         _uiState.value.copy(
                             artifactsLoading = false,
-                            artifactNotice = "产物列表加载失败",
+                            artifactNotice = ArtifactNotice.LoadFailed,
                         )
             }
         }
@@ -147,7 +169,7 @@ class ActionsViewModel(
     /** 下载并安装某个产物；过期条目直接拒绝，不发请求。 */
     fun installArtifact(artifact: RunArtifact) {
         if (artifact.expired) {
-            _uiState.value = _uiState.value.copy(artifactNotice = "该产物已过期，GitHub 已清理")
+            _uiState.value = _uiState.value.copy(artifactNotice = ArtifactNotice.Expired)
             return
         }
         if (_uiState.value.installingArtifactId != null) return
@@ -159,8 +181,8 @@ class ActionsViewModel(
                     installingArtifactId = null,
                     artifactNotice =
                         when (result) {
-                            is ArtifactInstallResult.Launched -> "已打开系统安装器"
-                            is ArtifactInstallResult.Failed -> result.message
+                            is ArtifactInstallResult.Launched -> ArtifactNotice.Launched
+                            is ArtifactInstallResult.Failed -> ArtifactNotice.Failed(result.message)
                         },
                 )
         }

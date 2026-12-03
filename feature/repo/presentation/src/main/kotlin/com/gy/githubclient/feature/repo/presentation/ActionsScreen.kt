@@ -194,7 +194,7 @@ private fun ArtifactsDialog(
     artifacts: List<RunArtifact>,
     loading: Boolean,
     installingId: Long?,
-    notice: String?,
+    notice: ArtifactNotice?,
     onInstall: (RunArtifact) -> Unit,
     onDismissNotice: () -> Unit,
     onDismiss: () -> Unit,
@@ -225,9 +225,19 @@ private fun ArtifactsDialog(
                         }
                 }
                 notice?.let {
+                    val noticeText =
+                        when (it) {
+                            ArtifactNotice.LoadFailed ->
+                                stringResource(R.string.actions_artifact_notice_load_failed)
+                            ArtifactNotice.Expired ->
+                                stringResource(R.string.actions_artifact_notice_expired)
+                            ArtifactNotice.Launched ->
+                                stringResource(R.string.actions_artifact_notice_launched)
+                            is ArtifactNotice.Failed -> it.message
+                        }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        it,
+                        noticeText,
                         style = MaterialTheme.typography.labelSmall,
                         color = frost.danger,
                         modifier = Modifier.clickable(onClick = onDismissNotice),

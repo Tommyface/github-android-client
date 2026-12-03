@@ -109,6 +109,9 @@
     <string name="actions_artifact_install">下载并安装</string>
     <string name="actions_artifact_installing">下载中…</string>
     <string name="actions_artifact_expired"> · 已过期，GitHub 已清理</string>
+    <string name="actions_artifact_notice_load_failed">产物列表加载失败</string>
+    <string name="actions_artifact_notice_expired">该产物已过期，GitHub 已清理</string>
+    <string name="actions_artifact_notice_launched">已打开系统安装器</string>
     <string name="actions_view_log_desc">查看第 %1$d 次运行 %2$s 的日志</string>
     <string name="actions_log_title">运行 #%1$d 日志</string>
     <string name="actions_log_jobs_load_failed">作业列表加载失败：%1$s</string>

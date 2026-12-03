@@ -109,9 +109,10 @@ class MainActivity : ComponentActivity() {
                                     // 自更新通知点击直达「检查更新」页（应用内下载闭环）。
                                     startDestination =
                                         if (intent.getBooleanExtra(EXTRA_OPEN_UPDATE_CHECK, false)) {
+                                            // 更新通知的直达优先级最高：它带着明确的用户意图。
                                             Route.UpdateCheck.path
                                         } else {
-                                            Route.Home.path
+                                            settings.startTab.path
                                         },
                                     startLink = pendingLink,
                                     onLinkConsumed = { pendingLink = null },

@@ -318,4 +318,16 @@
     <string name="issue_translate_error_undetected">无法识别正文语言，本次未翻译，正文保持原文。</string>
     <string name="issue_translate_error_same">正文已是目标语言，无需翻译。</string>
     <string name="issue_translate_error_failed">翻译失败，正文保持原文，可稍后重试。</string>
+    <!-- M21：仓库社区页（标签 / Star 者 / Watch 者） -->
+    <string name="repo_community_entry">🏷 标签 · 👥 关注者</string>
+    <string name="repo_community_title">标签与关注者</string>
+    <string name="repo_community_back">返回</string>
+    <string name="repo_community_tab_tags">标签</string>
+    <string name="repo_community_tab_stargazers">Star 的人</string>
+    <string name="repo_community_tab_watchers">Watch 的人</string>
+    <string name="repo_community_empty_tags">这个仓库还没有 tag</string>
+    <string name="repo_community_empty_users">还没有人</string>
+    <string name="repo_community_error">加载失败</string>
+    <string name="repo_community_retry">重试</string>
+    <string name="repo_community_page_hint">仅显示最近 100 位（GitHub 单页上限）</string>
 </resources>

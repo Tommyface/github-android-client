@@ -309,6 +309,29 @@ interface RepoRepository {
         name: String,
     ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>>
 
+    /** Tag 列表（M21）：GET /tags，只读。 */
+    suspend fun listTags(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoTag>>
+
+    /** Star 过的人（M21）：GET /stargazers，只读。 */
+    suspend fun listStargazers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>>
+
+    /**
+     * Watch 的人（M21）：GET /subscribers，只读。
+     *
+     * 注意不是 `/watchers`——那个端点是 `/subscribers` 的历史别名，语义上是同一批人；
+     * 而仓库对象里的 `watchers_count` 其实等于 star 数（GitHub 的命名遗留），不能拿来当人数。
+     */
+    suspend fun listWatchers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>>
+
     /** 清空本地仓库缓存（登出时调用，防止串号）。 */
     suspend fun clearCache()
 }

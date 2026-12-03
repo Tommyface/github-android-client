@@ -484,6 +484,65 @@ class GitHubRepoApi(
             },
         )
 
+    /** Tag 列表（M21）：GET /repos/{o}/{r}/tags。 */
+    suspend fun listTags(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoTag>> =
+        client.request(
+            path = "/repos/$owner/$name/tags?per_page=$TAGS_PER_PAGE",
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(ListSerializer(TagDto.serializer()), response.bodyAsText())
+                    .map { it.toDomain() }
+            },
+        )
+
+    /**
+     * Star 过的人（M21）：GET /repos/{o}/{r}/stargazers。
+     *
+     * 只取第一页：这个列表在热门仓库上动辄几万条，逐页拉完既慢又没意义；
+     * 页面上明确写"仅显示最近 N 位"，不伪装成全量。
+     */
+    suspend fun listStargazers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
+        client.requestAllPages(
+            path = "/repos/$owner/$name/stargazers?per_page=$USERS_PER_PAGE",
+            maxPages = 1,
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
+                    .map { it.toDomain() }
+            },
+        ).let { result ->
+            when (result) {
+                is NetworkResult.Success -> NetworkResult.Success(result.data.items)
+                is NetworkResult.Failure -> result
+            }
+        }
+
+    /** Watch 的人（M21）：GET /repos/{o}/{r}/subscribers（不是 /watchers，见仓储层注释）。 */
+    suspend fun listWatchers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
+        client.requestAllPages(
+            path = "/repos/$owner/$name/subscribers?per_page=$USERS_PER_PAGE",
+            maxPages = 1,
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(ListSerializer(RepoUserDto.serializer()), response.bodyAsText())
+                    .map { it.toDomain() }
+            },
+        ).let { result ->
+            when (result) {
+                is NetworkResult.Success -> NetworkResult.Success(result.data.items)
+                is NetworkResult.Failure -> result
+            }
+        }
+
     /** combined commit status（v0.13.0 A2）：GET /repos/{o}/{r}/commits/{sha}/status。 */
     suspend fun getCombinedStatus(
         owner: String,
@@ -552,5 +611,9 @@ class GitHubRepoApi(
         const val LABELS_PER_PAGE = 100
         const val MILESTONES_PER_PAGE = 100
         const val FORKS_PER_PAGE = 100
+        const val TAGS_PER_PAGE = 100
+
+        /** stargazers / subscribers 的每页条数（GitHub 对这两个端点单页上限 100）。 */
+        const val USERS_PER_PAGE = 100
     }
 }

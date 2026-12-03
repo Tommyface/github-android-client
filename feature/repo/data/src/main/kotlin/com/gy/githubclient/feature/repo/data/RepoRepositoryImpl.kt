@@ -399,6 +399,21 @@ class RepoRepositoryImpl(
         name: String,
     ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> = api.listForks(owner, name)
 
+    override suspend fun listTags(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoTag>> = api.listTags(owner, name)
+
+    override suspend fun listStargazers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> = api.listStargazers(owner, name)
+
+    override suspend fun listWatchers(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> = api.listWatchers(owner, name)
+
     override suspend fun clearCache() {
         dao.clearAll()
         dao.clearAllMeta()

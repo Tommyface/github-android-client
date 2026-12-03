@@ -318,3 +318,36 @@ class ClearRepoCacheUseCase(
 ) {
     suspend operator fun invoke() = repository.clearCache()
 }
+
+/** Tag 列表（M21，只读）。 */
+class ListTagsUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoTag>> =
+        repository.listTags(owner, name)
+}
+
+/** Star 过的人（M21，只读）。 */
+class ListStargazersUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
+        repository.listStargazers(owner, name)
+}
+
+/** Watch 的人（M21，只读）。 */
+class ListWatchersUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> =
+        repository.listWatchers(owner, name)
+}

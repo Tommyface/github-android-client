@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
 
 class AndroidApplicationConventionPlugin : Plugin<Project> {
@@ -11,6 +12,15 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
             pluginManager.apply("gy.compose")
             pluginManager.apply("gy.quality")
+
+            // 与 AndroidLibraryConventionPlugin 同口径：允许用环境变量换 Robolectric 依赖源。
+            System.getenv("ROBOLECTRIC_REPO_URL")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { url ->
+                    tasks.withType(Test::class.java).configureEach {
+                        systemProperty("robolectric.dependency.repo.url", url)
+                    }
+                }
 
             extensions.configure(org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension::class.java) {
                 compilerOptions {

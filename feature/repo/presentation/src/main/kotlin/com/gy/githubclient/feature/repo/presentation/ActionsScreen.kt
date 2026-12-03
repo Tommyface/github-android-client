@@ -167,11 +167,14 @@ fun ActionsScreen(
         // 产物面板（M20）：列表 + 一键下载解压安装。
         uiState.artifactsRunNumber?.let { runNumber ->
             ArtifactsDialog(
-                runNumber = runNumber,
-                artifacts = uiState.artifacts,
-                loading = uiState.artifactsLoading,
-                installingId = uiState.installingArtifactId,
-                notice = uiState.artifactNotice,
+                model =
+                    ArtifactsPanelModel(
+                        runNumber = runNumber,
+                        artifacts = uiState.artifacts,
+                        loading = uiState.artifactsLoading,
+                        installingId = uiState.installingArtifactId,
+                        notice = uiState.artifactNotice,
+                    ),
                 onInstall = viewModel::installArtifact,
                 onDismissNotice = viewModel::consumeArtifactNotice,
                 onDismiss = viewModel::dismissArtifacts,
@@ -179,6 +182,22 @@ fun ActionsScreen(
         }
     }
 }
+
+/**
+ * 产物面板的只读快照（M20）。
+ *
+ * 参数收成一个对象不是为了少写几个关键字：`ArtifactsDialog` 原本 8 个参数，
+ * 超过 detekt 的 6 个阈值，也很难一眼看出哪几个是一起变的。
+ * 回调单独留在函数签名上——放进 data class 会让每次重组都生成"新状态"，
+ * 破坏 Compose 的相等性判断。
+ */
+private data class ArtifactsPanelModel(
+    val runNumber: Int,
+    val artifacts: List<RunArtifact>,
+    val loading: Boolean,
+    val installingId: Long?,
+    val notice: ArtifactNotice?,
+)
 
 /**
  * 产物面板（M20）。
@@ -190,11 +209,7 @@ fun ActionsScreen(
  */
 @Composable
 private fun ArtifactsDialog(
-    runNumber: Int,
-    artifacts: List<RunArtifact>,
-    loading: Boolean,
-    installingId: Long?,
-    notice: ArtifactNotice?,
+    model: ArtifactsPanelModel,
     onInstall: (RunArtifact) -> Unit,
     onDismissNotice: () -> Unit,
     onDismiss: () -> Unit,
@@ -202,12 +217,12 @@ private fun ArtifactsDialog(
     val frost = LocalFrostColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.actions_artifacts_title, runNumber)) },
+        title = { Text(stringResource(R.string.actions_artifacts_title, model.runNumber)) },
         text = {
             Column {
                 when {
-                    loading -> CircularProgressIndicator(modifier = Modifier.height(24.dp))
-                    artifacts.isEmpty() ->
+                    model.loading -> CircularProgressIndicator(modifier = Modifier.height(24.dp))
+                    model.artifacts.isEmpty() ->
                         Text(
                             stringResource(R.string.actions_artifacts_empty),
                             style = MaterialTheme.typography.bodySmall,
@@ -215,16 +230,16 @@ private fun ArtifactsDialog(
                         )
 
                     else ->
-                        artifacts.forEach { artifact ->
+                        model.artifacts.forEach { artifact ->
                             ArtifactRow(
                                 artifact = artifact,
-                                installing = installingId == artifact.id,
-                                anyInstalling = installingId != null,
+                                installing = model.installingId == artifact.id,
+                                anyInstalling = model.installingId != null,
                                 onInstall = onInstall,
                             )
                         }
                 }
-                notice?.let {
+                model.notice?.let {
                     val noticeText =
                         when (it) {
                             ArtifactNotice.LoadFailed ->

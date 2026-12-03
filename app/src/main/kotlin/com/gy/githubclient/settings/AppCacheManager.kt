@@ -10,6 +10,7 @@ import coil.imageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 /**
  * 应用缓存管理（M22）：统计与清理「可安全删除的临时数据」。
@@ -53,13 +54,18 @@ class AppCacheManager(
     private fun sizeOf(dirs: List<File>): Long = dirs.sumOf { dir -> dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
     companion object {
-        /** 把字节数格式化成人类可读（1 位小数）；小于 1 KB 显示 "0 KB" 而不是 "0.0 B"。 */
+        /**
+         * 把字节数格式化成人类可读；小于 1 KB 显示 "0 KB" 而不是 "0.0 B"。
+         *
+         * 固定 [Locale.US]：这里只输出数字和小数点，用默认 locale 会在部分语言下
+         * 变成 "1,5 MB"，与 App 内其他数字的写法不一致，也让断言变得依赖运行环境。
+         */
         fun formatSize(bytes: Long): String =
             when {
                 bytes < 1024 -> "0 KB"
-                bytes < 1024 * 1024 -> String.format("%.0f KB", bytes / 1024.0)
-                bytes < 1024L * 1024 * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024))
-                else -> String.format("%.2f GB", bytes / (1024.0 * 1024 * 1024))
+                bytes < 1024 * 1024 -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
+                bytes < 1024L * 1024 * 1024 -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
+                else -> String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024 * 1024))
             }
     }
 }

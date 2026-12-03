@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -239,88 +240,15 @@ fun SettingsScreen(
             AccountManagerSection(onAddAccount = onAddAccount)
         }
 
-        FrostCard {
-            SectionTitle(stringResource(R.string.settings_section_cache))
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(
-                    text =
-                        if (system.cacheLoading) {
-                            stringResource(R.string.settings_cache_calculating)
-                        } else {
-                            stringResource(R.string.settings_cache_size, system.cacheText)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = frost.textSecondary,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedButton(
-                    onClick = { systemViewModel.clearCache() },
-                    enabled = !system.cacheLoading && system.cacheBytes > 0L,
-                ) {
-                    Text(stringResource(R.string.settings_cache_clear))
-                }
-            }
-            Text(
-                stringResource(R.string.settings_cache_scope),
-                style = MaterialTheme.typography.labelSmall,
-                color = frost.textTertiary,
-            )
-            system.clearedBytes?.let { cleared ->
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.settings_cache_cleared, AppCacheManager.formatSize(cleared)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = frost.primaryInk,
-                )
-            }
-        }
+        CacheCard(
+            system = system,
+            onClear = { systemViewModel.clearCache() },
+        )
 
-        FrostCard {
-            SectionTitle(stringResource(R.string.settings_section_rate_limit))
-            Spacer(Modifier.height(4.dp))
-            when {
-                system.rateLimitLoading ->
-                    CircularProgressIndicator(modifier = Modifier.height(20.dp))
-
-                system.rateLimitError ->
-                    Text(
-                        stringResource(R.string.settings_rate_limit_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = frost.danger,
-                    )
-
-                system.rateLimit == null ->
-                    Text(
-                        stringResource(R.string.settings_rate_limit_idle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = frost.textTertiary,
-                    )
-
-                else -> {
-                    val info = system.rateLimit
-                    if (info != null) {
-                        RateLimitBody(info)
-                    }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            OutlinedButton(
-                onClick = { systemViewModel.refreshRateLimit() },
-                enabled = !system.rateLimitLoading,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    stringResource(
-                        if (system.rateLimit == null) {
-                            R.string.settings_rate_limit_query
-                        } else {
-                            R.string.settings_rate_limit_refresh
-                        },
-                    ),
-                )
-            }
-        }
+        RateLimitCard(
+            system = system,
+            onQuery = { systemViewModel.refreshRateLimit() },
+        )
 
         Text(
             text =
@@ -333,6 +261,102 @@ fun SettingsScreen(
             color = frost.textTertiary,
         )
         Spacer(Modifier.height(4.dp))
+    }
+}
+
+/**
+ * 缓存卡（M22）：占用体积 + 清空。
+ *
+ * 抽成独立 Composable 而不是留在 SettingsScreen 里：
+ * 后者已经是一个很长的滚动页，每加一个分区就多几个分支，
+ * detekt 的循环复杂度直接压到阈值（16 > 15）。
+ */
+@Composable
+private fun CacheCard(
+    system: SettingsSystemUiState,
+    onClear: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    FrostCard {
+        SectionTitle(stringResource(R.string.settings_section_cache))
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text =
+                    if (system.cacheLoading) {
+                        stringResource(R.string.settings_cache_calculating)
+                    } else {
+                        stringResource(R.string.settings_cache_size, system.cacheText)
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = frost.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(
+                onClick = onClear,
+                enabled = !system.cacheLoading && system.cacheBytes > 0L,
+            ) {
+                Text(stringResource(R.string.settings_cache_clear))
+            }
+        }
+        Text(
+            stringResource(R.string.settings_cache_scope),
+            style = MaterialTheme.typography.labelSmall,
+            color = frost.textTertiary,
+        )
+        system.clearedBytes?.let { cleared ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.settings_cache_cleared, AppCacheManager.formatSize(cleared)),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.primaryInk,
+            )
+        }
+    }
+}
+
+/** 配额卡（M22）：未查询 / 加载中 / 失败 / 有数据四态。 */
+@Composable
+private fun RateLimitCard(
+    system: SettingsSystemUiState,
+    onQuery: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    FrostCard {
+        SectionTitle(stringResource(R.string.settings_section_rate_limit))
+        Spacer(Modifier.height(4.dp))
+        when {
+            system.rateLimitLoading -> CircularProgressIndicator(modifier = Modifier.height(20.dp))
+            system.rateLimitError ->
+                Text(
+                    stringResource(R.string.settings_rate_limit_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.danger,
+                )
+            system.rateLimit == null ->
+                Text(
+                    stringResource(R.string.settings_rate_limit_idle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textTertiary,
+                )
+            else -> system.rateLimit?.let { RateLimitBody(it) }
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = onQuery,
+            enabled = !system.rateLimitLoading,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(
+                    if (system.rateLimit == null) {
+                        R.string.settings_rate_limit_query
+                    } else {
+                        R.string.settings_rate_limit_refresh
+                    },
+                ),
+            )
+        }
     }
 }
 

@@ -315,6 +315,28 @@ class GitHubRepoApi(
         )
 
     /**
+     * 一次运行的全部产物（M20）：GET /repos/{o}/{r}/actions/runs/{run_id}/artifacts。
+     *
+     * 单页取 [ISSUES_PER_PAGE] 条：一个 run 的产物通常个位数。
+     * [com.gy.githubclient.feature.repo.domain.model.RunArtifact.expired] 为真的条目
+     * 下载地址已失效，界面需禁用下载。
+     */
+    suspend fun listRunArtifacts(
+        owner: String,
+        name: String,
+        runId: Long,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RunArtifact>> =
+        client.request(
+            path = "/repos/$owner/$name/actions/runs/$runId/artifacts?per_page=$ISSUES_PER_PAGE",
+            mapper = { response: HttpResponse ->
+                GitHubJson
+                    .decode(RunArtifactsResponseDto.serializer(), response.bodyAsText())
+                    .artifacts
+                    .map { it.toDomain() }
+            },
+        )
+
+    /**
      * 某 run 的 job 列表（v0.14.0 A5）：GET /repos/{o}/{r}/actions/runs/{run_id}/jobs?page=&per_page=。
      * 日志读取的前置步骤：先列 jobs，再逐 job 取纯文本日志。
      */

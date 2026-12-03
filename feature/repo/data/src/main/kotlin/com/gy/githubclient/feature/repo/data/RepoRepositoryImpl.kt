@@ -33,6 +33,7 @@ import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
+import com.gy.githubclient.feature.repo.domain.model.RunArtifact
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
 import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
@@ -277,6 +278,12 @@ class RepoRepositoryImpl(
                 NetworkResult.Success(detailResult.data.toDomainDto(comments))
             }
         }
+
+    override suspend fun listRunArtifacts(
+        owner: String,
+        name: String,
+        runId: Long,
+    ): NetworkResult<List<RunArtifact>> = api.listRunArtifacts(owner, name, runId)
 
     override suspend fun listPullFiles(
         owner: String,

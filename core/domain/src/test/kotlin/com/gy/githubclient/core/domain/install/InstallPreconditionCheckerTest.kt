@@ -99,4 +99,47 @@ class InstallPreconditionCheckerTest {
         val result = check(Case(installedSig = null, incomingSig = "BB"))
         assertTrue(result is InstallPrecondition.Allowed)
     }
+
+    // ── M20：安装第三方 APK（CI 产物）走宽松口径 ──────────────────────
+
+    private fun checkForeign(case: Case): InstallPrecondition =
+        InstallPreconditionChecker.check(
+            InstallFacts(
+                expectedPackageName = "com.gy.githubclient",
+                incomingPackageName = case.incomingPackage,
+                apkExists = case.apkExists,
+                apkSizeBytes = case.apkSize,
+                installedSignatureHex = case.installedSig,
+                incomingSignatureHex = case.incomingSig,
+                installedVersionCode = case.installedCode,
+                incomingVersionCode = case.incomingCode,
+                canRequestPackageInstalls = case.canInstall,
+            ),
+            requireSamePackage = false,
+        )
+
+    @Test
+    fun `第三方 APK 包名不同也应放行`() {
+        // 产物装的通常不是本 App，包名不一致是预期行为，不能按"覆盖安装"拒绝。
+        val verdict = checkForeign(Case(incomingPackage = "com.example.other", incomingSig = "BB", installedSig = "AA"))
+        assertTrue(verdict is InstallPrecondition.Allowed)
+    }
+
+    @Test
+    fun `第三方 APK 版本号更低也应放行`() {
+        val verdict = checkForeign(Case(incomingCode = 1L, installedCode = 99L))
+        assertTrue(verdict is InstallPrecondition.Allowed)
+    }
+
+    @Test
+    fun `第三方 APK 缺失仍要拒绝`() {
+        val verdict = checkForeign(Case(apkExists = false))
+        assertEquals(InstallPrecondition.Code.APK_MISSING, (verdict as InstallPrecondition.Rejected).code)
+    }
+
+    @Test
+    fun `第三方 APK 缺安装权限仍要拒绝`() {
+        val verdict = checkForeign(Case(canInstall = false))
+        assertEquals(InstallPrecondition.Code.UNKNOWN_APPS_PERMISSION, (verdict as InstallPrecondition.Rejected).code)
+    }
 }

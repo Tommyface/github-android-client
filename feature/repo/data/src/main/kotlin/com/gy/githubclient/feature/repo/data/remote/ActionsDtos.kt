@@ -89,3 +89,28 @@ fun WorkflowJobsResponseDto.toJobPage(perPage: Int): WorkflowJobPage =
         jobs = jobs.map { it.toDomain() },
         hasMore = jobs.size >= perPage,
     )
+
+/** GET /repos/{o}/{r}/actions/runs/{run_id}/artifacts 响应包装（M20）。 */
+@Serializable
+data class RunArtifactsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    val artifacts: List<RunArtifactDto> = emptyList(),
+)
+
+@Serializable
+data class RunArtifactDto(
+    val id: Long = 0L,
+    val name: String = "",
+    @SerialName("size_in_bytes") val sizeInBytes: Long = 0L,
+    val expired: Boolean = false,
+    @SerialName("archive_download_url") val archiveDownloadUrl: String = "",
+) {
+    fun toDomain() =
+        com.gy.githubclient.feature.repo.domain.model.RunArtifact(
+            id = id,
+            name = name,
+            sizeInBytes = sizeInBytes,
+            expired = expired,
+            archiveDownloadUrl = archiveDownloadUrl,
+        )
+}

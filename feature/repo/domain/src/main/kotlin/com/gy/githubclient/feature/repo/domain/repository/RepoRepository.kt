@@ -28,6 +28,7 @@ import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.RepoTree
 import com.gy.githubclient.feature.repo.domain.model.Repository
+import com.gy.githubclient.feature.repo.domain.model.RunArtifact
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
 import com.gy.githubclient.feature.repo.domain.model.UploadTarget
 import com.gy.githubclient.feature.repo.domain.model.WorkflowJobPage
@@ -177,6 +178,13 @@ interface RepoRepository {
         name: String,
         number: Int,
     ): NetworkResult<IssueDetail>
+
+    /** 一次运行的全部产物（M20）。 */
+    suspend fun listRunArtifacts(
+        owner: String,
+        name: String,
+        runId: Long,
+    ): NetworkResult<List<RunArtifact>>
 
     /** PR 变更文件（v0.20.0 M19）；对非 PR 调用返回 404，调用方先判 `isPullRequest`。 */
     suspend fun listPullFiles(

@@ -40,6 +40,7 @@ import com.gy.githubclient.feature.repo.domain.usecase.ListIssuesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListLabelsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListMilestonesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListRunArtifactsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListRunJobsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListWorkflowRunsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.MergePullRequestUseCase
@@ -88,6 +89,7 @@ val repoDataModule =
         factory { ListIssuesUseCase(get<RepoRepository>()) }
         factory { GetIssueDetailUseCase(get<RepoRepository>()) }
         factory { ListPullFilesUseCase(get<RepoRepository>()) }
+        factory { ListRunArtifactsUseCase(get<RepoRepository>()) }
         factory { ListBranchesUseCase(get<RepoRepository>()) }
         factory { ListContentsUseCase(get<RepoRepository>()) }
         factory { GetFileContentUseCase(get<RepoRepository>()) }

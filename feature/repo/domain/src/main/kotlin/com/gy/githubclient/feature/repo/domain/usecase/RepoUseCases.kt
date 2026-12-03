@@ -138,6 +138,18 @@ class GetIssueDetailUseCase(
     ): NetworkResult<IssueDetail> = repository.getIssueDetail(owner, name, number)
 }
 
+/** 一次运行的全部产物（M20）。 */
+class ListRunArtifactsUseCase(
+    private val repository: RepoRepository,
+) {
+    suspend operator fun invoke(
+        owner: String,
+        name: String,
+        runId: Long,
+    ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RunArtifact>> =
+        repository.listRunArtifacts(owner, name, runId)
+}
+
 /** PR 变更文件（v0.20.0 M19 PR diff）。 */
 class ListPullFilesUseCase(
     private val repository: RepoRepository,

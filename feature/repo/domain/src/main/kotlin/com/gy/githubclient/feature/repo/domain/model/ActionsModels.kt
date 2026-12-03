@@ -85,3 +85,24 @@ data class JobLog(
     val jobId: Long,
     val content: String,
 )
+
+/**
+ * 一次 workflow 运行的构建产物（M20）。
+ *
+ * [expired] 为真表示 GitHub 已按保留期清理，[archiveDownloadUrl] 会 410/404，
+ * 界面上必须禁掉下载按钮并说明原因，而不是点了才报错。
+ */
+data class RunArtifact(
+    val id: Long,
+    val name: String,
+    val sizeInBytes: Long,
+    val expired: Boolean,
+    val archiveDownloadUrl: String,
+) {
+    /** 人类可读体积（1 位小数，MB 起步）。 */
+    val readableSize: String
+        get() {
+            val mb = sizeInBytes / 1024.0 / 1024.0
+            return if (mb >= 1.0) "%.1f MB".format(mb) else "${sizeInBytes / 1024} KB"
+        }
+}

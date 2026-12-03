@@ -78,6 +78,7 @@ dependencies {
     implementation(projects.core.presentation)
     implementation(projects.platform.diagnostics)
 
+    implementation(projects.platform.apkinstall)
     implementation(projects.feature.auth.domain)
     implementation(projects.feature.auth.data)
     implementation(projects.feature.auth.presentation)

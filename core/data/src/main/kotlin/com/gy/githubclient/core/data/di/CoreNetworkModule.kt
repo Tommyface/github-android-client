@@ -8,7 +8,9 @@ package com.gy.githubclient.core.data.di
 import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubHttpClientFactory
 import com.gy.githubclient.core.data.network.NetworkConfig
+import com.gy.githubclient.core.data.ops.RateLimitReaderImpl
 import com.gy.githubclient.core.domain.network.AuthTokenProvider
+import com.gy.githubclient.core.domain.ops.RateLimitReader
 import com.gy.githubclient.core.mutation.AuditSink
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -34,6 +36,8 @@ val coreNetworkModule =
                 auditSink = get<AuditSink>(),
             )
         }
+        // M22：API 配额读取（设置页展示 + 刷新）
+        single<RateLimitReader> { RateLimitReaderImpl(get()) }
     }
 
 const val API_HTTP_CLIENT = "apiHttpClient"

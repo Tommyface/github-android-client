@@ -7,9 +7,28 @@ package com.gy.githubclient.settings
 
 import android.content.Context
 import com.gy.githubclient.core.presentation.theme.ThemeMode
+import com.gy.githubclient.navigation.Route
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * 启动后落地到哪个页面（M22）。
+ *
+ * 只开放四个「顶层页」：Home / Discover / Notifications / Library。
+ * 不提供"上次停留的页面"——那需要持久化整条返回栈，且冷启动时栈里的
+ * owner/name 参数未必还能取到（仓库可能已改私有），失败路径比收益更麻烦。
+ *
+ * @param path 对应 AppNavigation 里 Route 的 path，避免两处各写一份字面量。
+ */
+enum class StartTab(
+    val path: String,
+) {
+    Home(Route.Home.path),
+    Discover(Route.Discover.path),
+    Notifications(Route.Notifications.path),
+    Library(Route.Library.path),
+}
 
 /** 应用外观设置（v0.16.0）。 */
 data class AppSettings(
@@ -17,6 +36,8 @@ data class AppSettings(
     val codeFontSizeSp: Int = AppSettingsStore.DEFAULT_CODE_FONT_SIZE_SP,
     /** 离线翻译目标语言（语言码）；null = 跟随系统语言。 */
     val translationTargetLanguage: String? = null,
+    /** 启动页（M22）。 */
+    val startTab: StartTab = StartTab.Home,
 )
 
 /**
@@ -43,6 +64,11 @@ class AppSettingsStore(
         _settings.value = _settings.value.copy(codeFontSizeSp = normalized)
     }
 
+    fun setStartTab(tab: StartTab) {
+        prefs.edit().putString(KEY_START_TAB, tab.name).apply()
+        _settings.value = _settings.value.copy(startTab = tab)
+    }
+
     /** 离线翻译目标语言（null = 跟随系统）；语言码合法性由 TranslationDecider 兜底。 */
     fun setTranslationTargetLanguage(code: String?) {
         prefs.edit().putString(KEY_TRANSLATE_TARGET, code).apply()
@@ -64,6 +90,11 @@ class AppSettingsStore(
             themeMode = mode,
             codeFontSizeSp = font,
             translationTargetLanguage = prefs.getString(KEY_TRANSLATE_TARGET, null),
+            startTab =
+                prefs
+                    .getString(KEY_START_TAB, null)
+                    ?.let { runCatching { StartTab.valueOf(it) }.getOrNull() }
+                    ?: StartTab.Home,
         )
     }
 
@@ -76,5 +107,6 @@ class AppSettingsStore(
         private const val KEY_THEME = "theme_mode"
         private const val KEY_CODE_FONT = "code_font_size"
         private const val KEY_TRANSLATE_TARGET = "translate_target_language"
+        private const val KEY_START_TAB = "start_tab"
     }
 }

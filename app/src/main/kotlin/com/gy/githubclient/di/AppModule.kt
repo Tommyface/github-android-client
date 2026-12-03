@@ -29,8 +29,10 @@ import com.gy.githubclient.feature.search.presentation.di.searchPresentationModu
 import com.gy.githubclient.feature.starred.data.di.starredDataModule
 import com.gy.githubclient.feature.starred.presentation.di.starredPresentationModule
 import com.gy.githubclient.platform.apkinstall.RunArtifactInstallerImpl
+import com.gy.githubclient.settings.AppCacheManager
 import com.gy.githubclient.settings.AppSettingsStore
 import com.gy.githubclient.settings.AppTranslationPreferences
+import com.gy.githubclient.settings.SettingsViewModel
 import com.gy.githubclient.update.UpdateCandidateSourceImpl
 import com.gy.githubclient.update.UpdateCheckViewModel
 import com.gy.githubclient.update.UpdateSkipLedgerImpl
@@ -62,6 +64,11 @@ val appModules =
         auditModule,
         // 外观设置（主题模式 / 代码字号）：单例，供 MainActivity 与设置页共享
         module { single { AppSettingsStore(androidContext()) } },
+        // 设置页的系统状态（M22）：缓存占用与清理、API 配额
+        module {
+            single { AppCacheManager(androidContext()) }
+            viewModel { SettingsViewModel(get(), get()) }
+        },
         // CI 产物安装（M20）：下载 artifact zip → 解出 APK → 拉起系统安装器。
         // token 每次现取（不缓存），退出登录后立即失效。
         module {

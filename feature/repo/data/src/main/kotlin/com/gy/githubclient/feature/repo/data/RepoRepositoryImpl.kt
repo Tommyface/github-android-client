@@ -29,6 +29,7 @@ import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.MergeMethod
 import com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.Repository
@@ -276,6 +277,12 @@ class RepoRepositoryImpl(
                 NetworkResult.Success(detailResult.data.toDomainDto(comments))
             }
         }
+
+    override suspend fun listPullFiles(
+        owner: String,
+        name: String,
+        number: Int,
+    ): NetworkResult<List<PullFile>> = api.listPullFiles(owner, name, number)
 
     override suspend fun listContents(
         owner: String,

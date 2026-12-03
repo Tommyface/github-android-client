@@ -110,6 +110,24 @@ data class IssueDetail(
     val comments: List<IssueComment>,
 )
 
+/**
+ * PR 变更文件（`GET /repos/{o}/{r}/pulls/{n}/files` 单条）。
+ *
+ * [patch] 为空有两种含义，必须区分：二进制文件（图片、APK）GitHub 不返回 patch，
+ * 或者是纯改名 / 只改文件权限（diff 为空）。界面统一显示"无可显示的文本差异"，
+ * 不要当成加载失败。
+ */
+data class PullFile(
+    val filename: String,
+    val status: String,
+    val additions: Int,
+    val deletions: Int,
+    val patch: String?,
+) {
+    /** 是否二进制 / 无文本差异。 */
+    val hasTextDiff: Boolean get() = !patch.isNullOrBlank()
+}
+
 /** 星标历史单周原始增量（对应 stargazers/history 的一个条目）。 */
 data class StarWeekEntry(
     /** 该周起始的 Unix 秒时间戳。 */

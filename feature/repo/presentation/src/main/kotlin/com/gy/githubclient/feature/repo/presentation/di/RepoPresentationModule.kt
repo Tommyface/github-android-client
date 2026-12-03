@@ -34,6 +34,7 @@ val repoPresentationModule =
                 getStarHistory = get(),
                 listIssues = get(),
                 getIssueDetail = get(),
+                listPullFiles = get(),
                 getCheckOverview = get(),
                 getLanguages = get(),
                 listContributors = get(),

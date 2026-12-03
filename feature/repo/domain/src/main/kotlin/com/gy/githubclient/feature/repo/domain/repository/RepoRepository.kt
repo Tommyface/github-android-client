@@ -23,6 +23,7 @@ import com.gy.githubclient.feature.repo.domain.model.JobLog
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.MergeMethod
 import com.gy.githubclient.feature.repo.domain.model.MergePullRequestResult
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.Readme
 import com.gy.githubclient.feature.repo.domain.model.RepoFilter
 import com.gy.githubclient.feature.repo.domain.model.RepoTree
@@ -176,6 +177,13 @@ interface RepoRepository {
         name: String,
         number: Int,
     ): NetworkResult<IssueDetail>
+
+    /** PR 变更文件（v0.20.0 M19）；对非 PR 调用返回 404，调用方先判 `isPullRequest`。 */
+    suspend fun listPullFiles(
+        owner: String,
+        name: String,
+        number: Int,
+    ): NetworkResult<List<PullFile>>
 
     /** 列出仓库目录内容（v0.9.0 M17）；path 为空表示根目录。 */
     suspend fun listContents(

@@ -237,6 +237,12 @@
     <string name="pr_merge_error_forbidden">没有合并权限：需要该仓库的写入权限或重新授权。</string>
     <string name="repo_detail_collapse">收起</string>
     <string name="repo_detail_comments_title">评论（%1$d）</string>
+    <string name="pr_files_title">变更文件（%1$d）</string>
+    <string name="pr_files_empty">没有变更文件</string>
+    <string name="pr_files_failed">变更文件加载失败，正文与评论不受影响</string>
+    <string name="pr_files_retry">重试</string>
+    <string name="pr_file_no_text_diff">无可显示的文本差异（二进制文件或仅改名）</string>
+    <string name="pr_file_truncated">已截断，还有 %1$d 行</string>
     <string name="repo_detail_star_trend_title">星标趋势（近 %1$d 周）</string>
     <string name="repo_detail_loading">加载中…</string>
     <string name="repo_detail_no_star_history">该仓库暂无星标历史数据</string>

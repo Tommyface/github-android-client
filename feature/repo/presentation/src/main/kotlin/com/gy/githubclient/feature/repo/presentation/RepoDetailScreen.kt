@@ -71,6 +71,7 @@ import com.gy.githubclient.feature.repo.domain.model.IssueItem
 import com.gy.githubclient.feature.repo.domain.model.LanguageShare
 import com.gy.githubclient.feature.repo.domain.model.MergeMethod
 import com.gy.githubclient.feature.repo.domain.model.Milestone
+import com.gy.githubclient.feature.repo.domain.model.PullFile
 import com.gy.githubclient.feature.repo.domain.model.RepoLabel
 import com.gy.githubclient.feature.repo.domain.model.Repository
 import com.gy.githubclient.feature.repo.domain.model.StarHistory
@@ -102,6 +103,8 @@ fun RepoDetailScreen(
     val issues by viewModel.issues.collectAsStateWithLifecycle()
     val issuesTruncated by viewModel.issuesTruncated.collectAsStateWithLifecycle()
     val issueDetail by viewModel.issueDetail.collectAsStateWithLifecycle()
+    val pullFiles by viewModel.pullFiles.collectAsStateWithLifecycle()
+    val pullFilesError by viewModel.pullFilesError.collectAsStateWithLifecycle()
     val languages by viewModel.languages.collectAsStateWithLifecycle()
     val contributors by viewModel.contributors.collectAsStateWithLifecycle()
     val labels by viewModel.labels.collectAsStateWithLifecycle()
@@ -241,6 +244,9 @@ fun RepoDetailScreen(
                 onCloseIssue = { viewModel.closeIssue() },
                 onRefreshIssues = { viewModel.refreshIssues() },
                 onReloadIssueDetail = { viewModel.openIssue(it) },
+                pullFiles = pullFiles,
+                pullFilesError = pullFilesError,
+                onRetryPullFiles = { viewModel.retryPullFiles() },
             )
         }
 
@@ -345,6 +351,9 @@ internal fun IssueSection(
     onCloseIssue: () -> Unit,
     onRefreshIssues: () -> Unit,
     onReloadIssueDetail: (Int) -> Unit,
+    pullFiles: List<PullFile> = emptyList(),
+    pullFilesError: Boolean = false,
+    onRetryPullFiles: () -> Unit = {},
 ) {
     val frost = LocalFrostColors.current
     val writeViewModel: IssueWriteViewModel =
@@ -413,6 +422,9 @@ internal fun IssueSection(
                     onRequestCloseIssue = { writeViewModel.requestClose(detail.number) },
                     onReopenIssue = { writeViewModel.reopenIssue(owner, name, detail.number) },
                     onRequestMerge = { showMergeMethodDialog = true },
+                    pullFiles = pullFiles,
+                    pullFilesError = pullFilesError,
+                    onRetryPullFiles = onRetryPullFiles,
                 )
                 // 模型下载提示必须二次确认（下载是联网大流量操作，正文翻译本身完全离线）。
                 (translation as? TranslationUiState.NeedsModel)?.let { pending ->
@@ -758,6 +770,9 @@ internal fun IssueDetailView(
     onRequestCloseIssue: () -> Unit,
     onReopenIssue: () -> Unit,
     onRequestMerge: () -> Unit,
+    pullFiles: List<PullFile> = emptyList(),
+    pullFilesError: Boolean = false,
+    onRetryPullFiles: () -> Unit = {},
 ) {
     val frost = LocalFrostColors.current
     Column {
@@ -819,8 +834,131 @@ internal fun IssueDetailView(
                 }
             }
         }
+        // PR 专属：变更文件与 diff（v0.20.0 M19）。Issue 不显示。
+        if (detail.isPullRequest) {
+            PullFilesBlock(
+                files = pullFiles,
+                failed = pullFilesError,
+                onRetry = onRetryPullFiles,
+            )
+        }
     }
 }
+
+/**
+ * PR 变更文件区块（v0.20.0 M19）。
+ *
+ * 渲染约束：
+ * - 每个文件先给一行「状态 + 文件名 + +N −M」，再给 patch；
+ * - patch 按行着色：`+` 绿、`-` 红、`@@` 用次要色，其余默认色，**不做语法高亮**（diff 里做语法高亮反而干扰阅读）；
+ * - 二进制 / 仅改名（`patch` 为空）显示"无可显示的文本差异"，不能显示成加载失败；
+ * - 单文件 patch 超过 [PULL_PATCH_PREVIEW_LINES] 行时截断，避免超长 diff 拖垮首屏。
+ */
+@Composable
+private fun PullFilesBlock(
+    files: List<PullFile>,
+    failed: Boolean,
+    onRetry: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    Spacer(Modifier.height(10.dp))
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.pr_files_title, files.size),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+        )
+        if (failed) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.pr_files_retry)) }
+        }
+    }
+    if (failed) {
+        Text(
+            stringResource(R.string.pr_files_failed),
+            style = MaterialTheme.typography.labelSmall,
+            color = frost.danger,
+        )
+        return
+    }
+    if (files.isEmpty()) {
+        Text(
+            stringResource(R.string.pr_files_empty),
+            style = MaterialTheme.typography.labelSmall,
+            color = frost.textTertiary,
+        )
+        return
+    }
+    files.forEach { file ->
+        FrostCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.padding(8.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        file.filename,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "+${file.additions} −${file.deletions}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textTertiary,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    file.status,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = frost.textTertiary,
+                )
+                if (!file.hasTextDiff) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.pr_file_no_text_diff),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textTertiary,
+                    )
+                } else {
+                    val lines = file.patch.orEmpty().lines()
+                    val shown = lines.take(PULL_PATCH_PREVIEW_LINES)
+                    Spacer(Modifier.height(4.dp))
+                    shown.forEach { line ->
+                        Text(
+                            text = line.ifEmpty { " " },
+                            style = MaterialTheme.typography.bodySmall,
+                            color =
+                                when {
+                                    line.startsWith("+++") || line.startsWith("---") -> frost.textTertiary
+                                    line.startsWith("+") -> PullAddColor
+                                    line.startsWith("-") -> PullDelColor
+                                    line.startsWith("@@") -> frost.textTertiary
+                                    else -> frost.textPrimary
+                                },
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                    if (lines.size > shown.size) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.pr_file_truncated, lines.size - shown.size),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textTertiary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** diff 增行 / 删行配色：用低饱和绿红，深色主题下也不刺眼。 */
+private val PullAddColor =
+    androidx.compose.ui.graphics
+        .Color(0xFF2E7D32)
+private val PullDelColor =
+    androidx.compose.ui.graphics
+        .Color(0xFFC62828)
+
+/** 单文件 patch 首屏最多显示的行数。 */
+private const val PULL_PATCH_PREVIEW_LINES = 120
 
 private const val ISSUE_PREVIEW_LIMIT = 20
 private const val ISSUE_BODY_PREVIEW_CHARS = 2000

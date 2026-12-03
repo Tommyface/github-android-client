@@ -151,6 +151,13 @@ class CommitDomainTest {
                 number: Int,
             ): NetworkResult<IssueDetail> = NetworkResult.Failure(ApiError.NotFound)
 
+            override suspend fun listPullFiles(
+                owner: String,
+                name: String,
+                number: Int,
+            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.PullFile>> =
+                NetworkResult.Success(emptyList())
+
             override suspend fun listContents(
                 owner: String,
                 name: String,

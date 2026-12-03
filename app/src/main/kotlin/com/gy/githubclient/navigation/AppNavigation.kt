@@ -28,6 +28,7 @@ import com.gy.githubclient.feature.repo.presentation.ActionsScreen
 import com.gy.githubclient.feature.repo.presentation.CommitScreen
 import com.gy.githubclient.feature.repo.presentation.CreateRepositoryScreen
 import com.gy.githubclient.feature.repo.presentation.FileBrowserScreen
+import com.gy.githubclient.feature.repo.presentation.RepoCommunityScreen
 import com.gy.githubclient.feature.repo.presentation.RepoDetailScreen
 import com.gy.githubclient.feature.repo.presentation.RepoListScreen
 import com.gy.githubclient.feature.repo.presentation.RepoSettingsScreen
@@ -87,6 +88,17 @@ sealed class Route(
             owner: String,
             name: String,
         ) = "repo_detail/$owner/$name"
+    }
+
+    /** 仓库社区页（M21）：标签 / Star 者 / Watch 者，一个页面三个只读 Tab。 */
+    data object RepoCommunity : Route("repo_community/{owner}/{name}") {
+        const val ARG_OWNER = "owner"
+        const val ARG_NAME = "name"
+
+        fun route(
+            owner: String,
+            name: String,
+        ) = "repo_community/$owner/$name"
     }
 
     data object ReleaseDetail : Route("release_detail/{owner}/{name}") {
@@ -221,6 +233,7 @@ fun AppNavigation(
                 onOpenFiles = { ref -> navController.navigate(Route.FileBrowser.route(owner, name, ref)) },
                 onOpenCommits = { navController.navigate(Route.Commits.route(owner, name)) },
                 onOpenActions = { navController.navigate(Route.Actions.route(owner, name)) },
+                onOpenCommunity = { navController.navigate(Route.RepoCommunity.route(owner, name)) },
                 onOpenSettings = { navController.navigate(Route.RepoSettings.route(owner, name)) },
                 onOpenUpload = { navController.navigate(Route.UploadFile.route(owner, name)) },
             )
@@ -258,6 +271,22 @@ fun AppNavigation(
                 onOpenRunLog = { runId, runNumber ->
                     navController.navigate(Route.RunLog.route(owner, name, runId, runNumber))
                 },
+            )
+        }
+        composable(
+            Route.RepoCommunity.path,
+            arguments =
+                listOf(
+                    navArgument(Route.RepoCommunity.ARG_OWNER) { type = NavType.StringType },
+                    navArgument(Route.RepoCommunity.ARG_NAME) { type = NavType.StringType },
+                ),
+        ) { backStackEntry ->
+            val owner = backStackEntry.arguments?.getString(Route.RepoCommunity.ARG_OWNER).orEmpty()
+            val name = backStackEntry.arguments?.getString(Route.RepoCommunity.ARG_NAME).orEmpty()
+            RepoCommunityScreen(
+                owner = owner,
+                name = name,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(

@@ -90,6 +90,7 @@ fun RepoDetailScreen(
     onOpenFiles: (String) -> Unit = {},
     onOpenCommits: () -> Unit = {},
     onOpenActions: () -> Unit = {},
+    onOpenCommunity: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenUpload: () -> Unit = {},
     viewModel: RepoViewModel = koinViewModel(),
@@ -191,6 +192,9 @@ fun RepoDetailScreen(
                 }
                 OutlinedButton(onClick = onOpenActions, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.repo_detail_actions))
+                }
+                OutlinedButton(onClick = onOpenCommunity, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.repo_community_entry))
                 }
                 OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.repo_settings_entry))

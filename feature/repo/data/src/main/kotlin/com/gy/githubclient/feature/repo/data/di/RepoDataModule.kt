@@ -42,6 +42,9 @@ import com.gy.githubclient.feature.repo.domain.usecase.ListMilestonesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListPullFilesUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListRunArtifactsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListRunJobsUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListStargazersUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListTagsUseCase
+import com.gy.githubclient.feature.repo.domain.usecase.ListWatchersUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ListWorkflowRunsUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.MergePullRequestUseCase
 import com.gy.githubclient.feature.repo.domain.usecase.ObserveRepositoriesUseCase
@@ -106,6 +109,9 @@ val repoDataModule =
         factory { ListLabelsUseCase(get<RepoRepository>()) }
         factory { ListMilestonesUseCase(get<RepoRepository>()) }
         factory { ListForksUseCase(get<RepoRepository>()) }
+        factory { ListTagsUseCase(get<RepoRepository>()) }
+        factory { ListStargazersUseCase(get<RepoRepository>()) }
+        factory { ListWatchersUseCase(get<RepoRepository>()) }
         factory { SetStarredUseCase(get<RepoRepository>()) }
         factory { IsStarredUseCase(get<RepoRepository>()) }
         factory { ForkRepositoryUseCase(get<RepoRepository>()) }

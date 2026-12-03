@@ -282,6 +282,21 @@ class CommitDomainTest {
             ): NetworkResult<PageResult<com.gy.githubclient.feature.repo.domain.model.ForkItem>> =
                 NetworkResult.Success(PageResult(emptyList(), truncated = false))
 
+            override suspend fun listTags(
+                owner: String,
+                name: String,
+            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoTag>> = NetworkResult.Success(emptyList())
+
+            override suspend fun listStargazers(
+                owner: String,
+                name: String,
+            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> = NetworkResult.Success(emptyList())
+
+            override suspend fun listWatchers(
+                owner: String,
+                name: String,
+            ): NetworkResult<List<com.gy.githubclient.feature.repo.domain.model.RepoUser>> = NetworkResult.Success(emptyList())
+
             override suspend fun clearCache() = Unit
         }
 

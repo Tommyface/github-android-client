@@ -12,6 +12,7 @@ import com.gy.githubclient.feature.repo.presentation.CreateRepositoryViewModel
 import com.gy.githubclient.feature.repo.presentation.FileBrowserViewModel
 import com.gy.githubclient.feature.repo.presentation.IssueTranslateViewModel
 import com.gy.githubclient.feature.repo.presentation.IssueWriteViewModel
+import com.gy.githubclient.feature.repo.presentation.RepoCommunityViewModel
 import com.gy.githubclient.feature.repo.presentation.RepoSettingsViewModel
 import com.gy.githubclient.feature.repo.presentation.RepoViewModel
 import com.gy.githubclient.feature.repo.presentation.RunLogViewModel
@@ -48,6 +49,8 @@ val repoPresentationModule =
         viewModel { CommitViewModel(get(), get()) }
         viewModel { ActionsViewModel(get(), get(), get()) }
         viewModel { RunLogViewModel(get(), get()) }
+        // M21：仓库社区页（标签 / Star 者 / Watch 者）
+        viewModel { RepoCommunityViewModel(get(), get(), get()) }
         // P-205：仓库写操作界面（设置 / 删除 / 创建 / 上传）
         viewModel { RepoSettingsViewModel(get(), get(), get()) }
         viewModel { CreateRepositoryViewModel(get()) }

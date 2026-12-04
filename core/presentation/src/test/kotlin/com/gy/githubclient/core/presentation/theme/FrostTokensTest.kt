@@ -61,9 +61,9 @@ class FrostTokensTest {
     @Test
     fun `dimens constants keep documented values`() {
         assertEquals(16.dp, FrostDimens.PagePadding)
-        assertEquals(56.dp, FrostDimens.TopBarHeight)
-        assertEquals(56.dp, FrostDimens.NavBarHeight)
-        assertEquals(16.dp, FrostDimens.CardRadius)
+        assertEquals(50.dp, FrostDimens.TopBarHeight)
+        assertEquals(54.dp, FrostDimens.NavBarHeight)
+        assertEquals(14.dp, FrostDimens.CardRadius)
     }
 
     private fun isGreenish(color: Color): Boolean =

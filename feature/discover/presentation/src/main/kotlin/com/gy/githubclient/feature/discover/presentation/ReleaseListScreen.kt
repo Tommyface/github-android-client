@@ -58,7 +58,7 @@ import org.koin.androidx.compose.koinViewModel
 fun ReleaseListScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit = {},
+    onOpenRelease: (tag: String) -> Unit = {},
     viewModel: ReleaseListViewModel = koinViewModel(),
 ) {
     val frost = LocalFrostColors.current
@@ -78,8 +78,9 @@ fun ReleaseListScreen(
 
     FrostPageBackground {
         Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
+            // 返回键由外壳通栏提供；这里保留 owner/name 作为内容区标识（比通栏的
+            // 通用标题「发布版本」更有信息量），刷新仍在右侧。
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = frost.textPrimary) }
                 Text(
                     "$owner/$name",
                     style = MaterialTheme.typography.titleMedium,
@@ -105,7 +106,12 @@ fun ReleaseListScreen(
 
             when (uiState.tab) {
                 ReleaseTab.RELEASES ->
-                    ReleaseListContent(uiState = uiState, frost = frost, viewModel = viewModel)
+                    ReleaseListContent(
+                        uiState = uiState,
+                        frost = frost,
+                        viewModel = viewModel,
+                        onOpenRelease = onOpenRelease,
+                    )
 
                 ReleaseTab.TAGS ->
                     TagListContent(uiState = uiState, frost = frost)
@@ -222,6 +228,7 @@ private fun ReleaseListContent(
     uiState: ReleaseListUiState,
     frost: com.gy.githubclient.core.presentation.theme.FrostColors,
     viewModel: ReleaseListViewModel,
+    onOpenRelease: (tag: String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -241,6 +248,7 @@ private fun ReleaseListContent(
                 release = release,
                 resolveLink = { viewModel.resolveDownload(it) },
                 onDownload = { asset -> viewModel.onDownloadAsset(asset, release.tagName) },
+                onClick = { onOpenRelease(release.tagName) },
             )
         }
     }
@@ -364,9 +372,10 @@ private fun ReleaseCard(
     release: ReleaseInfo,
     resolveLink: (String) -> MirrorDownloadLink,
     onDownload: (ReleaseAsset) -> Unit,
+    onClick: () -> Unit,
 ) {
     val frost = LocalFrostColors.current
-    FrostCard {
+    FrostCard(onClick = onClick) {
         Text(stringResource(R.string.version, release.tagName), style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
         if (release.isPrerelease) {
             Text(stringResource(R.string.prerelease), style = MaterialTheme.typography.labelSmall, color = frost.warning)

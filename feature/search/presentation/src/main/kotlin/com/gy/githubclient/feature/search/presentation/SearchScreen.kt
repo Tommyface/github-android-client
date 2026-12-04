@@ -82,7 +82,8 @@ fun SearchScreen(
             PaddingValues(
                 start = FrostDimens.PagePadding,
                 end = FrostDimens.PagePadding,
-                top = insets.top,
+                // 通栏占位之外再留 8dp：搜索框紧贴分割线会显得像顶栏的一部分。
+                top = insets.top + 8.dp,
                 bottom = insets.bottom,
             ),
         verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap),

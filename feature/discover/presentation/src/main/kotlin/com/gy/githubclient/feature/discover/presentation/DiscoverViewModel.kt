@@ -222,8 +222,9 @@ class DiscoverViewModel(
     /**
      * 解析资产的镜像 / 直链。
      *
-     * 注意：这两个方法**不是死代码** —— `ReleaseDetailScreen` 复用的就是本 ViewModel。
-     * 它们职责上更应归属 ReleaseDetail 专属 VM（债务 D-03），拆分需连带改详情页，另开 PR。
+     * 注意：版本详情页已改用 `ReleaseListViewModel` 自取数据（债务 D-03 已清），
+     * 本类这两个方法目前无调用方；保留是为了不动构造依赖与 Koin 装配，
+     * 后续如确认无人复用，可连同 `resolveLink` / `enqueueDownload` 一起移除。
      */
     fun resolveDownload(assetUrl: String): MirrorDownloadLink = resolveLink(assetUrl)
 

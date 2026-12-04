@@ -104,21 +104,21 @@ val FrostLightColors =
         textSecondary = Color(0xFF556171),
         textTertiary = Color(0xFF7C8798),
         hairline = Color(0x1417202E),
-        pageGradientStart = Color(0xFFEFF3F8),
-        pageGradientEnd = Color(0xFFE1E7EF),
-        glowMint = Color(0xFFC6F0DC),
-        glowBlue = Color(0xFFC9DDFB),
-        glowIndigo = Color(0xFFDDE6FF),
-        glowAmber = Color(0xFFFFE6C9),
-        glassL1 = Color(0xFFFFFFFF).copy(alpha = 0.42f),
-        glassL2 = Color(0xFFFFFFFF).copy(alpha = 0.62f),
-        glassL3 = Color(0xFFFFFFFF).copy(alpha = 0.55f),
-        edgeL1 = Color(0xFFFFFFFF).copy(alpha = 0.62f),
-        edgeL2 = Color(0xFFFFFFFF).copy(alpha = 0.75f),
-        edgeL3 = Color(0xFFFFFFFF).copy(alpha = 0.88f),
-        topBarFill = Color(0xFFFFFFFF).copy(alpha = 0.86f),
-        navBarFill = Color(0xFFFFFFFF).copy(alpha = 0.84f),
-        noiseAlpha = 0.05f,
+        pageGradientStart = Color(0xFFF8F9FB),
+        pageGradientEnd = Color(0xFFF2F4F7),
+        glowMint = Color(0x00FFFFFF),
+        glowBlue = Color(0x00FFFFFF),
+        glowIndigo = Color(0x00FFFFFF),
+        glowAmber = Color(0x00FFFFFF),
+        glassL1 = Color(0xFFFFFFFF),
+        glassL2 = Color(0xFFFFFFFF),
+        glassL3 = Color(0xFFFFFFFF),
+        edgeL1 = Color(0xFFEDEFF3),
+        edgeL2 = Color(0xFFE7EAEF),
+        edgeL3 = Color(0xFFE2E6EC),
+        topBarFill = Color(0xFFFFFFFF),
+        navBarFill = Color(0xFFFFFFFF),
+        noiseAlpha = 0f,
         stateSuccess = Color(0xFF1F8B4C),
         stateWarning = Color(0xFF9A6A12),
         stateInfo = Color(0xFF2C63C8),
@@ -143,19 +143,19 @@ val FrostDarkColors =
         hairline = Color(0x12FFFFFF),
         pageGradientStart = Color(0xFF11161D),
         pageGradientEnd = Color(0xFF0A0E13),
-        glowMint = Color(0xFF1C4F3B),
-        glowBlue = Color(0xFF1B3355),
-        glowIndigo = Color(0xFF242A52),
-        glowAmber = Color(0xFF4A3122),
-        glassL1 = Color(0xFF222A36).copy(alpha = 0.42f),
-        glassL2 = Color(0xFF202834).copy(alpha = 0.62f),
-        glassL3 = Color(0xFF1D2531).copy(alpha = 0.55f),
-        edgeL1 = Color(0xFFFFFFFF).copy(alpha = 0.10f),
-        edgeL2 = Color(0xFFFFFFFF).copy(alpha = 0.13f),
-        edgeL3 = Color(0xFFFFFFFF).copy(alpha = 0.16f),
-        topBarFill = Color(0xFF181F2A).copy(alpha = 0.84f),
-        navBarFill = Color(0xFF202834).copy(alpha = 0.82f),
-        noiseAlpha = 0.07f,
+        glowMint = Color(0x00000000),
+        glowBlue = Color(0x00000000),
+        glowIndigo = Color(0x00000000),
+        glowAmber = Color(0x00000000),
+        glassL1 = Color(0xFF141A22),
+        glassL2 = Color(0xFF171E27),
+        glassL3 = Color(0xFF1B232E),
+        edgeL1 = Color(0xFF232B36),
+        edgeL2 = Color(0xFF242D39),
+        edgeL3 = Color(0xFF2A3442),
+        topBarFill = Color(0xFF11161D),
+        navBarFill = Color(0xFF171E27),
+        noiseAlpha = 0f,
         stateSuccess = Color(0xFF3FB950),
         stateWarning = Color(0xFFD29922),
         stateInfo = Color(0xFF58A6FF),
@@ -173,21 +173,21 @@ object FrostDimens {
     val SectionGap: Dp = 12.dp
 
     /** 顶部通栏内容区高度（不含状态栏）。 */
-    val TopBarHeight: Dp = 56.dp
+    val TopBarHeight: Dp = 50.dp
 
-    /** 通栏底部渐变收尾高度：无分割线，与滚动内容无缝衔接。 */
-    val TopBarFade: Dp = 18.dp
+    /** 通栏底部收尾：1dp 发丝分割线（原为 18dp 渐变淡出）。 */
+    val TopBarFade: Dp = 1.dp
 
-    val NavBarHeight: Dp = 56.dp
-    val NavBarSideGap: Dp = 14.dp
-    val NavBarBottomGap: Dp = 12.dp
-    val NavBarRadius: Dp = 28.dp
+    val NavBarHeight: Dp = 54.dp
+    val NavBarSideGap: Dp = 18.dp
+    val NavBarBottomGap: Dp = 14.dp
+    val NavBarRadius: Dp = 27.dp
     val NavIconSize: Dp = 18.dp
     val NavIconStroke: Dp = 1.6.dp
 
-    val CardRadius: Dp = 16.dp
-    val CardPaddingH: Dp = 16.dp
-    val CardPaddingV: Dp = 14.dp
+    val CardRadius: Dp = 14.dp
+    val CardPaddingH: Dp = 14.dp
+    val CardPaddingV: Dp = 11.dp
     val CardGap: Dp = 10.dp
 
     val SearchHeight: Dp = 40.dp

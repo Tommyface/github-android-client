@@ -129,7 +129,9 @@ private fun bottomTabs(): List<TabSpec> =
             Route.Profile,
             stringResource(R.string.nav_tab_profile),
             FrostIcon.USER,
-            null,
+            // 四个 Tab 统一走外壳通栏：原先「我的」页自带大标题，与通栏并存时
+            // 顶部会出现两层「我的」，且页面内容要自己算状态栏高度，常常压到通知栏下面。
+            stringResource(R.string.nav_tab_profile),
         ),
     )
 
@@ -145,13 +147,51 @@ private val SubtitleExtraHeight = 12.dp
  */
 private val selfChromeRoutes: Set<String> =
     setOf(
+        // 只有仓库详情页自绘通栏（标题是仓库名，外壳拿不到）。
+        // 其余二级页改为外壳统一画「标题 + 返回」，否则它们的返回入口只能放在
+        // 列表第一项里，滚下去就回不去。
         Route.RepoDetail.path,
-        Route.ReleaseList.path,
-        Route.ReleaseDetail.path,
-        Route.PermissionAudit.path,
-        Route.Downloads.path,
-        Route.MirrorSettings.path,
     )
+
+/** 二级页的通栏标题：外壳按路由给出，与页面里的内容无关。 */
+@Composable
+private fun secondaryBarTitle(route: String?): String? =
+    when (route) {
+        Route.Downloads.path -> stringResource(R.string.nav_title_downloads)
+        Route.MirrorSettings.path -> stringResource(R.string.nav_title_mirror)
+        Route.PermissionAudit.path -> stringResource(R.string.nav_title_permission)
+        Route.ReleaseList.path -> stringResource(R.string.nav_title_release_list)
+        Route.ReleaseDetail.path -> stringResource(R.string.nav_title_release_detail)
+        else -> null
+    }
+
+/**
+ * 自己把 [LocalFrostContentInsets] 写进滚动容器 contentPadding 的 Tab 页。
+ *
+ * 只有登记在这里的页面才能免除外壳 padding —— 反过来说，**没登记就必须由外壳加**。
+ * 此前判定写成「有通栏就免 padding」，结果 Home / Discover 两个页面并没有消费
+ * insets，内容从 y=0 起画，页面自己的大标题被半透明通栏盖住透出来，
+ * 屏幕上同时出现两行"我的仓库"，看起来像文字重影。
+ */
+private val consumingTabRoutes: Set<String> =
+    setOf(
+        Route.Search.path,
+        // 设置页自己把 LocalFrostContentInsets 写进了滚动容器，外壳再加一层就是双倍留白。
+        Route.Settings.path,
+    )
+
+/** 通栏标题优先级：设置页 > 二级页专名 > Tab 名。 */
+@Composable
+private fun resolveBarTitle(
+    isSettings: Boolean,
+    secondaryTitle: String?,
+    tabTitle: String?,
+): String? =
+    when {
+        isSettings -> stringResource(R.string.nav_settings)
+        secondaryTitle != null -> secondaryTitle
+        else -> tabTitle
+    }
 
 /**
  * 应用外壳（v0.19.0 Frost）：
@@ -179,9 +219,13 @@ fun AppScaffold(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val barTitle = if (isSettings) stringResource(R.string.nav_settings) else tab?.title
+    val secondaryTitle = secondaryBarTitle(currentRoute)
+    // 标题决策单独成函数：三路分支留在 AppScaffold 里会把圈复杂度顶到阈值。
+    val barTitle = resolveBarTitle(isSettings = isSettings, secondaryTitle = secondaryTitle, tabTitle = tab?.title)
     val showsTopBar = barTitle != null
-    val barSubtitle = if (isSettings) null else tab?.subtitle
+    // 通栏只留一行标题：原先第二行是「GitHub · 磨砂玻璃」这类设计说明文案，
+    // 属于给开发者看的注释，不该出现在产品界面里，也把标题区撑成了两行。
+    val barSubtitle: String? = null
     val barBodyHeight = FrostDimens.TopBarHeight + if (barSubtitle != null) SubtitleExtraHeight else 0.dp
 
     // 二级页面自己画通栏（返回键在通栏左侧），外壳只下发占位高度。
@@ -191,7 +235,10 @@ fun AppScaffold(
     val bottomInset = computeBottomInset(tab != null, navInset)
 
     // Frost 页面自己消费 LocalFrostContentInsets；老页面由外壳兜底加 padding。
-    val consumesInsets = showsTopBar || selfChrome
+    // 只有「自己画通栏」或「已登记消费 insets」的页面才免 padding，其余一律由外壳加，
+    // 否则内容会顶到 y=0 被通栏盖住（重影）。
+    val consumesInsets =
+        selfChrome || (currentRoute != null && currentRoute in consumingTabRoutes)
 
     CompositionLocalProvider(
         LocalFrostMotion provides motion,
@@ -222,7 +269,7 @@ fun AppScaffold(
                 FrostTopBar(
                     title = barTitle,
                     subtitle = barSubtitle,
-                    onBack = if (isSettings) ({ navController.popBackStack() }) else null,
+                    onBack = if (isSettings || secondaryTitle != null) ({ navController.popBackStack() }) else null,
                     largeTitle = false,
                 )
             }

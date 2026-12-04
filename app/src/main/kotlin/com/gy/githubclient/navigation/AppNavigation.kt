@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -101,14 +102,20 @@ sealed class Route(
         ) = "repo_community/$owner/$name"
     }
 
-    data object ReleaseDetail : Route("release_detail/{owner}/{name}") {
+    data object ReleaseDetail : Route("release_detail/{owner}/{name}?tag={tag}") {
         const val ARG_OWNER = "owner"
         const val ARG_NAME = "name"
+        const val ARG_TAG = "tag"
 
+        /** tag 为可选 query 参数：不传时详情页回落到该仓库最新版本（发现页入口）。 */
         fun route(
             owner: String,
             name: String,
-        ) = "release_detail/$owner/$name"
+            tag: String? = null,
+        ): String {
+            val base = "release_detail/$owner/$name"
+            return if (tag.isNullOrBlank()) base else "$base?tag=${Uri.encode(tag)}"
+        }
     }
 
     /** 任意仓库的多版本 Release / Tag 列表（v0.8.0 M15）。 */
@@ -390,7 +397,9 @@ fun AppNavigation(
             ReleaseListScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
+                onOpenRelease = { tag ->
+                    navController.navigate(Route.ReleaseDetail.route(owner, name, tag))
+                },
             )
         }
         composable(Route.Discover.path) {
@@ -406,14 +415,20 @@ fun AppNavigation(
                 listOf(
                     navArgument(Route.ReleaseDetail.ARG_OWNER) { type = NavType.StringType },
                     navArgument(Route.ReleaseDetail.ARG_NAME) { type = NavType.StringType },
+                    navArgument(Route.ReleaseDetail.ARG_TAG) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
                 ),
         ) { backStackEntry ->
             val owner = backStackEntry.arguments?.getString(Route.ReleaseDetail.ARG_OWNER).orEmpty()
             val name = backStackEntry.arguments?.getString(Route.ReleaseDetail.ARG_NAME).orEmpty()
+            val tag = backStackEntry.arguments?.getString(Route.ReleaseDetail.ARG_TAG)
             ReleaseDetailScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
+                tag = tag,
             )
         }
         composable(Route.Search.path) {
@@ -477,14 +492,10 @@ fun AppNavigation(
             )
         }
         composable(Route.MirrorSettings.path) {
-            MirrorSettingsScreen(
-                onBack = { navController.popBackStack() },
-            )
+            MirrorSettingsScreen()
         }
         composable(Route.PermissionAudit.path) {
-            PermissionAuditScreen(
-                onBack = { navController.popBackStack() },
-            )
+            PermissionAuditScreen()
         }
         composable(Route.UpdateCheck.path) {
             com.gy.githubclient.update.UpdateCheckScreen(

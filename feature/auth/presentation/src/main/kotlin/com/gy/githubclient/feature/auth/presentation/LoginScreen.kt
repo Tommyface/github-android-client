@@ -190,8 +190,9 @@ fun LoginScreen(
                     onValueChange = viewModel::onPrimaryTokenChange,
                     label = { Text("github_pat_...") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    // 不再用密码框：token 需要当场肉眼核对首尾是否粘全、有没有带进空格，
+                    // 打码后用户无法自查。也不用 Password 键盘类型，避免拉起安全键盘。
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -263,8 +264,7 @@ fun LoginScreen(
                     onValueChange = viewModel::onNotificationTokenChange,
                     label = { Text("ghp_...") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isBindingNotification,
                 )

@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,6 @@ import org.koin.androidx.compose.koinViewModel
 /** 镜像设置页：直连 / 内置镜像 / 自定义模板 + 测速。 */
 @Composable
 fun MirrorSettingsScreen(
-    onBack: () -> Unit = {},
     viewModel: MirrorSettingsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,15 +55,7 @@ fun MirrorSettingsScreen(
     val fastestId = sortedMirrors.firstOrNull { view.latencies.containsKey(it.id) }?.id
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(
-                stringResource(R.string.mirror_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        // 标题与返回由外壳通栏统一绘制（本页已由 AppScaffold 提供 nav_title_mirror + 返回键）。
         Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.privacy_warning),

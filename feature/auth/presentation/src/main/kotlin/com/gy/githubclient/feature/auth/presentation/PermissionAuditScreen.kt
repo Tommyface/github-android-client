@@ -42,19 +42,13 @@ import org.koin.androidx.compose.koinViewModel
  */
 @Composable
 fun PermissionAuditScreen(
-    onBack: () -> Unit = {},
     viewModel: PermissionAuditViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.perm_audit_back)) }
-            Text(
-                stringResource(R.string.perm_audit_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
+        // 标题与返回由外壳通栏统一绘制，这里只留「重新体检」这一个动作。
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.perm_audit_refresh)) }
         }
         Spacer(Modifier.height(8.dp))

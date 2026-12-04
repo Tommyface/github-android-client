@@ -57,13 +57,8 @@ fun DownloadScreen(
     val frost = LocalFrostColors.current
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
+        // 标题由外壳通栏绘制（nav_title_downloads）；页面里只留「镜像设置」入口与统计。
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onOpenMirrorSettings) { Text(stringResource(R.string.mirror_settings)) }
         }
         Spacer(Modifier.height(4.dp))

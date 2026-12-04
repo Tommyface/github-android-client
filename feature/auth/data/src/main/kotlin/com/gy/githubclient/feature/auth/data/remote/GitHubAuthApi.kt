@@ -13,6 +13,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -65,6 +66,9 @@ class GitHubAuthApi(
                     }
                 }
             mapResponse(response)
+        } catch (cancellation: CancellationException) {
+            // 协程取消不是网络失败：吞掉会让调用方把「用户离开/超时取消」显示成网络错误。
+            throw cancellation
         } catch (t: Exception) {
             // 网络层统一兜底：Ktor 可能抛 ClientRequestException / IOException 等多种类型。
             RemoteUserResult.Error(code = -1, message = t.message ?: "network error")

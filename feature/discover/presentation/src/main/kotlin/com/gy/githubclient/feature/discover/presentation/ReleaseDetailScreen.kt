@@ -4,7 +4,7 @@
  */
 
 package com.gy.githubclient.feature.discover.presentation
-
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -47,42 +49,59 @@ import org.koin.androidx.compose.koinViewModel
 fun ReleaseDetailScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit = {},
-    viewModel: DiscoverViewModel = koinViewModel(),
+    tag: String? = null,
+    viewModel: ReleaseListViewModel = koinViewModel(),
 ) {
     val frost = LocalFrostColors.current
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val item = uiState.allItems.firstOrNull { it.featured.owner == owner && it.featured.name == name }
+    // 本页按 owner/name 自己拉 releases，不再依赖发现页榜单缓存 ——
+    // 从仓库详情、搜索结果进入时缓存里根本没有这个仓库，原来会永远停在「未找到该应用」。
+    LaunchedEffect(owner, name) { viewModel.load(owner, name) }
+    // 指定 tag 时定位到那一个版本；未指定（发现页入口）回落到最新版本。
+    val release =
+        if (tag.isNullOrBlank()) {
+            uiState.releases.firstOrNull()
+        } else {
+            uiState.releases.firstOrNull { it.tagName == tag }
+        }
 
     FrostPageBackground {
-        if (item == null) {
+        if (release == null) {
             Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
+                // 返回键由外壳通栏提供，页面只保留 owner/name 标识。
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = frost.textPrimary) }
                     Text(
-                        "$owner/$name",
+                        if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
                         style = MaterialTheme.typography.titleLarge,
                         color = frost.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.app_not_found), color = frost.textSecondary)
+                    Text(
+                        text =
+                            when {
+                                uiState.isLoading -> stringResource(R.string.loading_release)
+                                uiState.error != null -> stringResource(R.string.no_release_or_failed)
+                                !tag.isNullOrBlank() -> stringResource(R.string.no_release_matched)
+                                else -> stringResource(R.string.no_release_published)
+                            },
+                        color = frost.textSecondary,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
             return@FrostPageBackground
         }
-
-        val release = item.latestRelease
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = frost.textPrimary) }
                     Text(
-                        "$owner/$name",
+                        if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
                         style = MaterialTheme.typography.titleLarge,
                         color = frost.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -122,8 +141,18 @@ fun ReleaseDetailScreen(
                     AssetCard(
                         asset = asset,
                         resolveLink = { viewModel.resolveDownload(it) },
-                        onDownload = { viewModel.onDownloadAsset(asset, owner, name, release.tagName) },
-                        onShare = { viewModel.onShare(item) },
+                        onDownload = { viewModel.onDownloadAsset(asset, release.tagName) },
+                        onShare = {
+                            // 分享该版本的网页地址：本页不再持有 DiscoverItem，
+                            // 走系统分享面板即可，不需要额外的 ShareManager 依赖。
+                            val url = "https://github.com/$owner/$name/releases/tag/${release.tagName}"
+                            val send =
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                }
+                            context.startActivity(Intent.createChooser(send, null))
+                        },
                     )
                 }
             }

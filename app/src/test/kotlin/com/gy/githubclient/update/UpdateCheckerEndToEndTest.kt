@@ -184,9 +184,11 @@ class UpdateCheckerEndToEndTest {
     @Test
     fun prereleaseScanUsesListEndpointAndPicksHighestVersionCode() =
         runTest {
+            // versionCode 必须稳定排在 BuildConfig.VERSION_CODE 之上：
+            // 旧值 30/40 会在发版到 versionCode ≥ 40 后全部被判「不是更新」，测试随之误红。
             val list =
                 """
-                [${releaseJson("v1.0.0", 30)},${releaseJson("v2.0.0-rc1", 40, assetName = "app.apk")},
+                [${releaseJson("v1.0.100", 90_030)},${releaseJson("v2.0.0-rc1", 90_040, assetName = "app.apk")},
                  {"tag_name":"v3.0.0","name":"R3","published_at":"2026-02-01","html_url":"https://r",
                   "body":null,"prerelease":true,"draft":false,"assets":[]}]
                 """.trimIndent()

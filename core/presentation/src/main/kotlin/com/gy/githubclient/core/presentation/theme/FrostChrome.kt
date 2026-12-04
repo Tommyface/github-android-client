@@ -208,17 +208,14 @@ fun FrostTopBar(
                 )
             }
         }
-        // 渐变收尾：玻璃色 → 透明，18dp，无分割线。
+        // 底部收尾：1dp 发丝分割线。原来是 18dp 玻璃色渐变淡出，在浅色白卡
+        // 体系里等于凭空多出一段雾带，顶栏与列表之间也没有明确边界。
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(FrostDimens.TopBarFade)
-                    .drawBehind {
-                        drawRect(
-                            Brush.verticalGradient(listOf(fill, Color.Transparent)),
-                        )
-                    },
+                    .background(frost.edge(FrostLevel.L2)),
         )
     }
 }
@@ -232,7 +229,13 @@ private fun frostTitleStyle(largeTitle: Boolean) =
             letterSpacing = (-0.2).sp,
         )
     } else {
-        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+        // 页面标题按参考稿定为 20sp 半粗：原来 16sp titleMedium 在通栏里视觉上
+        // 与卡片标题同级，页面层级立不起来。
+        MaterialTheme.typography.titleMedium.copy(
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
+        )
     }
 
 /** 通栏上的圆形图标按钮（返回 / 关闭等），44dp 触控热区。 */

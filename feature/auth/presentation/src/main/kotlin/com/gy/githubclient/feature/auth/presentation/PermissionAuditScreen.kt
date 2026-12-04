@@ -42,7 +42,6 @@ import org.koin.androidx.compose.koinViewModel
  */
 @Composable
 fun PermissionAuditScreen(
-    onBack: () -> Unit = {},
     viewModel: PermissionAuditViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

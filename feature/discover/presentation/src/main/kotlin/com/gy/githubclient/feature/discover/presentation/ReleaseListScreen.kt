@@ -59,7 +59,6 @@ fun ReleaseListScreen(
     owner: String,
     name: String,
     onOpenRelease: (tag: String) -> Unit = {},
-    onBack: () -> Unit = {},
     viewModel: ReleaseListViewModel = koinViewModel(),
 ) {
     val frost = LocalFrostColors.current

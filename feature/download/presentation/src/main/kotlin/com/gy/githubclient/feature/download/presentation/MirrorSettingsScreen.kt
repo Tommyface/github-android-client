@@ -44,7 +44,6 @@ import org.koin.androidx.compose.koinViewModel
 /** 镜像设置页：直连 / 内置镜像 / 自定义模板 + 测速。 */
 @Composable
 fun MirrorSettingsScreen(
-    onBack: () -> Unit = {},
     viewModel: MirrorSettingsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

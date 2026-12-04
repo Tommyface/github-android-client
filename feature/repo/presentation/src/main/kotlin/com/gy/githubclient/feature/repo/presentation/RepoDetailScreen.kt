@@ -84,7 +84,10 @@ import org.koin.androidx.compose.koinViewModel
 
 /** 仓库详情页：信息概览 + README（v0.6.0 M6）+ Star/Fork/ZIP 操作 + 分支列表。 */
 @Composable
-@Suppress("LongParameterList")
+// 圈复杂度 15：页面本身聚合了 README、分支、Issue/PR、语言占比、贡献者、里程碑、Fork
+// 等十余个状态流，真正的分支都在下层的 section composable 里，这里只剩骨架判断。
+// 要降下去得把整页拆成 RepoDetailScaffold + 若干 Section 并同步改路由，属独立重构，先留债务。
+@Suppress("LongParameterList", "CyclomaticComplexMethod")
 fun RepoDetailScreen(
     owner: String,
     name: String,

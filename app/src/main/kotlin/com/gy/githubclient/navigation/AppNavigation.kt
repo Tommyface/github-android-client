@@ -400,7 +400,6 @@ fun AppNavigation(
                 onOpenRelease = { tag ->
                     navController.navigate(Route.ReleaseDetail.route(owner, name, tag))
                 },
-                onBack = { navController.popBackStack() },
             )
         }
         composable(Route.Discover.path) {
@@ -430,7 +429,6 @@ fun AppNavigation(
                 owner = owner,
                 name = name,
                 tag = tag,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(Route.Search.path) {
@@ -494,14 +492,10 @@ fun AppNavigation(
             )
         }
         composable(Route.MirrorSettings.path) {
-            MirrorSettingsScreen(
-                onBack = { navController.popBackStack() },
-            )
+            MirrorSettingsScreen()
         }
         composable(Route.PermissionAudit.path) {
-            PermissionAuditScreen(
-                onBack = { navController.popBackStack() },
-            )
+            PermissionAuditScreen()
         }
         composable(Route.UpdateCheck.path) {
             com.gy.githubclient.update.UpdateCheckScreen(

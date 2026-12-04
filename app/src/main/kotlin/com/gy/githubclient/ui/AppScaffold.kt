@@ -180,6 +180,19 @@ private val consumingTabRoutes: Set<String> =
         Route.Settings.path,
     )
 
+/** 通栏标题优先级：设置页 > 二级页专名 > Tab 名。 */
+@Composable
+private fun resolveBarTitle(
+    isSettings: Boolean,
+    secondaryTitle: String?,
+    tabTitle: String?,
+): String? =
+    when {
+        isSettings -> stringResource(R.string.nav_settings)
+        secondaryTitle != null -> secondaryTitle
+        else -> tabTitle
+    }
+
 /**
  * 应用外壳（v0.19.0 Frost）：
  * - 顶部通栏自 y=0 起、含状态栏区域，底部 18dp 渐变收尾，无分割线；
@@ -207,12 +220,8 @@ fun AppScaffold(
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val secondaryTitle = secondaryBarTitle(currentRoute)
-    val barTitle =
-        when {
-            isSettings -> stringResource(R.string.nav_settings)
-            secondaryTitle != null -> secondaryTitle
-            else -> tab?.title
-        }
+    // 标题决策单独成函数：三路分支留在 AppScaffold 里会把圈复杂度顶到阈值。
+    val barTitle = resolveBarTitle(isSettings = isSettings, secondaryTitle = secondaryTitle, tabTitle = tab?.title)
     val showsTopBar = barTitle != null
     // 通栏只留一行标题：原先第二行是「GitHub · 磨砂玻璃」这类设计说明文案，
     // 属于给开发者看的注释，不该出现在产品界面里，也把标题区撑成了两行。

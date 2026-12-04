@@ -81,8 +81,8 @@
     <string name="profile_entry_library_desc">应用库</string>
     <string name="profile_entry_notifications">🔔 通知中心</string>
     <string name="profile_entry_notifications_desc">通知中心</string>
-    <string name="profile_entry_downloads">下载管理</string>
-    <string name="profile_entry_mirror">镜像加速设置</string>
+    <string name="profile_entry_downloads">📥 下载管理</string>
+    <string name="profile_entry_mirror">🚀 镜像加速设置</string>
     <string name="profile_entry_settings">🎨 外观与缓存</string>
     <string name="profile_entry_settings_desc">外观与缓存</string>
     <string name="profile_entry_permission">🔐 权限体检</string>

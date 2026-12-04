@@ -32,6 +32,60 @@
 - 补回归测试 `AuthRepositorySignInTest`：断言 token 登录成功后 `observeAuthState()`
   立即是 `SignedIn`（此前会一直是 `SignedOut`）。
 
+## [0.19.25] - 2026-12-04
+
+> 0.19.14 → 0.19.25 是一轮持续的界面重构与缺陷修复，按安装包迭代了十余版。
+> 0.19.4 → 0.19.13 为重构前的内部试错，未逐版记录。
+
+### 变更
+
+- **界面体系重构：从「磨砂玻璃」改为「白卡 + 细描边 + 极浅灰底」**（对标 komi-store）：
+  改动集中在令牌层 `Frost.kt` / `FrostSurface.kt` / `FrostChrome.kt`，一处生效全站。
+  页面底色改 `#F8F9FB → #F2F4F7`；卡片填充改为不透明纯白（原 62% 半透明）、描边
+  `#EDEFF3 / #E7EAEF / #E2E6EC` 三级；关闭四角彩色光斑与噪点（`noiseAlpha = 0f`）；
+  阴影由 18dp / 5% 收到 16dp / 12%（浅色下才看得见，解决"既不融合也不悬浮"的中间态）。
+- **通栏（TopBar）重建**：18dp 渐变雾带改为 1dp 分割线；标题 16sp → 20sp 粗体；
+  顶栏高度 56 → 50dp；删掉「GitHub · 磨砂玻璃」这类设计说明副标题。
+- **Insets 判定改为白名单**：原逻辑认为「有通栏就免外壳 padding」，但只有 `Search`
+  与 `Settings` 真正自己消费 `LocalFrostContentInsets`，导致 `Home` / `Discover`
+  从 y=0 开始绘制、被半透明通栏盖住，出现双层重影大字。现由 `consumingTabRoutes`
+  显式声明，其余页面一律由外壳补 padding。
+- **底部导航悬浮化**：`NavBarSideGap` 14 → 18dp、底部间距 12 → 14dp、圆角 28 → 27dp；
+  卡片与排版的紧凑化：`CardPaddingH` 16 → 14dp、`CardPaddingV` 14 → 11dp、
+  `CardRadius` 16 → 14dp、`CardGap` 8 → 6dp。
+- **逐页收口**：仓库列表删掉与外壳重复的自绘标题、星标改为可点文本、去掉三层叠加的
+  padding；「我的」页头部由垂直堆叠改为横排（头像 52dp 靠左，昵称/`@login`/bio 在右，
+  元信息合并为一行，统计字号下调）；功能列表从整行绿色胶囊改为白底行 + 右侧 `›`；
+  发现页删设计说明副标题、刷新并入榜单 Tab 行、精选卡「分享」从底部挪到标题右侧；
+  下载管理 / 权限体检 / 镜像设置 / 发布版本 / 版本详情 5 个二级页改为由外壳统一提供
+  通栏与返回键（`secondaryBarTitle()` 路由映射），不再各画一份。
+- **发现页榜单改版**：每行改为「序号 + 仓库名 + 描述 + `● 语言 / ★ n / ⑂ n / N 天前更新`」，
+  补上相对更新时间（`SimpleDateFormat` 解析 ISO，项目未启用 `java.time` desugaring）；
+  删掉每卡重复的平台推断行，口径说明移到列表末尾只出现一次。
+
+### 修复
+
+- **版本详情永远显示「未找到该应用」**（从仓库详情、搜索进入时必现）：原实现从
+  `DiscoverViewModel.uiState.allItems` 按 `owner/name` 匹配，而该缓存只有发现页刷过榜单
+  才有内容，其它入口点进来永远匹配不到。现改为 `ReleaseListViewModel` 按 `owner/name`
+  自行拉取 releases，空态区分「加载中 / 请求失败 / 未找到该版本 / 仓库无发布」四种。
+- **版本详情无法定位到指定版本**：路由补可选 `tag` 参数
+  （`release_detail/{owner}/{name}?tag={tag}`，tag 经 `Uri.encode`），发布版本列表项
+  此前没有点击行为、根本进不去详情，现已可点并携带版本号；不传 tag 的入口回落到最新版。
+- **登录后「按钮变灰、点击无反应」**：`AuthViewModel.doSignInWithPat()` 的
+  `isSubmitting = false` 写在 `when` 之后且没有 `try/finally`，任一异常或取消就永久停在
+  `true`，而该状态同时控制输入框与按钮的 `enabled`。现包 `try/finally` 复位，
+  `CancellationException` 在 ViewModel 与 `GitHubAuthApi.getCurrentUser()` 两处原样重抛。
+- **粘贴的 token 带换行导致 401**：登录前对 token 做 `trim()`（`Bearer xxx\n` 请求头非法）。
+- **「我的」页头像从不加载**：`ProfileHeader` 只有 `Surface` + 首字母文字，全文件没有图片
+  加载。现首字母垫底、`AsyncImage` 覆盖其上（成功盖住字母，失败自然露出）。
+
+### 变更（安全性）
+
+- **token 输入框改为明文**：去掉 `PasswordVisualTransformation` 与安全键盘
+  （`KeyboardType.Password` → `Text`）。打码后用户无法核对首尾是否粘全、是否带进空格。
+  TOTP 密钥框属长期密钥，保留打码。
+
 ## [0.19.3] - 2026-11-29
 
 ### 修复

@@ -7,6 +7,7 @@ package com.gy.githubclient.feature.profile.presentation
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -39,13 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
@@ -98,9 +101,9 @@ fun ProfileScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // 标题由外壳的 Frost 通栏绘制（本页在 AppScaffold 里已登记 title）。
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(FrostDimens.PagePadding)) {
-            Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineMedium, color = frost.textPrimary)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(4.dp))
 
             if (profile == null) {
                 Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -211,13 +214,17 @@ fun ProfileScreen(
 @Composable
 private fun ProfileHeader(profile: UserProfile) {
     val frost = LocalFrostColors.current
+    // 头像/昵称横排：原来是垂直居中堆叠 + 72dp 头像 + 一堆各占一行的副信息，
+    // 单张卡片长到 300dp 以上，一屏只能看到一个"我的"。
     FrostCard {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
-                modifier = Modifier.size(72.dp).clip(CircleShape),
+                modifier = Modifier.size(52.dp).clip(CircleShape),
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    // 首字母在底层：头像为空或加载失败时自然露出来，无需另做错误态。
+                    // 原先这里**只有**这个字母，没有任何图片加载代码，所以头像永远是个字母。
                     Text(
                         text =
                             profile.name
@@ -229,57 +236,66 @@ private fun ProfileHeader(profile: UserProfile) {
                                     ?.uppercaseChar()
                                     ?.toString()
                                     .orEmpty(),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    profile.avatarUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                        // avatars.githubusercontent.com 与 api.github.com 不同域，
+                        // 不走镜像改写，直连即可（Coil 自带磁盘缓存）。
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = profile.name ?: profile.login,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = frost.textPrimary,
+                )
+                Text(
+                    text = "@${profile.login}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.textTertiary,
+                )
+                profile.bio?.takeIf { it.isNotBlank() }?.let { bio ->
+                    Text(
+                        text = bio,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textSecondary,
+                    )
+                }
+                // company / location / 个人网站 / 创建时间合并成一条元信息，
+                // 原来这四项各占一行，四行小字只为说明"这个人是谁"。
+                val meta =
+                    listOfNotNull(
+                        profile.company,
+                        profile.location,
+                        profile.blog?.takeIf { it.isNotBlank() },
+                        profile.createdAt?.take(10),
+                    ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textTertiary,
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = profile.name ?: profile.login,
-                style = MaterialTheme.typography.titleLarge,
-                color = frost.textPrimary,
-            )
-            Text(
-                text = "@${profile.login}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = frost.textTertiary,
-            )
-            profile.bio?.let { bio ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = bio,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            val meta = listOfNotNull(profile.company, profile.location).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(meta, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
-            }
-            // v0.10.0 N4：补全个人网站与创建时间（截图对照项）。
-            if (!profile.blog.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text("🔗 ${profile.blog}", style = MaterialTheme.typography.labelSmall, color = frost.primaryInk)
-            }
-            profile.createdAt?.let { created ->
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.profile_created_at, created.take(10)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = frost.textTertiary,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                StatItem(value = profile.publicRepos, label = stringResource(R.string.stat_repos))
-                StatItem(value = profile.followers, label = stringResource(R.string.stat_followers))
-                StatItem(value = profile.following, label = stringResource(R.string.stat_following))
-                StatItem(value = profile.publicGists, label = "Gist")
-            }
+        }
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            StatItem(value = profile.publicRepos, label = stringResource(R.string.stat_repos))
+            StatItem(value = profile.followers, label = stringResource(R.string.stat_followers))
+            StatItem(value = profile.following, label = stringResource(R.string.stat_following))
+            StatItem(value = profile.publicGists, label = "Gist")
         }
     }
 }
@@ -291,7 +307,7 @@ private fun StatItem(
 ) {
     val frost = LocalFrostColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value.toString(), style = MaterialTheme.typography.titleLarge, color = frost.textPrimary)
+        Text(text = value.toString(), style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
     }
 }
@@ -308,16 +324,28 @@ private fun FullWidthButton(
     onClick: () -> Unit,
     contentDescription: String? = null,
 ) {
-    Button(
-        onClick = onClick,
+    val frost = LocalFrostColors.current
+    // 参考稿的入口是「白底列表行 + 右侧箭头」：原实现用 Material Button 整行实心绿，
+    // 十几个入口叠在一起就是一片绿胶囊，既压过内容也分不清主次。
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 15.dp)
                 .semantics {
                     contentDescription?.let { this.contentDescription = it }
                 },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = frost.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = "›", fontSize = 20.sp, color = frost.textTertiary)
     }
 }
 

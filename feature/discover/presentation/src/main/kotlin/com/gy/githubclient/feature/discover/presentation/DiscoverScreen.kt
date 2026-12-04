@@ -5,18 +5,22 @@
 
 package com.gy.githubclient.feature.discover.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -32,6 +36,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.core.presentation.theme.FrostCard
@@ -39,10 +44,12 @@ import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.discover.domain.model.DiscoverCategory
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
-import com.gy.githubclient.feature.discover.domain.model.PlatformInference
 import com.gy.githubclient.feature.discover.domain.model.RankQueryFactory
 import com.gy.githubclient.feature.search.domain.model.RepoHit
 import org.koin.androidx.compose.koinViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * 商店发现页：榜单 tab（精选/趋势/新发布/热门）+ 分类筛选 + 卡片列表 + 分享。
@@ -60,29 +67,14 @@ fun DiscoverScreen(
     viewModel: DiscoverViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val frost = LocalFrostColors.current
     // 先取出可空错误：`uiState` 是委托属性，直接对它做智能转换不成立。
     val refreshError = uiState.refreshError
 
-    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = viewModel::refresh, enabled = !uiState.isRefreshing) {
-                Text(stringResource(if (uiState.isRefreshing) R.string.refreshing else R.string.refresh))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.subtitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = frost.textSecondary,
-        )
-        Spacer(Modifier.height(FrostDimens.SectionGap))
+    // 标题由外壳 Frost 通栏统一绘制（本页在 AppScaffold 里已有 title）。
+    // 原页面自绘大标题 + 一行「精选源项目 · Release 实时更新 · 支持镜像加速下载」，
+    // 既是设计说明文案，也把两行 chip 挤到了通栏下面重叠。
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = FrostDimens.PagePadding)) {
+        Spacer(Modifier.height(8.dp))
 
         // 刷新失败曾经完全静默（事件被消费方忽略），现在以可重试的错误行呈现。
         if (refreshError != null) {
@@ -90,20 +82,25 @@ fun DiscoverScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        // 榜单 tab（v0.11.0 N6 加「趋势」）。
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            RankTab.entries.forEach { tab ->
-                FilterChip(
-                    selected = uiState.rankTab == tab,
-                    onClick = { viewModel.onRankTabSelected(tab) },
-                    label = { Text(tab.labelText()) },
-                )
+        // 榜单 tab（v0.11.0 N6 加「趋势」）与刷新同一行：刷新不该独占一整行。
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                RankTab.entries.forEach { tab ->
+                    FilterChip(
+                        selected = uiState.rankTab == tab,
+                        onClick = { viewModel.onRankTabSelected(tab) },
+                        label = { Text(tab.labelText()) },
+                    )
+                }
+            }
+            TextButton(onClick = viewModel::refresh, enabled = !uiState.isRefreshing) {
+                Text(stringResource(if (uiState.isRefreshing) R.string.refreshing else R.string.refresh))
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         when (uiState.rankTab) {
             RankTab.FEATURED ->
@@ -184,15 +181,29 @@ private fun DiscoverCard(
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = cardDescription },
         onClick = onOpen,
     ) {
-        Text(
-            text = item.featured.fullName,
-            style = MaterialTheme.typography.titleMedium,
-            color = frost.textPrimary,
-        )
-        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.featured.fullName,
+                style = MaterialTheme.typography.titleMedium,
+                color = frost.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            // 分享从卡片底部的 TextButton 挪到标题右侧：TextButton 自带 48dp 高度，
+            // 放在底部等于每张卡凭空多出一整行，一屏少半张卡。
+            Text(
+                text = stringResource(R.string.share),
+                style = MaterialTheme.typography.labelMedium,
+                color = frost.primaryInk,
+                modifier =
+                    Modifier
+                        .clickable(onClick = onShare)
+                        .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         Text(
             text = item.featured.tagline,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = frost.textSecondary,
         )
         if (item.featured.topics.isNotEmpty()) {
@@ -228,10 +239,6 @@ private fun DiscoverCard(
                 color = frost.textTertiary,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        // 原先还有「详情 / 下载」按钮：与整卡 onClick 同一动作，嵌套 clickable 会让读屏
-        // 在同一节点上听到两个重复动作，故删除；卡片朗读文本已说明「打开 Release 详情」。
-        TextButton(onClick = onShare) { Text(stringResource(R.string.share)) }
     }
 }
 
@@ -272,9 +279,17 @@ private fun RankList(
             uiState.rankItems.isEmpty() -> EmptyBlock(text = stringResource(R.string.empty_rank))
 
             else ->
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
-                    items(uiState.rankItems, key = { it.id }) { hit ->
-                        RankCard(hit = hit, onOpen = onOpenRelease)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(uiState.rankItems, key = { _, hit -> hit.id }) { index, hit ->
+                        RankCard(index = index + 1, hit = hit, onOpen = onOpenRelease)
+                    }
+                    // 榜单口径说明保留一次，不再每张卡片重复一遍。
+                    item(key = "rank_disclaimer") {
+                        Text(
+                            text = stringResource(R.string.rank_disclaimer),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textTertiary,
+                        )
                     }
                 }
         }
@@ -283,6 +298,7 @@ private fun RankList(
 
 @Composable
 private fun RankCard(
+    index: Int,
     hit: RepoHit,
     onOpen: (owner: String, name: String) -> Unit,
 ) {
@@ -298,63 +314,95 @@ private fun RankCard(
             hit.stargazersCount,
             hit.forksCount,
         )
+    // 更新时间按「N 分钟/小时/天前」显示：ISO 字符串直接铺在卡片里没人看得懂。
+    val updatedLabel =
+        hit.updatedAt?.let { iso ->
+            minutesAgo(iso)?.let { minutes ->
+                when {
+                    minutes < 60L -> stringResource(R.string.updated_minutes, minutes.coerceAtLeast(1).toInt())
+                    minutes < 1440L -> stringResource(R.string.updated_hours, (minutes / 60).toInt())
+                    minutes < 43_200L -> stringResource(R.string.updated_days, (minutes / 1440).toInt())
+                    else -> stringResource(R.string.updated_months, (minutes / 43_200).toInt())
+                }
+            }
+        }
 
     FrostCard(
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = cardDescription },
         onClick = if (canOpen) ({ onOpen(owner, name) }) else null,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        Text(
-            text = hit.fullName,
-            style = MaterialTheme.typography.titleMedium,
-            color = frost.textPrimary,
-        )
-        hit.description?.let { desc ->
-            Spacer(Modifier.height(4.dp))
+        Row {
+            // 序号列固定 22dp：参考稿的榜单感来自这一列，宽度不固定会让名称起点参差。
             Text(
-                text = desc,
-                style = MaterialTheme.typography.bodySmall,
-                color = frost.textSecondary,
-                maxLines = 2,
+                text = index.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = frost.textTertiary,
+                modifier = Modifier.width(22.dp),
             )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            hit.language?.let { language ->
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = language,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = frost.primaryInk,
+                    text = hit.fullName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = frost.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                hit.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    hit.language?.let { language ->
+                        Text(
+                            text = "● $language",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textSecondary,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.stars, hit.stargazersCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textSecondary,
+                    )
+                    Text(
+                        text = stringResource(R.string.forks, hit.forksCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = frost.textSecondary,
+                    )
+                    updatedLabel?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = frost.textTertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            Text(
-                text = stringResource(R.string.stars, hit.stargazersCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = frost.textSecondary,
-            )
-            Text(
-                text = stringResource(R.string.forks, hit.forksCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = frost.textSecondary,
-            )
         }
-        // v0.11.0 N7：平台标签启发式推断，仅展示并明示「推断」，不声称官方数据。
-        // 榜单卡片没有资产文件清单，第二个入参传空表——推断只依据 topics，口径不放大。
-        val platforms = PlatformInference.infer(hit.topics, emptyList())
-        if (platforms.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.platform_inferred, platforms.joinToString(" / ")),
-                style = MaterialTheme.typography.labelSmall,
-                color = frost.warning,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.rank_disclaimer),
-            style = MaterialTheme.typography.labelSmall,
-            color = frost.textTertiary,
-        )
     }
+}
+
+/** ISO 8601 → 距今分钟数；解析失败返回 null（不猜、不显示假时间）。 */
+private fun minutesAgo(iso: String): Long? {
+    val parsed =
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+                .apply { timeZone = TimeZone.getTimeZone("UTC") }
+                .parse(iso)
+        }.getOrNull() ?: return null
+    return (System.currentTimeMillis() - parsed.time) / 60_000L
 }
 
 @Composable

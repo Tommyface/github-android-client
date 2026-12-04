@@ -38,6 +38,13 @@
     <string name="share">分享</string>
     <string name="rank_disclaimer">非官方榜单 · 基于 GitHub Search API · 下载数无公开 API 故不展示</string>
 
+    <string name="no_release_matched">未找到该版本，请返回列表刷新后重试</string>
+    <string name="loading_release">正在获取该仓库的发布信息…</string>
+    <string name="no_release_published">该仓库暂无已发布的版本</string>
+    <string name="updated_minutes">%1$d 分钟前更新</string>
+    <string name="updated_hours">%1$d 小时前更新</string>
+    <string name="updated_days">%1$d 天前更新</string>
+    <string name="updated_months">%1$d 个月前更新</string>
     <string name="stars">★ %1$d</string>
     <string name="forks">⑂ %1$d</string>
     <string name="platform_inferred">平台（推断）：%1$s</string>

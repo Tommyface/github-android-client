@@ -253,9 +253,12 @@ private fun Modifier.shadowGlass(
     frost: FrostColors,
     shape: Shape,
 ): Modifier {
-    val baseAlpha = if (frost.isDark) 0.26f else 0.07f
+    // 只有真"浮"起来的元素（底部导航、菜单浮层）走这里：卡片一律靠 1dp 描边分层。
+    // 原先 8dp / 5% 的强度在白底上几乎看不见，底部胶囊既没融进背景也没浮起来，
+    // 变成一块贴在屏幕上的白板。
+    val baseAlpha = if (frost.isDark) 0.46f else 0.12f
     return shadow(
-        elevation = 18.dp,
+        elevation = 16.dp,
         shape = shape,
         clip = false,
         ambientColor = Color.Black.copy(alpha = baseAlpha),

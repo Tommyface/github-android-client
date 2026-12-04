@@ -20,6 +20,11 @@
     <string name="nav_tab_search_subtitle">仓库 · 代码 · 用户</string>
     <string name="nav_tab_profile">我的</string>
     <string name="nav_settings">设置</string>
+    <string name="nav_title_downloads">下载管理</string>
+    <string name="nav_title_mirror">镜像加速</string>
+    <string name="nav_title_permission">权限体检</string>
+    <string name="nav_title_release_list">发布版本</string>
+    <string name="nav_title_release_detail">版本详情</string>
 
     <!-- 离线提示条 -->
     <string name="offline_banner">离线模式 · 显示本地缓存数据</string>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +62,9 @@ import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostLevel
 import com.gy.githubclient.core.presentation.theme.FrostSurface
+import com.gy.githubclient.core.presentation.theme.FrostTopBar
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
+import com.gy.githubclient.core.presentation.theme.LocalFrostContentInsets
 import com.gy.githubclient.feature.repo.domain.model.CheckConclusion
 import com.gy.githubclient.feature.repo.domain.model.CheckOverview
 import com.gy.githubclient.feature.repo.domain.model.Contributor
@@ -113,226 +116,241 @@ fun RepoDetailScreen(
     val forks by viewModel.forks.collectAsStateWithLifecycle()
     val forksTruncated by viewModel.forksTruncated.collectAsStateWithLifecycle()
     val frost = LocalFrostColors.current
+    val insets = LocalFrostContentInsets.current
 
     LaunchedEffect(owner, name) {
         viewModel.openDetail(owner, name)
     }
 
-    // 单一 LazyColumn：任意高度内容（README/分支）均完整渲染，不发生 Column 嵌套截断（v0.5.1 教训）。
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Button(onClick = onBack) { Text(stringResource(R.string.repo_detail_back)) }
-        }
-
-        if (repo == null) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 32.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            return@LazyColumn
-        }
-
-        val current = repo ?: return@LazyColumn
-
-        item {
-            Column {
-                Text(current.fullName, style = MaterialTheme.typography.headlineSmall, color = frost.textPrimary)
-                current.description?.let {
-                    Spacer(Modifier.height(4.dp))
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = frost.textSecondary)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("★ ${current.stargazersCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
-                    Text("⑂ ${current.forksCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
-                    Text("Issues ${current.openIssuesCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.repo_detail_default_branch, current.defaultBranch),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = frost.textSecondary,
-                )
-                current.language?.let {
-                    Text(
-                        stringResource(R.string.repo_detail_language, it),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = frost.textSecondary,
-                    )
-                }
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { viewModel.toggleStar(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (current.isStarred) R.string.repo_detail_unstar else R.string.repo_detail_star))
-                }
-                Button(onClick = { viewModel.fork(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (current.isFork) R.string.repo_detail_is_fork else R.string.repo_detail_fork))
-                }
-                OutlinedButton(onClick = { viewModel.downloadZip(current) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_detail_download_zip, selectedRef))
-                }
-                OutlinedButton(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) {
-                    Text("📦 Releases / Tags")
-                }
-                OutlinedButton(onClick = { onOpenFiles(selectedRef) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_detail_browse_files, selectedRef))
-                }
-                OutlinedButton(onClick = onOpenCommits, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_detail_commits))
-                }
-                OutlinedButton(onClick = onOpenActions, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_detail_actions))
-                }
-                OutlinedButton(onClick = onOpenCommunity, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_community_entry))
-                }
-                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.repo_settings_entry))
-                }
-                OutlinedButton(onClick = onOpenUpload, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.upload_file_entry))
-                }
-            }
-        }
-
-        item {
-            StarTrendCard(starHistory = starHistory)
-        }
-
-        item {
-            CheckCard(overview = checkOverview, ref = selectedRef)
-        }
-
-        item {
-            RepoInfoCard(repo = current)
-        }
-
-        item {
-            LanguageCard(languages = languages)
-        }
-
-        item {
-            ContributorCard(contributors = contributors)
-        }
-
-        item {
-            LabelCard(labels = labels)
-        }
-
-        item {
-            MilestoneCard(milestones = milestones)
-        }
-
-        item {
-            ForkCard(forks = forks, truncated = forksTruncated)
-        }
-
-        item {
-            IssueSection(
-                owner = owner,
-                name = name,
-                issues = issues,
-                truncated = issuesTruncated,
-                detail = issueDetail,
-                onOpenIssue = { viewModel.openIssue(it) },
-                onCloseIssue = { viewModel.closeIssue() },
-                onRefreshIssues = { viewModel.refreshIssues() },
-                onReloadIssueDetail = { viewModel.openIssue(it) },
-                pullFiles = pullFiles,
-                pullFilesError = pullFilesError,
-                onRetryPullFiles = { viewModel.retryPullFiles() },
-            )
-        }
-
-        item {
-            Text("README", style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
-        }
-
-        when (readmeState) {
-            ReadmeUiState.Loading, ReadmeUiState.Idle -> {
+    // 通栏由本页自绘：本页登记在 AppScaffold 的 selfChromeRoutes 里，外壳既不画通栏
+    // 也不补 padding，页面必须自己画、并把通栏高度写进 contentPadding，
+    // 否则内容从 y=0 起画，被通栏压住（此前这里是整行一个「返回」按钮顶在最上面）。
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 单一 LazyColumn：任意高度内容（README/分支）均完整渲染，不发生 Column 嵌套截断（v0.5.1 教训）。
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding =
+                PaddingValues(
+                    start = FrostDimens.PagePadding,
+                    end = FrostDimens.PagePadding,
+                    top = insets.top,
+                    bottom = insets.bottom,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (repo == null) {
                 item {
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(top = 32.dp),
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         CircularProgressIndicator()
                     }
                 }
+                return@LazyColumn
             }
 
-            ReadmeUiState.NotAvailable -> {
-                item {
+            val current = repo ?: return@LazyColumn
+
+            item {
+                Column {
+                    Text(current.fullName, style = MaterialTheme.typography.headlineSmall, color = frost.textPrimary)
+                    current.description?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = frost.textSecondary)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text("★ ${current.stargazersCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
+                        Text("⑂ ${current.forksCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
+                        Text("Issues ${current.openIssuesCount}", style = MaterialTheme.typography.labelLarge, color = frost.primaryInk)
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        stringResource(R.string.repo_detail_no_readme),
+                        stringResource(R.string.repo_detail_default_branch, current.defaultBranch),
                         style = MaterialTheme.typography.bodySmall,
-                        color = frost.textTertiary,
+                        color = frost.textSecondary,
                     )
-                }
-            }
-
-            is ReadmeUiState.Loaded -> {
-                val loaded = (readmeState as ReadmeUiState.Loaded).readme
-                items(
-                    parseMarkdownBlocks(loaded.content),
-                    key = { it.renderKey() },
-                    contentType = { it::class.simpleName },
-                ) { block ->
-                    MarkdownBlockView(
-                        block = block,
-                        owner = owner,
-                        repo = name,
-                        defaultBranch = current.defaultBranch,
-                    )
-                }
-            }
-        }
-
-        item {
-            Text(
-                stringResource(R.string.repo_detail_branches_title, branches.size),
-                style = MaterialTheme.typography.titleMedium,
-                color = frost.textPrimary,
-            )
-        }
-        items(branches, key = { "branch_${it.name}" }) { branch ->
-            val isSelected = branch.name == selectedRef
-            FrostSurface(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        // 分支行整体可点，保证最小 48dp 触控高度并声明 Button 角色。
-                        .heightIn(min = 48.dp)
-                        .semantics { role = Role.Button },
-                level = if (isSelected) FrostLevel.L3 else FrostLevel.L2,
-                onClick = { viewModel.selectBranch(branch.name) },
-            ) {
-                Row(Modifier.padding(horizontal = FrostDimens.CardPaddingH, vertical = 12.dp)) {
-                    Text(
-                        if (isSelected) "✓ ${branch.name}" else branch.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isSelected) frost.primaryInk else frost.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (branch.isProtected) {
+                    current.language?.let {
                         Text(
-                            stringResource(R.string.repo_detail_protected),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = frost.textTertiary,
+                            stringResource(R.string.repo_detail_language, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = frost.textSecondary,
                         )
                     }
                 }
             }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.toggleStar(current) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (current.isStarred) R.string.repo_detail_unstar else R.string.repo_detail_star))
+                    }
+                    Button(onClick = { viewModel.fork(current) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (current.isFork) R.string.repo_detail_is_fork else R.string.repo_detail_fork))
+                    }
+                    OutlinedButton(onClick = { viewModel.downloadZip(current) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_detail_download_zip, selectedRef))
+                    }
+                    OutlinedButton(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) {
+                        Text("📦 Releases / Tags")
+                    }
+                    OutlinedButton(onClick = { onOpenFiles(selectedRef) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_detail_browse_files, selectedRef))
+                    }
+                    OutlinedButton(onClick = onOpenCommits, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_detail_commits))
+                    }
+                    OutlinedButton(onClick = onOpenActions, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_detail_actions))
+                    }
+                    OutlinedButton(onClick = onOpenCommunity, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_community_entry))
+                    }
+                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.repo_settings_entry))
+                    }
+                    OutlinedButton(onClick = onOpenUpload, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.upload_file_entry))
+                    }
+                }
+            }
+
+            item {
+                StarTrendCard(starHistory = starHistory)
+            }
+
+            item {
+                CheckCard(overview = checkOverview, ref = selectedRef)
+            }
+
+            item {
+                RepoInfoCard(repo = current)
+            }
+
+            item {
+                LanguageCard(languages = languages)
+            }
+
+            item {
+                ContributorCard(contributors = contributors)
+            }
+
+            item {
+                LabelCard(labels = labels)
+            }
+
+            item {
+                MilestoneCard(milestones = milestones)
+            }
+
+            item {
+                ForkCard(forks = forks, truncated = forksTruncated)
+            }
+
+            item {
+                IssueSection(
+                    owner = owner,
+                    name = name,
+                    issues = issues,
+                    truncated = issuesTruncated,
+                    detail = issueDetail,
+                    onOpenIssue = { viewModel.openIssue(it) },
+                    onCloseIssue = { viewModel.closeIssue() },
+                    onRefreshIssues = { viewModel.refreshIssues() },
+                    onReloadIssueDetail = { viewModel.openIssue(it) },
+                    pullFiles = pullFiles,
+                    pullFilesError = pullFilesError,
+                    onRetryPullFiles = { viewModel.retryPullFiles() },
+                )
+            }
+
+            item {
+                Text("README", style = MaterialTheme.typography.titleMedium, color = frost.textPrimary)
+            }
+
+            when (readmeState) {
+                ReadmeUiState.Loading, ReadmeUiState.Idle -> {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+
+                ReadmeUiState.NotAvailable -> {
+                    item {
+                        Text(
+                            stringResource(R.string.repo_detail_no_readme),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = frost.textTertiary,
+                        )
+                    }
+                }
+
+                is ReadmeUiState.Loaded -> {
+                    val loaded = (readmeState as ReadmeUiState.Loaded).readme
+                    items(
+                        parseMarkdownBlocks(loaded.content),
+                        key = { it.renderKey() },
+                        contentType = { it::class.simpleName },
+                    ) { block ->
+                        MarkdownBlockView(
+                            block = block,
+                            owner = owner,
+                            repo = name,
+                            defaultBranch = current.defaultBranch,
+                        )
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    stringResource(R.string.repo_detail_branches_title, branches.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = frost.textPrimary,
+                )
+            }
+            items(branches, key = { "branch_${it.name}" }) { branch ->
+                val isSelected = branch.name == selectedRef
+                FrostSurface(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            // 分支行整体可点，保证最小 48dp 触控高度并声明 Button 角色。
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.Button },
+                    level = if (isSelected) FrostLevel.L3 else FrostLevel.L2,
+                    onClick = { viewModel.selectBranch(branch.name) },
+                ) {
+                    Row(Modifier.padding(horizontal = FrostDimens.CardPaddingH, vertical = 12.dp)) {
+                        Text(
+                            if (isSelected) "✓ ${branch.name}" else branch.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isSelected) frost.primaryInk else frost.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (branch.isProtected) {
+                            Text(
+                                stringResource(R.string.repo_detail_protected),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = frost.textTertiary,
+                            )
+                        }
+                    }
+                }
+            }
         }
+
+        FrostTopBar(
+            title = repo?.fullName ?: "$owner/$name",
+            onBack = onBack,
+            largeTitle = false,
+        )
     }
 }
 

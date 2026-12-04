@@ -25,6 +25,7 @@ import com.gy.githubclient.feature.auth.domain.usecase.SignOutUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.StartDeviceFlowUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.TotpEnrollmentUseCase
 import com.gy.githubclient.feature.auth.domain.usecase.VerifyTotpUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -156,10 +157,15 @@ class AuthViewModel(
     }
 
     fun signIn() {
-        val token = _uiState.value.primaryToken
+        // 粘贴来源常带首尾空白/换行：原值直接拼进 Authorization 头会让请求头非法，
+        // Ktor 抛异常后被网络兜底吞成「网络错误」，用户看到的却是「点了没反应」。
+        val token = _uiState.value.primaryToken.trim()
         if (token.isBlank()) {
             _events.trySend(AuthEvent.ShowMessage(AuthMessage.PrimaryTokenRequired))
             return
+        }
+        if (token != _uiState.value.primaryToken) {
+            _uiState.value = _uiState.value.copy(primaryToken = token)
         }
         // 已登记 TOTP 第二因子：先挂起登录动作、弹 2FA 挑战，验证通过后再继续。
         if (_uiState.value.totpEnrolled && !_uiState.value.totpChallengeActive) {
@@ -171,27 +177,39 @@ class AuthViewModel(
         viewModelScope.launch { doSignInWithPat(token) }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun doSignInWithPat(token: String) {
         _uiState.value = _uiState.value.copy(isSubmitting = true)
-        when (val result = signInWithPat(token)) {
-            is AuthResult.Success -> {
-                _events.trySend(AuthEvent.LoginSuccess)
-                _uiState.value = _uiState.value.copy(primaryToken = "")
+        try {
+            when (val result = signInWithPat(token)) {
+                is AuthResult.Success -> {
+                    _events.trySend(AuthEvent.LoginSuccess)
+                    _uiState.value = _uiState.value.copy(primaryToken = "")
+                }
+
+                is AuthResult.Failure.InvalidToken ->
+                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenInvalid))
+
+                is AuthResult.Failure.RateLimited ->
+                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.RateLimited))
+
+                is AuthResult.Failure.Network ->
+                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.Network(result.cause.toString())))
+
+                is AuthResult.Failure.UnsupportedScope ->
+                    _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenScopeInsufficient))
             }
-
-            is AuthResult.Failure.InvalidToken ->
-                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenInvalid))
-
-            is AuthResult.Failure.RateLimited ->
-                _events.trySend(AuthEvent.ShowMessage(AuthMessage.RateLimited))
-
-            is AuthResult.Failure.Network ->
-                _events.trySend(AuthEvent.ShowMessage(AuthMessage.Network(result.cause.toString())))
-
-            is AuthResult.Failure.UnsupportedScope ->
-                _events.trySend(AuthEvent.ShowMessage(AuthMessage.TokenScopeInsufficient))
+        } catch (cancellation: CancellationException) {
+            // 取消要走 finally 复位，但不能当成失败提示，也不能吞掉取消语义。
+            throw cancellation
+        } catch (error: Throwable) {
+            // 仓储层意外异常（安全存储写入失败、序列化异常等）原会直接冒泡，
+            // 而 isSubmitting 的复位写在 when 之后 —— 一旦抛出就再也不会执行，
+            // 输入框与按钮同时被置灰，此后再点「登录」毫无反应。
+            _events.trySend(AuthEvent.ShowMessage(AuthMessage.Network(error.message ?: error.toString())))
+        } finally {
+            _uiState.value = _uiState.value.copy(isSubmitting = false)
         }
-        _uiState.value = _uiState.value.copy(isSubmitting = false)
     }
 
     /** 2FA 挑战：输入 6 位码。验证通过后继续挂起的登录；失败计入次数限制。 */

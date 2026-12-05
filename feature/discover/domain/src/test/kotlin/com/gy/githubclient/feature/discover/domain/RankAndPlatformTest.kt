@@ -7,6 +7,7 @@ package com.gy.githubclient.feature.discover.domain
 
 import com.gy.githubclient.feature.discover.domain.model.PlatformInference
 import com.gy.githubclient.feature.discover.domain.model.RankQueryFactory
+import com.gy.githubclient.feature.discover.domain.model.RankWindow
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +44,37 @@ class RankAndPlatformTest {
     fun languageListStartsWithAll() {
         assertEquals("全部", RankQueryFactory.LANGUAGES.first())
         assertTrue(RankQueryFactory.LANGUAGES.contains("Kotlin"))
+    }
+
+    @Test
+    fun trendTermCarriesWindowAndLoweredThreshold() {
+        val since = "2026-11-24"
+        val today = RankQueryFactory.buildTrendTerm("全部", RankWindow.TODAY, since)
+        assertTrue(today.contains("created:>$since"))
+        // 今日榜门槛必须远低于月榜，否则"今天新建且已有 100 star"几乎不可能存在。
+        assertTrue(today.contains("stars:>${RankWindow.TODAY.starThreshold}"))
+        assertTrue(RankWindow.TODAY.starThreshold < RankWindow.MONTH.starThreshold)
+
+        val weekKotlin = RankQueryFactory.buildTrendTerm("Kotlin", RankWindow.WEEK, since)
+        assertTrue(weekKotlin.contains("stars:>${RankWindow.WEEK.starThreshold}"))
+        assertTrue(weekKotlin.contains("language:Kotlin"))
+    }
+
+    @Test
+    fun trendTermSkipsLanguageForAll() {
+        val term = RankQueryFactory.buildTrendTerm("全部", RankWindow.WEEK, "2026-11-24")
+        assertTrue(!term.contains("language:"))
+        assertEquals(2, term.split(" ").size)
+    }
+
+    @Test
+    fun windowsAreOrderedByLength() {
+        assertEquals(listOf(1, 7, 30), RankWindow.entries.map { it.days })
+        // 门槛随窗口单调上升：窗口越长，能攒到的 star 越多。
+        assertEquals(
+            listOf(5, 30, 100),
+            RankWindow.entries.map { it.starThreshold },
+        )
     }
 
     @Test

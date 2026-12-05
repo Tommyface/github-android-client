@@ -15,6 +15,7 @@ import com.gy.githubclient.feature.discover.domain.model.DiscoverCategory
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
 import com.gy.githubclient.feature.discover.domain.model.RankQueryFactory
+import com.gy.githubclient.feature.discover.domain.model.RankWindow
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.usecase.BuildShareTextUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ObserveDiscoverUseCase
@@ -86,6 +87,8 @@ data class DiscoverUiState(
     val isRankLoading: Boolean = false,
     /** v0.11.0 N6：语言筛选，取值为 RankQueryFactory.LANGUAGES 之一。 */
     val rankLanguage: String = RankQueryFactory.LANGUAGES.first(),
+    /** 0.21.0：涨势榜的时间窗口（今日/本周/本月），只在「趋势」tab 下生效。 */
+    val rankWindow: RankWindow = RankWindow.MONTH,
     /** 榜单查询口径（非官方近似标注），随 tab 变化；精选页为 null。 */
     val rankNote: RankNoteKind? = null,
 ) {
@@ -136,26 +139,45 @@ class DiscoverViewModel(
     fun onRankTabSelected(tab: RankTab) {
         _uiState.value = _uiState.value.copy(rankTab = tab)
         if (tab == RankTab.FEATURED) return
-        loadRank(tab, _uiState.value.rankLanguage)
+        loadRank(tab, _uiState.value.rankLanguage, _uiState.value.rankWindow)
     }
 
     /** v0.11.0 N6：切换语言筛选后重拉当前榜单。 */
     fun onRankLanguageSelected(language: String) {
         _uiState.value = _uiState.value.copy(rankLanguage = language)
         val tab = _uiState.value.rankTab
-        if (tab != RankTab.FEATURED) loadRank(tab, language)
+        if (tab != RankTab.FEATURED) loadRank(tab, language, _uiState.value.rankWindow)
+    }
+
+    /**
+     * 0.21.0：切换涨势窗口（今日/本周/本月）。
+     *
+     * 只在「趋势」tab 有意义——「新发布」「热门」不带 created 过滤，换窗口不影响结果，
+     * 因此这两个 tab 下不重拉，避免用户看到无意义的加载。
+     */
+    fun onRankWindowSelected(window: RankWindow) {
+        _uiState.value = _uiState.value.copy(rankWindow = window)
+        val tab = _uiState.value.rankTab
+        if (tab == RankTab.TRENDING) loadRank(tab, _uiState.value.rankLanguage, window)
     }
 
     private fun loadRank(
         tab: RankTab,
         language: String,
+        window: RankWindow,
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isRankLoading = true, rankNote = tab.toRankNoteKind())
             val trending = tab == RankTab.TRENDING
+            val term =
+                if (trending) {
+                    RankQueryFactory.buildTrendTerm(language, window, RankQueryFactory.sinceDateFor(window))
+                } else {
+                    RankQueryFactory.buildTerm(language, RankQueryFactory.sinceDate(), trending = false)
+                }
             val query =
                 SearchQuery(
-                    term = RankQueryFactory.buildTerm(language, RankQueryFactory.sinceDate(), trending),
+                    term = term,
                     type = SearchType.REPOSITORY,
                     sort = if (tab == RankTab.NEW) "updated" else "stars",
                     order = SearchOrder.DESC,

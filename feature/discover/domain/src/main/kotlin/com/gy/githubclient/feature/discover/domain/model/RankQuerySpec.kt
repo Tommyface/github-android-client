@@ -9,6 +9,22 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 
 /**
+ * 涨势榜的时间窗口（0.21.0）。
+ *
+ * GitHub 没有"今日 star 增量"这类接口，Search API 只能按创建时间过滤，
+ * 所以用「窗口内新建仓库的累计 star」近似"这段时间涨得最快的项目"。
+ * 窗口越短，能达到的 star 越少，门槛必须同步下调，否则今日榜永远是空的。
+ */
+enum class RankWindow(
+    val days: Int,
+    val starThreshold: Int,
+) {
+    TODAY(1, 5),
+    WEEK(7, 30),
+    MONTH(30, 100),
+}
+
+/**
  * 榜单查询构造（v0.11.0 N6）：语言 qualifier + 趋势 created:>date。
  * 口径均为 Search API 官方 qualifier，结果在 UI 明示「非官方近似榜」。
  */
@@ -18,6 +34,9 @@ object RankQueryFactory {
 
     /** 近 N 天新建仓库的日期下界（ISO yyyy-MM-dd）；无参签名不暴露 Instant 类型。 */
     fun sinceDate(): String = sinceDateAt(Clock.System.now(), TRENDING_WINDOW_DAYS)
+
+    /** 指定窗口的日期下界。 */
+    fun sinceDateFor(window: RankWindow): String = sinceDateAt(Clock.System.now(), window.days)
 
     /** 可注入时刻的纯函数版本，供单测固定时钟。 */
     internal fun sinceDateAt(
@@ -39,6 +58,21 @@ object RankQueryFactory {
         val parts = mutableListOf<String>()
         if (trending) parts += "created:>$sinceDate"
         parts += "stars:>$STAR_THRESHOLD"
+        if (language.isNotBlank() && language != LANGUAGES.first()) parts += "language:$language"
+        return parts.joinToString(" ")
+    }
+
+    /**
+     * 涨势榜 qualifier：窗口化 created + 随窗口下调的 star 门槛。
+     *
+     * 门槛与窗口绑定在 [RankWindow] 上而不是调用方传，避免"今日 + stars:>100"这种必然空结果的组合。
+     */
+    fun buildTrendTerm(
+        language: String,
+        window: RankWindow,
+        sinceDate: String,
+    ): String {
+        val parts = mutableListOf("created:>$sinceDate", "stars:>${window.starThreshold}")
         if (language.isNotBlank() && language != LANGUAGES.first()) parts += "language:$language"
         return parts.joinToString(" ")
     }

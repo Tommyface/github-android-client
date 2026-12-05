@@ -25,9 +25,11 @@ jobs:
     name: build & publish
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # 发布环境：Settings → Environments 建同名环境并配 required reviewers。
-    # 一是密钥 secret 挂在环境上时，只有人工批准后才被注入，误推 tag 不会自动发版；
-    # 二是环境留痕（谁批的、什么时候），release 这种不可回滚的动作需要这一步。
+    # 发布环境：Settings → Environments 建同名环境。
+    # 一是密钥 secret 挂在环境上时只有该环境可见（可选再叠人工批准，只在批准后才注入）；
+    # 二是环境留痕（谁触发、什么时候），release 这种不可回滚的动作需要这一步。
+    # 审批是可选项：0.21.0 起单人维护场景下关闭了 required reviewers，推 tag 直接发；
+    # 多人协作时在环境设置里勾回 Required reviewers 即可恢复，无需改本文件。
     environment:
       name: release
       url: https://github.com/${{ github.repository }}/releases

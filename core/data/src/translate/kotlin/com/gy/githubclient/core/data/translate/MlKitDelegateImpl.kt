@@ -43,8 +43,15 @@ class MlKitDelegateImpl(
         val options =
             TranslatorOptions
                 .Builder()
-                .setSourceLanguage(if (toMlKitLanguage(languageCode) == TranslateLanguage.ENGLISH) TranslateLanguage.CHINESE else TranslateLanguage.ENGLISH)
-                .setTargetLanguage(toMlKitLanguage(languageCode))
+                .setSourceLanguage(
+                    if (toMlKitLanguage(languageCode) ==
+                        TranslateLanguage.ENGLISH
+                    ) {
+                        TranslateLanguage.CHINESE
+                    } else {
+                        TranslateLanguage.ENGLISH
+                    },
+                ).setTargetLanguage(toMlKitLanguage(languageCode))
                 .build()
         val translator = Translation.getClient(options)
         try {

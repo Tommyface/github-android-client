@@ -107,6 +107,43 @@ rm -f app/release.keystore   # 用完即删，别留在工作区
 因此必须做**离线双备份**：keystore 文件与口令分开存放（例如加密 U 盘 + 密码管理器/纸质记录），
 且至少一份不在同一物理位置。在线备份只有一份时，账号被盗 = 密钥一起没了。
 
+## 跨环境/跨机器怎么保持一致
+
+目标是**同一个 applicationId 下的包能被覆盖安装**，所以不同环境签出来的包，签名必须来自同一把私钥。
+三件事按重要性排序：
+
+1. **debug 包**：靠入库的 `app/debug.keystore`。任何机器 clone 下来就是同一把钥匙，`adb install -r` 永远互盖。
+   这就是 PR #38 特意把它放进仓库的原因——它本来就不是秘密，Android 官方模板默认口令 `android`。
+2. **release 包**：私钥绝不能入库。分发的唯一路径是 GitHub 上的 Secret（CI）或密码管理器（本地）。
+   环境之间靠 `tools/sync-signing-secrets.sh` 一键对齐，不靠人抄。
+3. **指纹断言**：`GHC_EXPECTED_CERT_SHA256` 是"签名没被换过"的检测器。它只能配一次、由一处生效，
+   多个环境各配一份就会出现"CI 通过、本地包装不上"这种最难查的错位。
+
+一键对齐（写 Secret + 写指纹 Variable，口令交互输入）：
+
+```bash
+tools/sync-signing-secrets.sh app/release.keystore
+```
+
+密钥库放在私有仓时的写法（换机器只需 gh 有权限，不必手动搬文件）：
+
+```bash
+tools/sync-signing-secrets.sh --key-repo Tommyface/ghc-keys keys/release.keystore
+```
+
+不建议的做法，以及在什么前提下才可接受：
+
+| 做法 | 问题 | 何时可接受 |
+|---|---|---|
+| 把 `release.keystore` 提交进主仓库 | 等于公开私钥，任何人能签出"官方更新" | 永远不可接受 |
+| 提交进私有仓并 clone 到工作区 | 私钥落到磁盘，容易误 commit 到主仓 | 可以，但私有仓要开 2FA、只自己可读，且工作区路径进 `.gitignore` |
+| 用 1Password/CI Secret 手动复制粘贴 | 换机器时容易抄错、抄漏 | 应急可以，长期应该脚本化 |
+| 每次构建生成随机签名 | 无法覆盖安装，用户必须卸载 | 只在纯本地调试、不对外分发时 |
+
+私有仓方案的完整约束（如果选它）：仓库私有 + 只有 owner 可读 + 开 2FA + 开启 secret scanning，
+仓库里只放 `*.keystore` 与一份写明口令怎么取的 README（口令本身仍走密码管理器，不写进仓库）。
+这样即使仓库泄漏，没有口令也打不开 keystore。
+
 ## CI 侧已有的硬断言
 
 `release.yml` 会依次校验，任何一条不过就红：

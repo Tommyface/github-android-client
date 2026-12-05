@@ -21,7 +21,7 @@ class MlKitTranslateEngineTest {
         private val detect: suspend (String) -> String? = { "en" },
         private val hasModel: suspend (String) -> Boolean = { true },
         private val download: suspend (String) -> Unit = {},
-        private val supported: (String) -> Boolean = { it == "en" || it == "zh" },
+        private val supported: (String) -> Boolean = { true },
         private val translateFn: suspend (String, String, String) -> String = { text, _, _ -> "T:$text" },
     ) : MlKitDelegate {
         var downloadCalls = 0

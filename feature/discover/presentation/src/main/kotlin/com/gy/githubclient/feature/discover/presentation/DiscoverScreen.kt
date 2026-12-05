@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.feature.discover.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,17 +23,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +54,7 @@ import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.discover.domain.model.DiscoverCategory
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.RankQueryFactory
+import com.gy.githubclient.feature.discover.domain.model.RankWindow
 import com.gy.githubclient.feature.search.domain.model.RepoHit
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
@@ -256,6 +265,11 @@ private fun RankList(
 ) {
     val frost = LocalFrostColors.current
     Column(modifier = Modifier.fillMaxSize()) {
+        // 涨势榜先选时间段，再筛语言：今日/本周/本月是这一屏的主口径，放在语言之上。
+        if (uiState.rankTab == RankTab.TRENDING) {
+            RankWindowTabs(selected = uiState.rankWindow, onSelect = viewModel::onRankWindowSelected)
+            Spacer(Modifier.height(8.dp))
+        }
         // 10 个语言选项在手机宽度下必然溢出：可横向滚动，而不是把后几个裁掉。
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -272,7 +286,7 @@ private fun RankList(
         Spacer(Modifier.height(6.dp))
         uiState.rankNote?.let { note ->
             Text(
-                text = note.asText(),
+                text = note.asText(uiState.rankWindow),
                 style = MaterialTheme.typography.labelSmall,
                 color = frost.textSecondary,
             )
@@ -281,7 +295,19 @@ private fun RankList(
         when {
             uiState.isRankLoading && uiState.rankItems.isEmpty() -> LoadingBlock()
 
-            uiState.rankItems.isEmpty() -> EmptyBlock(text = stringResource(R.string.empty_rank))
+            uiState.rankItems.isEmpty() ->
+                EmptyBlock(
+                    text =
+                        if (uiState.rankTab == RankTab.TRENDING) {
+                            stringResource(
+                                R.string.empty_rank_window,
+                                uiState.rankWindow.days,
+                                uiState.rankWindow.starThreshold,
+                            )
+                        } else {
+                            stringResource(R.string.empty_rank)
+                        },
+                )
 
             else ->
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -297,6 +323,55 @@ private fun RankList(
                         )
                     }
                 }
+        }
+    }
+}
+
+/**
+ * 时间段分段控件（0.21.0）：灰底容器内三段，选中项白底浮起。
+ *
+ * 不用 FilterChip 是因为三种口径是互斥的单选语义，分段控件一眼能看出"只能选一个"；
+ * 用 `selectableGroup` + `Role.Tab` 让 TalkBack 报出"已选中"而不是"按钮"。
+ */
+@Composable
+private fun RankWindowTabs(
+    selected: RankWindow,
+    onSelect: (RankWindow) -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(frost.edgeL1)
+                .padding(3.dp)
+                .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        RankWindow.entries.forEach { window ->
+            val active = window == selected
+            Surface(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(window) }),
+                shape = RoundedCornerShape(10.dp),
+                color = if (active) frost.glassL1 else Color.Transparent,
+                shadowElevation = if (active) 2.dp else 0.dp,
+            ) {
+                Box(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = window.labelText(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) frost.textPrimary else frost.textSecondary,
+                    )
+                }
+            }
         }
     }
 }
@@ -465,14 +540,22 @@ private fun DiscoverError.asText(): String =
         DiscoverError.Unknown -> stringResource(R.string.error_unknown)
     }
 
-/** 榜单口径 → 文案。 */
+/** 榜单口径 → 文案；趋势口径带窗口天数（今日/本周/本月三种窗口共用一句模板）。 */
 @Composable
-private fun RankNoteKind.asText(): String =
+private fun RankNoteKind.asText(window: RankWindow): String =
+    when (this) {
+        RankNoteKind.TRENDING -> stringResource(R.string.rank_note_trending, window.days)
+        RankNoteKind.NEW -> stringResource(R.string.rank_note_new)
+        RankNoteKind.HOT -> stringResource(R.string.rank_note_hot)
+    }
+
+@Composable
+private fun RankWindow.labelText(): String =
     stringResource(
         when (this) {
-            RankNoteKind.TRENDING -> R.string.rank_note_trending
-            RankNoteKind.NEW -> R.string.rank_note_new
-            RankNoteKind.HOT -> R.string.rank_note_hot
+            RankWindow.TODAY -> R.string.rank_window_today
+            RankWindow.WEEK -> R.string.rank_window_week
+            RankWindow.MONTH -> R.string.rank_window_month
         },
     )
 

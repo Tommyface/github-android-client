@@ -149,8 +149,8 @@ private fun RepoReadmeSection(
 private const val README_PREVIEW_CHARS = 1200
 private const val README_COLLAPSED_LINES = 5
 
-/** 与 ReadmeTranslateViewModel.MAX_TRANSLATE_CHARS 对齐：超长原文只译前面这一段。 */
-private const val TRANSLATE_MAX_CHARS = 3_000
+/** 与 ReadmeTranslateViewModel.MAX_TOTAL_CHARS 对齐：只有极端长文才会被截断。 */
+private const val TRANSLATE_MAX_CHARS = 20_000
 
 /**
  * 把整篇介绍交给系统里已装的翻译应用。
@@ -429,23 +429,31 @@ private fun TranslateAction(
     onShowOriginal: () -> Unit,
 ) {
     val frost = LocalFrostColors.current
-    val (labelRes, enabled, action) =
+    val (label, enabled, action) =
         when (state) {
             ReadmeTranslation.Idle ->
-                Triple(R.string.readme_translate_button, canTranslate, onTranslate)
-            ReadmeTranslation.Translating ->
-                Triple(R.string.readme_translate_translating, false, onTranslate)
+                Triple(stringResource(R.string.readme_translate_button), canTranslate, onTranslate)
+            is ReadmeTranslation.Translating ->
+                Triple(
+                    if (state.total > 0) {
+                        stringResource(R.string.readme_translate_progress, state.completed + 1, state.total)
+                    } else {
+                        stringResource(R.string.readme_translate_translating)
+                    },
+                    false,
+                    onTranslate,
+                )
             ReadmeTranslation.DownloadingModel ->
-                Triple(R.string.readme_translate_downloading, false, onTranslate)
+                Triple(stringResource(R.string.readme_translate_downloading), false, onTranslate)
             is ReadmeTranslation.NeedsModel ->
-                Triple(R.string.readme_translate_button, canTranslate, onTranslate)
+                Triple(stringResource(R.string.readme_translate_button), canTranslate, onTranslate)
             is ReadmeTranslation.Done ->
-                Triple(R.string.readme_translate_show_original, true, onShowOriginal)
+                Triple(stringResource(R.string.readme_translate_show_original), true, onShowOriginal)
             is ReadmeTranslation.Failed ->
-                Triple(R.string.readme_translate_retry, canTranslate, onTranslate)
+                Triple(stringResource(R.string.readme_translate_retry), canTranslate, onTranslate)
         }
     Text(
-        text = stringResource(labelRes),
+        text = label,
         style = MaterialTheme.typography.labelLarge,
         color = if (enabled) frost.primaryInk else frost.textTertiary,
         modifier =

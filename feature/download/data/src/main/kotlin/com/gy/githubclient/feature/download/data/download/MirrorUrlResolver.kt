@@ -25,6 +25,7 @@ object MirrorUrlResolver {
         val template =
             when (preference) {
                 MirrorPreference.Direct -> return null
+                MirrorPreference.Auto -> null
                 is MirrorPreference.Custom -> preference.template.takeIf { it.isNotBlank() }
                 is MirrorPreference.Selected ->
                     catalog.firstOrNull { it.id == preference.id }?.urlTemplate
@@ -85,6 +86,7 @@ object MirrorUrlResolver {
                 is MirrorPreference.Custom -> preference.template.takeIf { it.isNotBlank() }
                 is MirrorPreference.Selected -> catalog.firstOrNull { it.id == preference.id }?.urlTemplate
                 MirrorPreference.Direct -> null
+                MirrorPreference.Auto -> null
             }
         // 自定义模板没有内置 id（null），但仍要作为首选候选；熔断中的源不参与（M1-05）。
         val primary =

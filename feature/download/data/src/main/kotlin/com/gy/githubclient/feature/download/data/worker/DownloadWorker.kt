@@ -44,13 +44,37 @@ class DownloadWorker(
         DownloadNotifications.ensureChannel(applicationContext)
         val notificationId = DownloadNotifications.idFor(taskId)
         val title = fileName.substringBeforeLast('.', fileName)
-        setForeground(
-            ForegroundInfo(
-                notificationId,
-                DownloadNotifications.build(applicationContext, title, "准备下载…", null, true),
-            ),
-        )
-        markStatus(taskId, DownloadStatus.DOWNLOADING, null)
+        // setForeground 在 Android 12+ 会抛 ForegroundServiceStartNotAllowedException、
+        // 在 targetSdk 34+ 清单缺 dataSync 类型时抛 MissingForegroundServiceTypeException。
+        // 原实现把它放在 try 之外，异常直接逃出 doWork 导致进程崩溃：点下载闪退、
+        // 重开时 WorkManager 重跑同一任务再崩、直到重试耗尽才恢复。
+        // 现在降级为"无前台通知继续下载"，绝不让 UI 进程崩。
+        val foregroundReady =
+            safeForeground(notificationId, title, "准备下载…", null, indeterminate = true)
+        runCatching { markStatus(taskId, DownloadStatus.DOWNLOADING, null) }
+
+        if (!foregroundReady) {
+            // 没有前台服务时系统可能随时杀掉后台任务；仍尝试下载，失败由 catch 分支标记。
+            return runCatching { downloadAndFinish(taskId, url, fileName, assetId, totalBytes, expectedSha256, notificationId, title) }
+                .getOrElse { e ->
+                    if (e is CancellationException) throw e
+                    runCatching { markStatus(taskId, DownloadStatus.FAILED, e.message ?: "下载失败") }
+                    Result.failure()
+                }
+        }
+        return downloadAndFinish(taskId, url, fileName, assetId, totalBytes, expectedSha256, notificationId, title)
+    }
+
+    private suspend fun downloadAndFinish(
+        taskId: String,
+        url: String,
+        fileName: String,
+        assetId: Long,
+        totalBytes: Long,
+        expectedSha256: String?,
+        notificationId: Int,
+        title: String,
+    ): Result {
 
         try {
             downloader
@@ -68,16 +92,11 @@ class DownloadWorker(
                         status = DownloadStatus.DOWNLOADING.name,
                         updatedAt = now(),
                     )
-                    setForeground(
-                        ForegroundInfo(
-                            notificationId,
-                            DownloadNotifications.build(
-                                applicationContext,
-                                title,
-                                "${progress.percent ?: "?"}%",
-                                progress.percent,
-                            ),
-                        ),
+                    safeForeground(
+                        notificationId,
+                        title,
+                        "${progress.percent ?: "?"}%",
+                        progress.percent,
                     )
                 }
 
@@ -96,12 +115,7 @@ class DownloadWorker(
                     DownloadStatus.FAILED,
                     "SHA-256 校验失败，文件已删除（预期 $expectedSha256，实际 $actual）",
                 )
-                setForeground(
-                    ForegroundInfo(
-                        notificationId,
-                        DownloadNotifications.build(applicationContext, title, "校验失败已删除", 100),
-                    ),
-                )
+                safeForeground(notificationId, title, "校验失败已删除", 100)
                 return Result.failure()
             }
 
@@ -113,23 +127,13 @@ class DownloadWorker(
                 if (certHex == null || !ApkSignatureVerifier.matches(certHex, expected)) {
                     java.io.File(path).delete()
                     markStatus(taskId, DownloadStatus.FAILED, "APK 签名指纹不匹配（防替换校验），文件已删除")
-                    setForeground(
-                        ForegroundInfo(
-                            notificationId,
-                            DownloadNotifications.build(applicationContext, title, "签名不匹配已删除", 100),
-                        ),
-                    )
+                    safeForeground(notificationId, title, "签名不匹配已删除", 100)
                     return Result.failure()
                 }
             }
 
             dao.updateComplete(taskId, path, DownloadStatus.DONE.name, now())
-            setForeground(
-                ForegroundInfo(
-                    notificationId,
-                    DownloadNotifications.build(applicationContext, title, "下载完成", 100),
-                ),
-            )
+            safeForeground(notificationId, title, "下载完成", 100)
             return Result.success()
         } catch (c: CancellationException) {
             // WorkManager 取消（用户停止、约束失效、进程回收）不是下载失败：
@@ -150,6 +154,30 @@ class DownloadWorker(
     ) {
         dao.updateStatus(taskId, status.name, error, now())
     }
+
+    /**
+     * 前台通知的安全封装：失败只返回 false，不抛异常。
+     *
+     * WorkManager 的前台服务在 targetSdk 34+ 必须在清单声明 `foregroundServiceType`，
+     * 否则 `setForeground` 抛 `MissingForegroundServiceTypeException`；低电量/后台限制下
+     * 还可能抛 `ForegroundServiceStartNotAllowedException`。两者都是 Exception 子类，
+     * 若逃出 doWork 会让整个进程崩掉（表现为点下载闪退、重开再闪退）。
+     */
+    private suspend fun safeForeground(
+        notificationId: Int,
+        title: String,
+        text: String,
+        percent: Int?,
+        indeterminate: Boolean = false,
+    ): Boolean =
+        runCatching {
+            setForeground(
+                ForegroundInfo(
+                    notificationId,
+                    DownloadNotifications.build(applicationContext, title, text, percent, indeterminate),
+                ),
+            )
+        }.isSuccess
 
     /**
      * 当前安装包是否可调试（debuggable）。

@@ -108,6 +108,11 @@ class ReleaseListViewModel(
     ) {
         val link = resolveLink(asset.downloadUrl)
         val request = buildAssetDownloadRequest(asset, owner, name, releaseTag, link)
-        viewModelScope.launch { enqueueDownload.enqueue(request) }
+        viewModelScope.launch {
+            // 入队失败（Room 写库异常、WorkManager 未初始化、主键冲突）不能崩 UI：
+            // 原实现裸 launch，异常直接落到主线程未捕获处理器，表现为点下载闪退。
+            runCatching { enqueueDownload.enqueue(request) }
+                .onFailure { it.printStackTrace() }
+        }
     }
 }

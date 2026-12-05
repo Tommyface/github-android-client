@@ -6,7 +6,6 @@
   由 MirrorSettingsScreen 映射成文案——所以 ViewModel 里不会残留中文字面量。
 -->
 <resources>
-    <string name="title">下载管理</string>
     <string name="mirror_settings">镜像设置</string>
     <string name="stats">进行中 %1$d · 已完成 %2$d · 失败 %3$d</string>
     <string name="clear_completed">清空已完成记录</string>
@@ -40,14 +39,15 @@
 
     <!-- 镜像设置页 -->
     <string name="back">← 返回</string>
-    <string name="mirror_title">镜像加速设置</string>
     <string name="privacy_warning">镜像代理会经过第三方服务器，可能泄露下载行为；默认直连，请按需选择。</string>
     <string name="measuring">测速中…</string>
     <string name="measure_and_pick">测速并选择最快镜像</string>
     <string name="measure_done">测速完成，共 %1$d 个镜像可用</string>
     <string name="measure_failed">测速失败：%1$s</string>
 
-    <string name="direct_name">直连 GitHub（推荐）</string>
+    <string name="auto_name">自动 · 选最快镜像（推荐）</string>
+    <string name="auto_subtitle">按实测延迟排序，最快的失败自动切换下一个</string>
+    <string name="direct_name">直连 GitHub</string>
     <string name="direct_subtitle">不经过任何第三方</string>
     <string name="type_official">官方</string>
     <string name="type_community">社区镜像</string>

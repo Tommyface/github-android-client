@@ -88,6 +88,17 @@ fun MirrorSettingsScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.SectionGap)) {
             item {
                 MirrorOption(
+                    name = stringResource(R.string.auto_name),
+                    subtitle = stringResource(R.string.auto_subtitle),
+                    selected = view.preference is MirrorPreference.Auto,
+                    latency = fastestId?.let { view.latencies[it] },
+                    isFastest = false,
+                    hasMeasured = view.latencies.isNotEmpty(),
+                    onSelect = viewModel::onSelectAuto,
+                )
+            }
+            item {
+                MirrorOption(
                     name = stringResource(R.string.direct_name),
                     subtitle = stringResource(R.string.direct_subtitle),
                     selected = view.preference is MirrorPreference.Direct,

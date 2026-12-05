@@ -95,8 +95,6 @@
     <string name="account_not_found">未找到该账号，请刷新后重试</string>
 
     <!-- 权限体检页 -->
-    <string name="perm_audit_back">← 返回</string>
-    <string name="perm_audit_title">权限体检</string>
     <string name="perm_audit_refresh">重新体检</string>
     <string name="perm_audit_intro">GitHub 凭证的权限由创建/授权时决定；本页只展示当前凭证实际可用范围。修改权限请在 GitHub 网页端调整。</string>
     <string name="perm_audit_failed">体检失败</string>

@@ -4,7 +4,9 @@
  */
 
 package com.gy.githubclient.feature.discover.presentation
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +18,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,8 +38,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.domain.readme.ReadmeSummary
+import com.gy.githubclient.core.presentation.readme.rememberRepoReadme
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostPageBackground
@@ -40,6 +50,55 @@ import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import org.koin.androidx.compose.koinViewModel
+
+/** 版本详情里的"项目介绍"卡片：README 纯文本，默认 5 行，可展开。 */
+@Composable
+private fun RepoReadmeSection(
+    owner: String,
+    name: String,
+) {
+    val frost = LocalFrostColors.current
+    val readme = rememberRepoReadme(owner, name)
+    val body = readme?.let { ReadmeSummary.summarize(it, README_PREVIEW_CHARS) }
+    if (body.isNullOrBlank()) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    FrostCard {
+        Text(
+            stringResource(R.string.readme_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = frost.textPrimary,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodySmall,
+            color = frost.textSecondary,
+            maxLines = if (expanded) Int.MAX_VALUE else README_COLLAPSED_LINES,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(
+                stringResource(if (expanded) R.string.readme_collapse else R.string.readme_expand),
+                style = MaterialTheme.typography.labelMedium,
+                color = frost.primaryInk,
+            )
+        }
+    }
+}
+
+private const val README_PREVIEW_CHARS = 1200
+private const val README_COLLAPSED_LINES = 5
+
+/** 在浏览器打开仓库主页；无浏览器可用时静默忽略（不抛出 ActivityNotFoundException 崩页）。 */
+private fun openRepoInBrowser(
+    context: Context,
+    owner: String,
+    name: String,
+) {
+    val intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$owner/$name"))
+    runCatching { context.startActivity(intent) }
+}
 
 /**
  * Release 详情页：展示发布说明与资产列表，支持镜像加速下载与分享。
@@ -78,18 +137,45 @@ fun ReleaseDetailScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text =
-                            when {
-                                uiState.isLoading -> stringResource(R.string.loading_release)
-                                uiState.error != null -> stringResource(R.string.no_release_or_failed)
-                                !tag.isNullOrBlank() -> stringResource(R.string.no_release_matched)
-                                else -> stringResource(R.string.no_release_published)
-                            },
-                        color = frost.textSecondary,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text =
+                                when {
+                                    uiState.isLoading -> stringResource(R.string.loading_release)
+                                    // 404 与"仓库确实没有 Release"必须分开说：精选清单里的仓库
+                                    // 可能已经改名/迁移，笼统写"暂无 Release 或拉取失败"会误导排查。
+                                    uiState.error == DiscoverError.NotFound ->
+                                        stringResource(R.string.release_repo_not_found, "$owner/$name")
+                                    uiState.error != null -> stringResource(R.string.no_release_or_failed)
+                                    !tag.isNullOrBlank() -> stringResource(R.string.no_release_matched)
+                                    else -> stringResource(R.string.no_release_published)
+                                },
+                            color = frost.textSecondary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        if (!uiState.isLoading) {
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = { openRepoInBrowser(context, owner, name) },
+                            ) {
+                                Text(stringResource(R.string.open_repo_in_browser))
+                            }
+                            // 没有 Release 不代表没有内容：build-your-own-x 这类仓库的 README
+                            // 才是主体，只给一句"暂无 Release"等于把页面做成死胡同。
+                            if (uiState.error != DiscoverError.NotFound) {
+                                Spacer(Modifier.height(8.dp))
+                                RepoReadmeSection(owner = owner, name = name)
+                            }
+                        }
+                    }
                 }
             }
             return@FrostPageBackground
@@ -124,6 +210,9 @@ fun ReleaseDetailScreen(
             }
 
             item(key = "release_info") { ReleaseInfoSection(release) }
+            // 项目介绍：发现页/搜索页点进来的人往往第一眼想知道"这个仓库是做什么的"，
+            // 只给 Release 说明是不够的。README 折叠 5 行，需要时展开全文。
+            item(key = "readme") { RepoReadmeSection(owner = owner, name = name) }
             item(key = "assets_title") {
                 Text(stringResource(R.string.assets_title), style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
             }

@@ -7,11 +7,8 @@
 -->
 <resources>
     <!-- 通用 -->
-    <string name="common_back">← 返回</string>
     <!-- 仓库设置 -->
-    <string name="repo_settings_title">仓库设置</string>
     <string name="repo_settings_entry">⚙ 仓库设置</string>
-    <string name="repo_settings_loading">加载中…</string>
     <string name="repo_settings_load_failed">无法读取仓库信息，请稍后重试。</string>
     <string name="repo_settings_description_label">简介</string>
     <string name="repo_settings_description_hint">用一句话介绍这个仓库</string>
@@ -25,8 +22,6 @@
     <string name="repo_settings_delete_title">删除仓库</string>
     <string name="repo_settings_delete_consequences">删除后仓库及其全部历史将无法恢复，此操作不可撤销。</string>
     <string name="repo_settings_delete_confirm">删除</string>
-    <string name="repo_settings_delete_typed_hint">请输入仓库名以确认删除</string>
-    <string name="repo_settings_deleted">仓库已删除</string>
     <string name="repo_settings_saved">设置已保存</string>
     <string name="repo_settings_confirm_title">确认变更仓库状态</string>
     <string name="repo_settings_confirm_visibility">可见性将从「%1$s」变为「%2$s」：匿名访问与搜索结果会立即按新状态生效。</string>
@@ -42,7 +37,6 @@
     <string name="repo_forks_truncated">已加载前 %1$d 个 Fork，GitHub 还有更多未取回。</string>
 
     <!-- 新建仓库 -->
-    <string name="create_repo_title">新建仓库</string>
     <string name="create_repo_entry">＋ 新建仓库</string>
     <string name="create_repo_name_label">仓库名称</string>
     <string name="create_repo_name_hint">仅支持字母、数字、. - _</string>
@@ -52,7 +46,6 @@
     <string name="create_repo_created">仓库已创建：%1$s</string>
 
     <!-- 上传文件 -->
-    <string name="upload_file_title">上传文件</string>
     <string name="upload_file_entry">⬆ 上传文件</string>
     <string name="upload_file_path_label">文件路径</string>
     <string name="upload_file_path_hint">例如 docs/readme.md</string>
@@ -127,7 +120,6 @@
     <!-- 提交历史页 -->
     <string name="commit_back_to_list">← 返回提交列表</string>
     <string name="commit_detail_title">提交详情</string>
-    <string name="commit_history_title">提交历史</string>
     <string name="commit_detail_load_failed">提交详情加载失败：%1$s</string>
     <string name="commit_history_load_failed">提交历史加载失败：%1$s</string>
     <string name="commit_empty">暂无提交记录</string>
@@ -138,7 +130,6 @@
     <string name="commit_binary_file">二进制文件，无文本 diff。</string>
 
     <!-- 仓库列表页 -->
-    <string name="repo_list_title">我的仓库</string>
     <string name="repo_list_search_hint">搜索仓库</string>
     <string name="repo_list_refreshing">刷新中…</string>
     <string name="repo_list_refresh">刷新</string>
@@ -152,14 +143,6 @@
     <string name="repo_type_member">成员</string>
 
     <!-- 仓库页消息（语义化 RepoMessage → 文案） -->
-    <string name="repo_msg_star_added">已 Star %1$s</string>
-    <string name="repo_msg_star_removed">已取消 Star %1$s</string>
-    <string name="repo_msg_branch_switched">已切换到分支：%1$s</string>
-    <string name="repo_msg_issue_detail_failed">Issue 详情加载失败：%1$s</string>
-    <string name="repo_msg_fork_started">已发起 Fork → %1$s，稍后可在你的仓库列表查看</string>
-    <string name="repo_msg_fork_failed">Fork 失败：%1$s</string>
-    <string name="repo_msg_download_enqueued">已加入下载队列：%1$s</string>
-    <string name="repo_msg_download_failed">下载失败：%1$s</string>
 
     <!-- 文件浏览器页 -->
     <string name="file_browser_back">← 返回</string>
@@ -188,7 +171,6 @@
     <string name="file_browser_history_load_failed">文件历史加载失败：%1$s</string>
 
     <!-- 仓库详情页 -->
-    <string name="repo_detail_back">返回</string>
     <string name="repo_detail_default_branch">默认分支：%1$s</string>
     <string name="repo_detail_language">语言：%1$s</string>
     <string name="repo_detail_unstar">取消 Star</string>
@@ -320,8 +302,6 @@
     <string name="issue_translate_error_failed">翻译失败，正文保持原文，可稍后重试。</string>
     <!-- M21：仓库社区页（标签 / Star 者 / Watch 者） -->
     <string name="repo_community_entry">🏷 标签 · 👥 关注者</string>
-    <string name="repo_community_title">标签与关注者</string>
-    <string name="repo_community_back">返回</string>
     <string name="repo_community_tab_tags">标签</string>
     <string name="repo_community_tab_stargazers">Star 的人</string>
     <string name="repo_community_tab_watchers">Watch 的人</string>

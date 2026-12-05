@@ -79,8 +79,6 @@
     <string name="error_unknown">未知错误</string>
 
     <!-- 检查更新页 -->
-    <string name="update_back">← 返回</string>
-    <string name="update_title">检查更新</string>
     <string name="update_current_version">当前版本 %1$s（versionCode %2$d）</string>
     <string name="update_check_now">立即检查</string>
     <string name="update_auto_check_hint">后台每 6 小时自动检查一次（304 条件请求，不消耗 API 配额）。</string>

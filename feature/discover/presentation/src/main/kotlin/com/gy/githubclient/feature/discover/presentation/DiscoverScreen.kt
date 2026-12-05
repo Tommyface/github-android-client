@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gy.githubclient.core.presentation.readme.rememberRepoIntro
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
@@ -170,11 +171,13 @@ private fun DiscoverCard(
 ) {
     val frost = LocalFrostColors.current
     val release = item.latestRelease
+    // 简介优先用 README 首段，取不到才回退到内置 tagline（编辑文案通常只有一句话）。
+    val intro = rememberRepoIntro(item.featured.fullName, item.featured.tagline)
     val cardDescription =
         stringResource(
             R.string.card_desc_featured,
             item.featured.fullName,
-            item.featured.tagline,
+            intro,
         )
 
     FrostCard(
@@ -202,9 +205,11 @@ private fun DiscoverCard(
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            text = item.featured.tagline,
+            text = intro,
             style = MaterialTheme.typography.bodySmall,
             color = frost.textSecondary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
         if (item.featured.topics.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))

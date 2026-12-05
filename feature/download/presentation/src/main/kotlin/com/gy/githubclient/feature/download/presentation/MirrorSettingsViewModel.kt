@@ -73,6 +73,8 @@ class MirrorSettingsViewModel(
         }
     }
 
+    fun onSelectAuto() = viewModelScope.launch { setPreference(MirrorPreference.Auto) }
+
     fun onSelectDirect() = viewModelScope.launch { setPreference(MirrorPreference.Direct) }
 
     fun onSelectMirror(id: String) = viewModelScope.launch { setPreference(MirrorPreference.Selected(id)) }

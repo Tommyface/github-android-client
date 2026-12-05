@@ -79,5 +79,32 @@ object ReadmeSummary {
         return if (normalized.length <= maxChars) normalized else normalized.take(maxChars).trimEnd() + "…"
     }
 
+    /**
+     * 清理 Markdown 但**保留全部段落与顺序**，不截断、不挑首段。
+     *
+     * [summarize] 只取第一个像正文的段落并截到 maxChars，那是给卡片用的；
+     * 版本详情页的「展开全文」若也用它，展开后内容长度根本不变，用户看到的就是"点了没反应"。
+     * 这里把整篇还给调用方：去标记、去图片/代码块、链接留文字，段落之间用空行分隔。
+     */
+    fun toPlainText(markdown: String): String =
+        markdown
+            .replace(HTML_COMMENT, " ")
+            .replace(CODE_FENCE, "\n")
+            .replace(IMAGE, " ")
+            .replace(BADGE_LINE, " ")
+            .replace(LINK) { it.groupValues[1] }
+            .replace(HTML_TAG, " ")
+            .replace(INLINE_CODE) { it.groupValues[1] }
+            .replace(HEADING, "")
+            .replace(LIST_MARK, "· ")
+            .replace(QUOTE, "")
+            .replace(EMPHASIS, "")
+            .replace(SPACE_RUN, " ")
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            // 保留段落边界：逐行压成一段会让长 README 变成一坨，展开也读不下去。
+            .joinToString("\n\n")
+
     private const val MIN_PARAGRAPH_CHARS = 20
 }

@@ -75,9 +75,27 @@
     <string name="prerelease_badge">预发布版本</string>
     <string name="published_at">发布于 %1$s</string>
     <string name="release_notes">发布说明</string>
+    <string name="release_detail_title">版本详情</string>
     <string name="readme_title">项目介绍（README）</string>
     <string name="readme_expand">展开全文</string>
     <string name="readme_collapse">收起</string>
+    <string name="readme_translated">译文</string>
+
+    <!-- 通栏右上角翻译：翻的是「项目介绍」，本机 ML Kit 离线翻，模型需先下载 -->
+    <string name="readme_translate_button">译</string>
+    <string name="readme_translate_translating">翻译中</string>
+    <string name="readme_translate_downloading">下载模型</string>
+    <string name="readme_translate_show_original">原文</string>
+    <string name="readme_translate_retry">重试</string>
+    <string name="readme_translate_download_title">需要先下载离线翻译模型</string>
+    <string name="readme_translate_download_body">目标语言 %1$s。模型只下载一次，之后翻译完全在本机完成，README 内容不会上传。</string>
+    <string name="readme_translate_download_confirm">下载</string>
+    <string name="readme_translate_download_cancel">取消</string>
+    <string name="readme_translate_error_download">模型下载失败，请检查网络后重试</string>
+    <string name="readme_translate_error_network">网络不可用，离线模型尚未就绪</string>
+    <string name="readme_translate_error_undetected">识别不出这段文字的语言</string>
+    <string name="readme_translate_error_same">内容已经是目标语言，无需翻译</string>
+    <string name="readme_translate_error_failed">翻译失败，可稍后重试</string>
     <string name="asset_meta_downloads">%1$s · 下载 %2$d 次</string>
     <string name="size_unknown">未知大小</string>
     <string name="mirror_accel_note">可加速（镜像：%1$s）· 实际线路由「镜像设置」偏好决定</string>

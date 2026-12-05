@@ -421,6 +421,7 @@ fun AppNavigation(
                 owner = owner,
                 name = name,
                 tag = tag,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Route.Search.path) {

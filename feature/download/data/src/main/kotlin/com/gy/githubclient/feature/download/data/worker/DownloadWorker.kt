@@ -49,40 +49,45 @@ class DownloadWorker(
         // 原实现把它放在 try 之外，异常直接逃出 doWork 导致进程崩溃：点下载闪退、
         // 重开时 WorkManager 重跑同一任务再崩、直到重试耗尽才恢复。
         // 现在降级为"无前台通知继续下载"，绝不让 UI 进程崩。
-        val foregroundReady =
-            safeForeground(notificationId, title, "准备下载…", null, indeterminate = true)
+        // 前台服务起不来时系统可能随时杀掉后台任务，但仍尝试下载：失败会走下面的 catch。
+        safeForeground(notificationId, title, "准备下载…", null, indeterminate = true)
         runCatching { markStatus(taskId, DownloadStatus.DOWNLOADING, null) }
 
-        if (!foregroundReady) {
-            // 没有前台服务时系统可能随时杀掉后台任务；仍尝试下载，失败由 catch 分支标记。
-            return runCatching { downloadAndFinish(taskId, url, fileName, assetId, totalBytes, expectedSha256, notificationId, title) }
-                .getOrElse { e ->
-                    if (e is CancellationException) throw e
-                    runCatching { markStatus(taskId, DownloadStatus.FAILED, e.message ?: "下载失败") }
-                    Result.failure()
-                }
-        }
-        return downloadAndFinish(taskId, url, fileName, assetId, totalBytes, expectedSha256, notificationId, title)
+        val spec = DownloadSpec(taskId, url, fileName, assetId, totalBytes, expectedSha256)
+        // 最外层兜底：任何逃出业务 try 的异常（通知、数据库）都只标记失败，绝不让进程崩。
+        return runCatching { downloadAndFinish(spec, notificationId, title) }
+            .getOrElse { e ->
+                if (e is CancellationException) throw e
+                runCatching { markStatus(taskId, DownloadStatus.FAILED, e.message ?: "下载失败") }
+                Result.failure()
+            }
     }
 
+    /** 一次下载任务的全部入参，避免长参数列表（detekt LongParameterList）。 */
+    private data class DownloadSpec(
+        val taskId: String,
+        val url: String,
+        val fileName: String,
+        val assetId: Long,
+        val totalBytes: Long,
+        val expectedSha256: String?,
+    )
+
     private suspend fun downloadAndFinish(
-        taskId: String,
-        url: String,
-        fileName: String,
-        assetId: Long,
-        totalBytes: Long,
-        expectedSha256: String?,
+        spec: DownloadSpec,
         notificationId: Int,
         title: String,
     ): Result {
-
+        val taskId = spec.taskId
+        val fileName = spec.fileName
+        val expectedSha256 = spec.expectedSha256
         try {
             downloader
                 .download(
-                    url = url,
+                    url = spec.url,
                     suggestedFileName = fileName,
                     bypassMirror = false,
-                    identity = AssetIdentity(assetId = assetId, size = totalBytes),
+                    identity = AssetIdentity(assetId = spec.assetId, size = spec.totalBytes),
                 ).collect { progress ->
                     dao.updateProgress(
                         id = taskId,

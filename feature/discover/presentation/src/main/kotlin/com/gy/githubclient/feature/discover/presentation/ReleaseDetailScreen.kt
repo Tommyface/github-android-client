@@ -101,6 +101,77 @@ private fun openRepoInBrowser(
 }
 
 /**
+ * 版本详情的空态：仓库不存在 / 没有 Release / 请求失败 三种原因分开说，
+ * 并给出「在浏览器打开仓库主页」与 README 介绍 —— 否则没有 Release 的仓库整页是死胡同。
+ */
+@Composable
+private fun EmptyReleaseState(
+    owner: String,
+    name: String,
+    tag: String?,
+    isLoading: Boolean,
+    error: DiscoverError?,
+) {
+    val frost = LocalFrostColors.current
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
+        // 返回键由外壳通栏提供，页面只保留 owner/name 标识。
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
+                style = MaterialTheme.typography.titleLarge,
+                color = frost.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = EmptyStateMessage(owner, name, tag, isLoading, error),
+                    color = frost.textSecondary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                if (!isLoading) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { openRepoInBrowser(context, owner, name) }) {
+                        Text(stringResource(R.string.open_repo_in_browser))
+                    }
+                    if (error != DiscoverError.NotFound) {
+                        Spacer(Modifier.height(8.dp))
+                        RepoReadmeSection(owner = owner, name = name)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateMessage(
+    owner: String,
+    name: String,
+    tag: String?,
+    isLoading: Boolean,
+    error: DiscoverError?,
+): String =
+    when {
+        isLoading -> stringResource(R.string.loading_release)
+        // 404 与"仓库确实没有 Release"必须分开说：清单里的仓库可能已经改名/迁移，
+        // 笼统写「暂无 Release 或拉取失败」会让用户无法判断该刷新还是该换仓库。
+        error == DiscoverError.NotFound -> stringResource(R.string.release_repo_not_found, "$owner/$name")
+        error != null -> stringResource(R.string.no_release_or_failed)
+        !tag.isNullOrBlank() -> stringResource(R.string.no_release_matched)
+        else -> stringResource(R.string.no_release_published)
+    }
+
+/**
  * Release 详情页：展示发布说明与资产列表，支持镜像加速下载与分享。
  * 整页单一 LazyColumn（信息区作为普通 item），避免 Column 嵌套导致的滚动截断。
  */
@@ -127,57 +198,13 @@ fun ReleaseDetailScreen(
 
     FrostPageBackground {
         if (release == null) {
-            Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-                // 返回键由外壳通栏提供，页面只保留 owner/name 标识。
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = frost.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(top = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text =
-                                when {
-                                    uiState.isLoading -> stringResource(R.string.loading_release)
-                                    // 404 与"仓库确实没有 Release"必须分开说：精选清单里的仓库
-                                    // 可能已经改名/迁移，笼统写"暂无 Release 或拉取失败"会误导排查。
-                                    uiState.error == DiscoverError.NotFound ->
-                                        stringResource(R.string.release_repo_not_found, "$owner/$name")
-                                    uiState.error != null -> stringResource(R.string.no_release_or_failed)
-                                    !tag.isNullOrBlank() -> stringResource(R.string.no_release_matched)
-                                    else -> stringResource(R.string.no_release_published)
-                                },
-                            color = frost.textSecondary,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        if (!uiState.isLoading) {
-                            Spacer(Modifier.height(8.dp))
-                            TextButton(
-                                onClick = { openRepoInBrowser(context, owner, name) },
-                            ) {
-                                Text(stringResource(R.string.open_repo_in_browser))
-                            }
-                            // 没有 Release 不代表没有内容：build-your-own-x 这类仓库的 README
-                            // 才是主体，只给一句"暂无 Release"等于把页面做成死胡同。
-                            if (uiState.error != DiscoverError.NotFound) {
-                                Spacer(Modifier.height(8.dp))
-                                RepoReadmeSection(owner = owner, name = name)
-                            }
-                        }
-                    }
-                }
-            }
+            EmptyReleaseState(
+                owner = owner,
+                name = name,
+                tag = tag,
+                isLoading = uiState.isLoading,
+                error = uiState.error,
+            )
             return@FrostPageBackground
         }
         LazyColumn(

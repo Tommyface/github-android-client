@@ -30,7 +30,11 @@ object TranslationChunker {
         for (line in text.lines()) {
             // 单行就超限（压缩过的长段、无换行的 HTML 残留）：先把手上这块吐出去，再硬切。
             if (line.length > chunkChars) {
-                current.toString().trim().takeIf { it.isNotEmpty() }?.let { chunks += it }
+                current
+                    .toString()
+                    .trim()
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { chunks += it }
                 current.clear()
                 chunks += line.chunked(chunkChars).map { it.trim() }.filter { it.isNotEmpty() }
                 continue
@@ -42,7 +46,11 @@ object TranslationChunker {
             if (current.isNotEmpty()) current.append('\n')
             current.append(line)
         }
-        current.toString().trim().takeIf { it.isNotEmpty() }?.let { chunks += it }
+        current
+            .toString()
+            .trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { chunks += it }
         return chunks.filter { it.isNotBlank() }
     }
 }

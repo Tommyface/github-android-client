@@ -44,7 +44,11 @@ class IssueTranslateViewModelTest {
             if (failOnDownload) throw TranslationException(TranslationFailure.MODEL_DOWNLOAD_FAILED)
         }
 
-        override suspend fun translate(text: String, targetLanguageCode: String): String = translated
+        override suspend fun translate(
+            text: String,
+            targetLanguageCode: String,
+            sourceLanguageCode: String?,
+        ): String = translated
     }
 
     private class FakePrefs(

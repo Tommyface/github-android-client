@@ -7,9 +7,11 @@ package com.gy.githubclient.feature.discover.presentation
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +21,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,45 +49,77 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.core.domain.readme.ReadmeSummary
+import com.gy.githubclient.core.domain.translate.TranslationFailure
 import com.gy.githubclient.core.presentation.readme.rememberRepoReadme
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostPageBackground
+import com.gy.githubclient.core.presentation.theme.FrostTopBar
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
+import com.gy.githubclient.core.presentation.theme.LocalFrostContentInsets
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import org.koin.androidx.compose.koinViewModel
 
-/** 版本详情里的"项目介绍"卡片：README 纯文本，默认 5 行，可展开。 */
+/** 版本详情里的"项目介绍"卡片：README 纯文本，默认 5 行，可展开全文；译成中文时整块替换。 */
 @Composable
 private fun RepoReadmeSection(
-    owner: String,
-    name: String,
+    readme: String,
+    translation: ReadmeTranslation = ReadmeTranslation.Idle,
 ) {
     val frost = LocalFrostColors.current
-    val readme = rememberRepoReadme(owner, name)
-    val body = readme?.let { ReadmeSummary.summarize(it, README_PREVIEW_CHARS) }
-    if (body.isNullOrBlank()) return
+    if (readme.isBlank()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // 折叠态用摘要（首段 + 截断，适合一瞥），展开态必须换成**全文纯文本**。
+    // 原来两态都用 summarize()，而它只返回第一个像正文的段落并截到 1200 字——
+    // 首段本就短的仓库（多数 README 第一句只有几十字）展开后长度一模一样，
+    // 点"展开"看起来就是完全没反应。这里改用 toPlainText()，保留全部段落。
+    val collapsed = ReadmeSummary.summarize(readme, README_PREVIEW_CHARS).orEmpty()
+    val ready = translation as? ReadmeTranslation.Done
+    val body = ready?.text ?: if (expanded) readme else collapsed
+    // 译文是整块替换，没有"再展开"的概念；原文态才判断有没有更多内容。
+    val hasMore = ready == null && readme.length > collapsed.length
     FrostCard {
-        Text(
-            stringResource(R.string.readme_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = frost.textPrimary,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.readme_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = frost.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (ready != null) {
+                Text(
+                    stringResource(R.string.readme_translated),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = frost.textTertiary,
+                )
+            }
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             body,
             style = MaterialTheme.typography.bodySmall,
             color = frost.textSecondary,
-            maxLines = if (expanded) Int.MAX_VALUE else README_COLLAPSED_LINES,
+            // 译文由机器一次性给出，不参与折叠：再截成 5 行等于翻了个寂寞。
+            maxLines = if (ready != null || expanded) Int.MAX_VALUE else README_COLLAPSED_LINES,
             overflow = TextOverflow.Ellipsis,
         )
-        TextButton(onClick = { expanded = !expanded }) {
+        // 没有更多内容就不给按钮：给一个点了没变化的按钮比不给更糟。
+        if (hasMore) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(
+                    stringResource(if (expanded) R.string.readme_collapse else R.string.readme_expand),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = frost.primaryInk,
+                )
+            }
+        }
+        if (translation is ReadmeTranslation.Failed) {
+            Spacer(Modifier.height(2.dp))
             Text(
-                stringResource(if (expanded) R.string.readme_collapse else R.string.readme_expand),
-                style = MaterialTheme.typography.labelMedium,
-                color = frost.primaryInk,
+                stringResource(translateFailureLabelRes(translation.failure)),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.danger,
             )
         }
     }
@@ -114,7 +153,21 @@ private fun EmptyReleaseState(
 ) {
     val frost = LocalFrostColors.current
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
+    // 本页自绘通栏，占位由 insets 给出；空态同样要有 README 可读（build-your-own-x 这类无 Release 的仓库）。
+    val insets = LocalFrostContentInsets.current
+    val readme = rememberRepoReadme(owner, name)
+    val readmePlain = readme?.let { ReadmeSummary.toPlainText(it) }.orEmpty()
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(
+                    start = FrostDimens.PagePadding,
+                    end = FrostDimens.PagePadding,
+                    top = insets.top,
+                    bottom = insets.bottom,
+                ),
+    ) {
         // 返回键由外壳通栏提供，页面只保留 owner/name 标识。
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -145,7 +198,7 @@ private fun EmptyReleaseState(
                     }
                     if (error != DiscoverError.NotFound) {
                         Spacer(Modifier.height(8.dp))
-                        RepoReadmeSection(owner = owner, name = name)
+                        RepoReadmeSection(readme = readmePlain)
                     }
                 }
             }
@@ -175,16 +228,29 @@ private fun EmptyStateMessage(
  * Release 详情页：展示发布说明与资产列表，支持镜像加速下载与分享。
  * 整页单一 LazyColumn（信息区作为普通 item），避免 Column 嵌套导致的滚动截断。
  */
+// 参数 = owner/name/tag（路由）+ onBack + 两个 ViewModel：入口 composable 的常态形态，
+// 拆成配置对象反而要在这里多造一层仅供转发的类型。
+@Suppress("LongParameterList")
 @Composable
 fun ReleaseDetailScreen(
     owner: String,
     name: String,
     tag: String? = null,
+    onBack: () -> Unit = {},
     viewModel: ReleaseListViewModel = koinViewModel(),
+    translateViewModel: ReadmeTranslateViewModel = koinViewModel(),
 ) {
     val frost = LocalFrostColors.current
     val context = LocalContext.current
+    // 本页登记在 AppScaffold 的 selfChromeRoutes 里：通栏由页面自己画，
+    // 外壳既不画通栏也不补 padding，所以占位高度必须自己消费。
+    val insets = LocalFrostContentInsets.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val translation by translateViewModel.state.collectAsStateWithLifecycle()
+    // 翻译按钮要用到 README 全文，同时卡片也要显示它：只在这里取一次，
+    // RepoReadmeSection 拿到的就是同一份文本，不会再发一次请求（repository 有内存缓存，但没必要赌）。
+    val readme = rememberRepoReadme(owner, name)
+    val readmePlain = readme?.let { ReadmeSummary.toPlainText(it) }.orEmpty()
     // 本页按 owner/name 自己拉 releases，不再依赖发现页榜单缓存 ——
     // 从仓库详情、搜索结果进入时缓存里根本没有这个仓库，原来会永远停在「未找到该应用」。
     LaunchedEffect(owner, name) { viewModel.load(owner, name) }
@@ -196,84 +262,180 @@ fun ReleaseDetailScreen(
             uiState.releases.firstOrNull { it.tagName == tag }
         }
 
-    FrostPageBackground {
-        if (release == null) {
-            EmptyReleaseState(
-                owner = owner,
-                name = name,
-                tag = tag,
-                isLoading = uiState.isLoading,
-                error = uiState.error,
-            )
-            return@FrostPageBackground
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "header") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = frost.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
+    Box(modifier = Modifier.fillMaxSize()) {
+        FrostPageBackground {
             if (release == null) {
-                item(key = "empty_release") {
-                    Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(R.string.no_release_or_failed),
-                            color = frost.textSecondary,
-                            // 空态/失败是状态变化，主动朗读。
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                EmptyReleaseState(
+                    owner = owner,
+                    name = name,
+                    tag = tag,
+                    isLoading = uiState.isLoading,
+                    error = uiState.error,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding =
+                        PaddingValues(
+                            start = FrostDimens.PagePadding,
+                            end = FrostDimens.PagePadding,
+                            top = insets.top,
+                            bottom = insets.bottom,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "header") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (tag.isNullOrBlank()) "$owner/$name" else "$owner/$name · $tag",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = frost.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    item(key = "release_info") { ReleaseInfoSection(release) }
+                    // 项目介绍：发现页/搜索页点进来的人往往第一眼想知道"这个仓库是做什么的"，
+                    // 只给 Release 说明是不够的。README 折叠 5 行，需要时展开全文。
+                    item(key = "readme") {
+                        RepoReadmeSection(
+                            readme = readmePlain,
+                            translation = translation,
                         )
                     }
-                }
-                return@LazyColumn
-            }
+                    item(key = "assets_title") {
+                        Text(stringResource(R.string.assets_title), style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
+                    }
 
-            item(key = "release_info") { ReleaseInfoSection(release) }
-            // 项目介绍：发现页/搜索页点进来的人往往第一眼想知道"这个仓库是做什么的"，
-            // 只给 Release 说明是不够的。README 折叠 5 行，需要时展开全文。
-            item(key = "readme") { RepoReadmeSection(owner = owner, name = name) }
-            item(key = "assets_title") {
-                Text(stringResource(R.string.assets_title), style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
-            }
-
-            if (release.assets.isEmpty()) {
-                item(key = "assets_empty") {
-                    Text(
-                        stringResource(R.string.assets_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = frost.textSecondary,
-                    )
-                }
-            } else {
-                items(release.assets, key = { "asset_${it.id}" }) { asset ->
-                    AssetCard(
-                        asset = asset,
-                        resolveLink = { viewModel.resolveDownload(it) },
-                        onDownload = { viewModel.onDownloadAsset(asset, release.tagName) },
-                        onShare = {
-                            // 分享该版本的网页地址：本页不再持有 DiscoverItem，
-                            // 走系统分享面板即可，不需要额外的 ShareManager 依赖。
-                            val url = "https://github.com/$owner/$name/releases/tag/${release.tagName}"
-                            val send =
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, url)
-                                }
-                            context.startActivity(Intent.createChooser(send, null))
-                        },
-                    )
+                    if (release.assets.isEmpty()) {
+                        item(key = "assets_empty") {
+                            Text(
+                                stringResource(R.string.assets_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = frost.textSecondary,
+                            )
+                        }
+                    } else {
+                        items(release.assets, key = { "asset_${it.id}" }) { asset ->
+                            AssetCard(
+                                asset = asset,
+                                resolveLink = { viewModel.resolveDownload(it) },
+                                onDownload = { viewModel.onDownloadAsset(asset, release.tagName) },
+                                onShare = {
+                                    // 分享该版本的网页地址：本页不再持有 DiscoverItem，
+                                    // 走系统分享面板即可，不需要额外的 ShareManager 依赖。
+                                    val url = "https://github.com/$owner/$name/releases/tag/${release.tagName}"
+                                    val send =
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, url)
+                                        }
+                                    context.startActivity(Intent.createChooser(send, null))
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
+
+        FrostTopBar(
+            title = stringResource(R.string.release_detail_title),
+            onBack = onBack,
+            largeTitle = false,
+        ) {
+            // 右上角翻译：翻的是上面那张「项目介绍」卡片，不是整页。
+            TranslateAction(
+                state = translation,
+                onTranslate = { translateViewModel.translate("$owner/$name", readmePlain) },
+                onShowOriginal = { translateViewModel.reset() },
+            )
+        }
     }
+
+    // 模型没下载时先问一句：下载是联网的大流量操作，翻译本身完全在本机完成。
+    (translation as? ReadmeTranslation.NeedsModel)?.let { pending ->
+        ModelDownloadConfirmDialog(
+            languageCode = pending.languageCode,
+            onConfirm = { translateViewModel.confirmDownload("$owner/$name", readmePlain) },
+            onDismiss = { translateViewModel.dismissDownload() },
+        )
+    }
+}
+
+/**
+ * 通栏右上角的「译 / 原文」按钮。
+ *
+ * 只在有译文时显示「原文」，翻译中禁用点击（避免重复入队），失败时可再点一次重试。
+ * 文案跟着状态走而不是用图标：这个动作对用户是陌生的，图标传达不了"翻译"。
+ */
+@Composable
+private fun TranslateAction(
+    state: ReadmeTranslation,
+    onTranslate: () -> Unit,
+    onShowOriginal: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    val (labelRes, enabled, action) =
+        when (state) {
+            ReadmeTranslation.Idle ->
+                Triple(R.string.readme_translate_button, true, onTranslate)
+            ReadmeTranslation.Translating ->
+                Triple(R.string.readme_translate_translating, false, onTranslate)
+            ReadmeTranslation.DownloadingModel ->
+                Triple(R.string.readme_translate_downloading, false, onTranslate)
+            is ReadmeTranslation.NeedsModel ->
+                Triple(R.string.readme_translate_button, true, onTranslate)
+            is ReadmeTranslation.Done ->
+                Triple(R.string.readme_translate_show_original, true, onShowOriginal)
+            is ReadmeTranslation.Failed ->
+                Triple(R.string.readme_translate_retry, true, onTranslate)
+        }
+    Text(
+        text = stringResource(labelRes),
+        style = MaterialTheme.typography.labelLarge,
+        color = if (enabled) frost.primaryInk else frost.textTertiary,
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = enabled, onClick = action)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+/** 翻译失败类别 → 文案资源。 */
+private fun translateFailureLabelRes(failure: TranslationFailure): Int =
+    when (failure) {
+        TranslationFailure.MODEL_DOWNLOAD_FAILED -> R.string.readme_translate_error_download
+        TranslationFailure.NETWORK -> R.string.readme_translate_error_network
+        TranslationFailure.UNDETECTED -> R.string.readme_translate_error_undetected
+        TranslationFailure.SAME_LANGUAGE -> R.string.readme_translate_error_same
+        TranslationFailure.FAILED -> R.string.readme_translate_error_failed
+    }
+
+/** 离线模型下载二次确认：下载是联网大流量操作，翻译本身仍在本机完成。 */
+@Composable
+private fun ModelDownloadConfirmDialog(
+    languageCode: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.readme_translate_download_title)) },
+        text = { Text(stringResource(R.string.readme_translate_download_body, languageCode)) },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(R.string.readme_translate_download_confirm))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text(stringResource(R.string.readme_translate_download_cancel))
+            }
+        },
+    )
 }
 
 @Composable

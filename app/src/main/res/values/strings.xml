@@ -24,7 +24,6 @@
     <string name="nav_title_mirror">镜像加速</string>
     <string name="nav_title_permission">权限体检</string>
     <string name="nav_title_release_list">发布版本</string>
-    <string name="nav_title_release_detail">版本详情</string>
     <string name="nav_title_starred">星标仓库</string>
     <string name="nav_title_notifications">通知</string>
     <string name="nav_title_library">资料库</string>

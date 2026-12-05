@@ -147,10 +147,11 @@ private val SubtitleExtraHeight = 12.dp
  */
 private val selfChromeRoutes: Set<String> =
     setOf(
-        // 只有仓库详情页自绘通栏（标题是仓库名，外壳拿不到）。
-        // 其余二级页改为外壳统一画「标题 + 返回」，否则它们的返回入口只能放在
-        // 列表第一项里，滚下去就回不去。
+        // 仓库详情页自绘通栏（标题是仓库名，外壳拿不到）。
+        // 版本详情页也自绘：通栏右上角要放「译 / 原文」，外壳的通栏没有 actions 通道。
+        // 其余二级页继续由外壳统一画「标题 + 返回」。
         Route.RepoDetail.path,
+        Route.ReleaseDetail.path,
     )
 
 /**
@@ -165,7 +166,6 @@ private val SECONDARY_BAR_TITLES: Map<String, Int> =
         Route.MirrorSettings.path to R.string.nav_title_mirror,
         Route.PermissionAudit.path to R.string.nav_title_permission,
         Route.ReleaseList.path to R.string.nav_title_release_list,
-        Route.ReleaseDetail.path to R.string.nav_title_release_detail,
         Route.Starred.path to R.string.nav_title_starred,
         Route.Notifications.path to R.string.nav_title_notifications,
         Route.Library.path to R.string.nav_title_library,

@@ -9,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,10 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,22 +42,12 @@ import org.koin.androidx.compose.koinViewModel
 /** 组织信息页（v0.15.0 A5，只读）。 */
 @Composable
 fun OrgScreen(
-    onBack: () -> Unit,
     viewModel: OrgViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val frost = LocalFrostColors.current
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(
-                stringResource(R.string.org_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = frost.textPrimary,
-            )
-        }
-        Spacer(Modifier.height(FrostDimens.SectionGap))
         OutlinedTextField(
             value = uiState.query,
             onValueChange = viewModel::onQueryChange,

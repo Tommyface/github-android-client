@@ -50,7 +50,6 @@ import org.koin.androidx.compose.koinViewModel
  */
 @Composable
 fun NotificationsScreen(
-    onBack: () -> Unit = {},
     viewModel: NotificationsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,17 +59,6 @@ fun NotificationsScreen(
     val error = state.error
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(
-                text = stringResource(R.string.title, state.unreadCount),
-                style = MaterialTheme.typography.headlineSmall,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(FrostDimens.SectionGap))
-
         when {
             state.isLoading && state.items.isEmpty() -> LoadingBlock()
 

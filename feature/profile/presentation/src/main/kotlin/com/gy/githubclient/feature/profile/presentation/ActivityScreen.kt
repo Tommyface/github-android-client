@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,21 +38,14 @@ import org.koin.androidx.compose.koinViewModel
 /** 个人动态页（v0.10.0 N4）：公开事件流，含 PushEvent 的分支与 head 摘要。 */
 @Composable
 fun ActivityScreen(
-    onBack: () -> Unit = {},
     viewModel: ActivityViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val frost = LocalFrostColors.current
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(
-                stringResource(R.string.activity_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
+        // 标题交给外壳通栏；这里只留刷新入口。
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = viewModel::load) { Text(stringResource(R.string.refresh)) }
         }
         Spacer(Modifier.height(FrostDimens.SectionGap))

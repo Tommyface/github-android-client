@@ -47,7 +47,6 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun StarredScreen(
     onOpenDetail: (owner: String, name: String) -> Unit,
-    onBack: () -> Unit,
     viewModel: StarredViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,10 +76,6 @@ fun StarredScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-            Text(stringResource(R.string.title), style = MaterialTheme.typography.headlineSmall, color = frost.textPrimary)
-        }
         Spacer(Modifier.height(8.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

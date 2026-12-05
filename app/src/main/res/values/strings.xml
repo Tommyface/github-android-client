@@ -25,6 +25,21 @@
     <string name="nav_title_permission">权限体检</string>
     <string name="nav_title_release_list">发布版本</string>
     <string name="nav_title_release_detail">版本详情</string>
+    <string name="nav_title_starred">星标仓库</string>
+    <string name="nav_title_notifications">通知</string>
+    <string name="nav_title_library">资料库</string>
+    <string name="nav_title_activity">动态</string>
+    <string name="nav_title_gist">代码片段</string>
+    <string name="nav_title_org">组织</string>
+    <string name="nav_title_update">检查更新</string>
+    <string name="nav_title_actions">Actions</string>
+    <string name="nav_title_commit">提交记录</string>
+    <string name="nav_title_file_browser">文件</string>
+    <string name="nav_title_community">社区</string>
+    <string name="nav_title_repo_settings">仓库设置</string>
+    <string name="nav_title_run_log">运行日志</string>
+    <string name="nav_title_upload">上传文件</string>
+    <string name="nav_title_create_repo">新建仓库</string>
 
     <!-- 离线提示条 -->
     <string name="offline_banner">离线模式 · 显示本地缓存数据</string>

@@ -57,7 +57,6 @@ fun FileBrowserScreen(
     owner: String,
     name: String,
     ref: String,
-    onBack: () -> Unit = {},
     viewModel: FileBrowserViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,7 +72,6 @@ fun FileBrowserScreen(
             owner = owner,
             name = name,
             uiState = uiState,
-            onBack = onBack,
             viewModel = viewModel,
         )
         FileBrowserPathRow(
@@ -113,11 +111,9 @@ private fun FileBrowserModeRow(
     owner: String,
     name: String,
     uiState: FileBrowserUiState,
-    onBack: () -> Unit,
     viewModel: FileBrowserViewModel,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.file_browser_back)) }
         Text("$owner/$name", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         // v0.16.0 P2-a：在逐级浏览 / 完整文件树之间切换。
         val treeModeDesc =

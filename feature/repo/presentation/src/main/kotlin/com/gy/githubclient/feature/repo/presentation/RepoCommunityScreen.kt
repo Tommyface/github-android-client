@@ -53,7 +53,6 @@ import org.koin.androidx.compose.koinViewModel
 fun RepoCommunityScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit,
     viewModel: RepoCommunityViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,15 +61,6 @@ fun RepoCommunityScreen(
     LaunchedEffect(owner, name) { viewModel.init(owner, name) }
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onBack) { Text(stringResource(R.string.repo_community_back)) }
-            Spacer(Modifier.padding(4.dp))
-            Text(
-                stringResource(R.string.repo_community_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = frost.textPrimary,
-            )
-        }
         Spacer(Modifier.height(8.dp))
 
         TabRow(selectedTabIndex = state.tab.ordinal) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,7 +43,6 @@ import org.koin.androidx.compose.koinViewModel
 /** Gist 浏览页（v0.15.0 A6，只读）。 */
 @Composable
 fun GistScreen(
-    onBack: () -> Unit,
     viewModel: GistViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,17 +50,15 @@ fun GistScreen(
     val frost = LocalFrostColors.current
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = if (detail != null) viewModel::closeDetail else onBack) {
-                Text(stringResource(if (detail != null) R.string.back_to_list else R.string.back))
+        // 列表态的标题与返回都由外壳通栏提供；只有详情态需要「返回列表」——
+        // 系统返回会直接退出整页，不能拿它替代这一步。
+        if (detail != null) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                TextButton(onClick = viewModel::closeDetail) {
+                    Text(stringResource(R.string.back_to_list))
+                }
             }
-            Text(
-                stringResource(R.string.gist_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = frost.textPrimary,
-            )
         }
-        Spacer(Modifier.height(FrostDimens.SectionGap))
         if (uiState.isLoading) {
             CircularProgressIndicator()
         }

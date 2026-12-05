@@ -22,7 +22,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +54,6 @@ import org.koin.androidx.compose.koinViewModel
 fun RepoSettingsScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit,
     onDeleted: () -> Unit,
     viewModel: RepoSettingsViewModel = koinViewModel(),
 ) {
@@ -80,14 +78,6 @@ fun RepoSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(FrostDimens.PagePadding),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(
-                stringResource(R.string.repo_settings_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = frost.textPrimary,
-            )
-        }
         Spacer(Modifier.height(8.dp))
 
         if (uiState.loading) {

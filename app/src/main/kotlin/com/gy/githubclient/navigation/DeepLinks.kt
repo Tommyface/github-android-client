@@ -48,7 +48,12 @@ fun rememberDeepLinkAction(
                     navController.navigate(Route.FileBrowser.route(target.owner, target.repo, target.ref))
 
                 is GitHubLinkTarget.Releases ->
-                    navController.navigate(Route.ReleaseList.route(target.owner, target.repo))
+                    // 链接带 tag 就直接落到那一个版本：列表页还得自己翻，多一步没意义。
+                    if (target.tag.isNullOrBlank()) {
+                        navController.navigate(Route.ReleaseList.route(target.owner, target.repo))
+                    } else {
+                        navController.navigate(Route.ReleaseDetail.route(target.owner, target.repo, target.tag))
+                    }
 
                 is GitHubLinkTarget.Commits ->
                     navController.navigate(Route.Commits.route(target.owner, target.repo))

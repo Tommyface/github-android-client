@@ -5,7 +5,6 @@
   约定：界面文案进资源；ViewModel 只产出语义状态/事件，由界面层映射成文案。
 -->
 <resources>
-    <string name="title">应用库</string>
     <string name="subtitle">追踪仓库 Release · 批量检查更新 · 安全下载校验</string>
     <string name="collapse">收起</string>
     <string name="add">＋ 添加</string>

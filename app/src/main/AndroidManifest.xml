@@ -24,6 +24,14 @@
         android:theme="@style/Theme.GithubAndroidClient"
         tools:targetApi="35">
 
+        <!-- WorkManager 的下载前台服务。targetSdk 34+ 不声明 foregroundServiceType 时，
+             setForeground() 会抛 MissingForegroundServiceTypeException，
+             表现为点「下载 APK」瞬间闪退、重开时 WorkManager 重跑任务再闪退。 -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

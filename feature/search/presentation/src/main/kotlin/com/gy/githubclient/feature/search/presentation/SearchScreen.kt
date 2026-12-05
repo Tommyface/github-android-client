@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.core.domain.link.GitHubLinkTarget
+import com.gy.githubclient.core.presentation.readme.rememberRepoIntro
 import com.gy.githubclient.core.presentation.theme.FrostCard
 import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.FrostLevel
@@ -181,9 +182,11 @@ private fun LazyListScope.searchResults(
                 val userHit = hit as? UserHit
                 val starred = repoHit != null && repoHit.fullName in uiState.starredFullNames
                 val following = userHit?.let { uiState.followStatus[it.login] }
+                // 仓库条目简介优先 README 首段，取不到回退 GitHub description（用户条目原样）。
+                val subtitle = rememberRepoIntro(repoHit?.fullName.orEmpty(), hit.subtitle())
                 HitCard(
                     title = hit.title,
-                    subtitle = hit.subtitle(),
+                    subtitle = subtitle,
                     starAction =
                         repoHit?.let { repo ->
                             HitStarAction(starred = starred) { onStarRepo(repo) }

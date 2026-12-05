@@ -36,7 +36,7 @@ object BundledFeatured {
             ),
             FeaturedRepo("VLC", "android", DiscoverCategory.MEDIA, "VLC 媒体播放器安卓版", listOf("video", "player")),
             FeaturedRepo("kiwix", "kiwix-android", DiscoverCategory.UTILITY, "离线维基百科阅读器", listOf("offline", "knowledge")),
-            FeaturedRepo("olibre", "aweather", DiscoverCategory.UTILITY, "开源天气应用", listOf("weather", "android")),
+            FeaturedRepo("xiaobinqt", "aweather", DiscoverCategory.UTILITY, "开源天气应用", listOf("weather", "android")),
             FeaturedRepo("fdroid", "fdroidclient", DiscoverCategory.UTILITY, "F-Droid 开源应用商店客户端", listOf("foss", "store")),
         )
 }

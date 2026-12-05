@@ -7,7 +7,6 @@
 -->
 <resources>
     <string name="back">← 返回</string>
-    <string name="title">⭐ 星标仓库</string>
     <string name="sort_updated">最近更新</string>
     <string name="sort_created">最近创建</string>
     <string name="sort_updated_desc">按最近更新排序</string>

@@ -6,7 +6,6 @@
   由 DiscoverScreen 映射成文案——所以 ViewModel 里不会残留中文字面量。
 -->
 <resources>
-    <string name="title">发现 · 商店</string>
     <string name="subtitle">精选开源项目 · Release 实时更新 · 支持镜像加速下载</string>
     <string name="refresh">刷新</string>
     <string name="refreshing">刷新中</string>
@@ -47,7 +46,6 @@
     <string name="updated_months">%1$d 个月前更新</string>
     <string name="stars">★ %1$d</string>
     <string name="forks">⑂ %1$d</string>
-    <string name="platform_inferred">平台（推断）：%1$s</string>
 
     <!-- 卡片朗读文本：整卡是一个语义节点，读屏一次说清"是什么、能做什么" -->
     <string name="card_desc_featured">%1$s，%2$s，打开 Release 详情</string>
@@ -62,14 +60,18 @@
 
     <!-- Release 详情页（ReleaseDetailScreen） -->
     <string name="back">← 返回</string>
-    <string name="app_not_found">未找到该应用，请返回列表刷新后重试</string>
     <string name="no_release_or_failed">该仓库暂无 Release 或拉取失败</string>
+    <string name="release_repo_not_found">仓库 %1$s 不存在或已改名迁移</string>
+    <string name="open_repo_in_browser">在浏览器打开仓库主页</string>
     <string name="assets_title">下载资产</string>
     <string name="assets_empty">该版本没有附件资产——可返回发现页选择其他版本，或到 GitHub 网页查看发布说明。</string>
     <string name="version">版本 %1$s</string>
     <string name="prerelease_badge">预发布版本</string>
     <string name="published_at">发布于 %1$s</string>
     <string name="release_notes">发布说明</string>
+    <string name="readme_title">项目介绍（README）</string>
+    <string name="readme_expand">展开全文</string>
+    <string name="readme_collapse">收起</string>
     <string name="asset_meta_downloads">%1$s · 下载 %2$d 次</string>
     <string name="size_unknown">未知大小</string>
     <string name="mirror_accel_note">可加速（镜像：%1$s）· 实际线路由「镜像设置」偏好决定</string>

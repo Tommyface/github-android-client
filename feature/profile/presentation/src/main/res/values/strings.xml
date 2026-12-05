@@ -7,7 +7,6 @@
 -->
 <resources>
     <string name="back">← 返回</string>
-    <string name="title">通知中心（未读 %1$d）</string>
     <string name="empty">没有未读通知</string>
     <string name="retry">重试</string>
 
@@ -38,12 +37,10 @@
     <string name="no_profile">未获取到用户信息，请先登录</string>
 
     <!-- ===== 个人动态页 ===== -->
-    <string name="activity_title">个人动态</string>
     <string name="refresh">刷新</string>
     <string name="activity_empty">暂无公开动态</string>
 
     <!-- ===== Gist 页 ===== -->
-    <string name="gist_title">我的 Gist</string>
     <string name="back_to_list">← 返回列表</string>
     <string name="gist_source_note">数据来源：GitHub REST /users/{login}/gists（只读）。文件正文在打开单条时按 /gists/{id} 加载。</string>
     <string name="gist_unnamed">未命名 Gist</string>
@@ -56,7 +53,6 @@
     <string name="gist_no_content">列表端点未返回正文，请稍后重试或到浏览器查看。</string>
 
     <!-- ===== 组织信息页 ===== -->
-    <string name="org_title">组织信息</string>
     <string name="org_query_label">组织名称（如 github）</string>
     <string name="org_query_button">查询</string>
     <string name="org_empty_query">请输入组织名称</string>
@@ -67,7 +63,6 @@
     <string name="org_view_in_browser">在浏览器查看组织主页</string>
 
     <!-- ===== 「我的」页 ===== -->
-    <string name="profile_title">我的</string>
     <string name="profile_section_features">功能</string>
     <string name="profile_entry_starred">⭐ 星标仓库</string>
     <string name="profile_entry_starred_desc">星标仓库</string>
@@ -93,7 +88,6 @@
     <string name="profile_entry_heatmap_desc">贡献热力图，在浏览器中查看</string>
     <string name="profile_heatmap_note">热力图数据仅 GitHub GraphQL 提供，当前登录方式不支持；已为您跳转网页查看。</string>
     <string name="profile_sign_out">退出登录</string>
-    <string name="profile_created_at">创建于：%1$s</string>
     <string name="stat_repos">仓库</string>
     <string name="stat_followers">关注者</string>
     <string name="stat_following">关注</string>

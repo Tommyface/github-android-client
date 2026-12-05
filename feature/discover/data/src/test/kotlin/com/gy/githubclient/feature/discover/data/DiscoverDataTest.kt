@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -211,7 +212,9 @@ class DiscoverDataTest {
         assertNotNull(link.acceleratedUrl)
 
         val text = repo.buildShareText(DiscoverItem(seed, releaseDto.toDomain(), null))
-        assertTrue(text.contains("githubclient://repo/square/retrofit"))
+        // 分享给别人的必须是网页地址：深链在对方未安装本应用时打不开。
+        assertTrue(text.contains("https://github.com/square/retrofit"))
+        assertFalse(text.contains("githubclient://"))
         assertTrue(text.contains("v2.9.0"))
     }
 
@@ -336,5 +339,12 @@ class DiscoverDataTest {
         }
 
         override suspend fun clearAll() = Unit
+
+        var deletedFor: List<String>? = null
+            private set
+
+        override suspend fun deleteNotIn(keys: List<String>) {
+            deletedFor = keys
+        }
     }
 }

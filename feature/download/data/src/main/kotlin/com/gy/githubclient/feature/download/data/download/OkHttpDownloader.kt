@@ -69,7 +69,15 @@ class OkHttpDownloader(
             try {
                 val preference = mirrorRepository.observePreference().first()
                 val catalog = mirrorRepository.observeCatalog().first()
-                val latencies = mirrorRepository.observeMeasuredLatencies().first()
+                val measured = mirrorRepository.observeMeasuredLatencies().first()
+                // Auto 策略按延迟升序排队；从未测速时 map 为空，会退化成内置顺序，
+                // 等于"没选最快"。首次下载前补测一轮（失败就沿用空表，仍能下载）。
+                val latencies =
+                    if (preference is MirrorPreference.Auto && measured.isEmpty() && catalog.size > 1) {
+                        mirrorRepository.measureLatencies().getOrElse { measured }
+                    } else {
+                        measured
+                    }
                 // v0.5.3 M1：选定镜像失败 → 池内其他镜像（按延迟）→ 直连，全池轮换。
                 // M1-05：熔断冷却期的镜像不再进入候选链；直连与自定义模板不参与熔断统计。
                 val chain = buildCandidateChain(url, preference, catalog, latencies, bypassMirror)

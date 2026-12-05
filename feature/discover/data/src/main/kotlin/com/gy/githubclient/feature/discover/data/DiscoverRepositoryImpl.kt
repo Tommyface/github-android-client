@@ -47,11 +47,20 @@ class DiscoverRepositoryImpl(
 ) : DiscoverRepository {
     override fun featuredRepos(): List<FeaturedRepo> = BundledFeatured.ALL
 
-    override fun observeItems(): Flow<List<DiscoverItem>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
+    override fun observeItems(): Flow<List<DiscoverItem>> =
+        dao.observeAll().map { list ->
+            // 老版本升级后 Room 里可能残留已下线的清单条目（例如改名前后的 owner），
+            // 读取时按当前种子清单过滤，避免用户不刷新就一直看到 404 的卡片。
+            val allowed = BundledFeatured.ALL.map { it.fullName }.toSet()
+            list.filter { it.key in allowed }.map { it.toDomain() }
+        }
 
     override suspend fun refreshReleases(): NetworkResult<Int> =
         withContext(Dispatchers.IO) {
             val seeds = BundledFeatured.ALL
+            // 清单可能被改过（仓库改名/下线）；先删掉不再属于清单的旧记录，
+            // 否则 Room 里的孤儿条目会一直出现在发现页，点进去就是 404 空态。
+            dao.deleteNotIn(seeds.map { it.fullName })
             // 先用种子建立/补齐底稿，保证即使全部 Release 拉取失败也有内容展示。
             val now = Clock.System.now().toString()
             val baseItems =
@@ -144,12 +153,14 @@ class DiscoverRepositoryImpl(
 
     override fun buildShareText(item: DiscoverItem): String {
         val release = item.latestRelease
-        val deepLink = "githubclient://repo/${item.featured.owner}/${item.featured.name}"
+        // 分享给别人的必须是网页地址：既有的 githubclient:// 深链在对方未装本应用时是死链，
+        // 也容易被识别成"不是 GitHub 链接"。
+        val repoUrl = "https://github.com/${item.featured.owner}/${item.featured.name}"
         val header = "${item.featured.fullName} — ${item.featured.tagline}"
         val releaseLine = release?.let { "\n最新版本：${it.tagName}" } ?: ""
         val assetLine =
-            release?.assets?.firstOrNull()?.let { "\n下载：${it.downloadUrl}" } ?: ""
-        return "$header\n$deepLink$releaseLine$assetLine"
+            release?.assets?.firstOrNull()?.let { "\n直接下载：${it.downloadUrl}" } ?: ""
+        return "$header\n$repoUrl$releaseLine$assetLine"
     }
 
     private companion object {

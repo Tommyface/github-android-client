@@ -60,10 +60,6 @@
     <string name="error_search_validation">输入未通过校验，请修改后重试</string>
 
     <!-- 收藏类错误 -->
-    <string name="error_star_unauthorized">登录已失效，请重新登录后再收藏</string>
-    <string name="error_star_rate_limited">操作过于频繁，已触发 GitHub 限流，请稍后再试</string>
-    <string name="error_star_not_found">仓库不存在或已删除，无法收藏</string>
-    <string name="error_star_forbidden_403">收藏失败（403）：当前凭证没有星标写权限。fine-grained PAT 需在 GitHub 勾选「Starring: Read and write」；OAuth 账号请重新授权。可到「我的 → 权限体检」核对当前凭证能力</string>
     <string name="error_star_http">收藏失败（%1$d）</string>
 
     <!-- 通用错误 -->

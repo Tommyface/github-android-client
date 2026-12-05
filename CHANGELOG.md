@@ -7,6 +7,23 @@
 
 ### 新增
 
+- **卡片与详情展示 README 简介（0.19.35–0.19.36）**：
+  GitHub 的 `repository.description` 常常为空或只有半句话，发现页此前还用的是内置编辑文案
+  （如「开源天气应用」），和仓库实际内容无关。现在：
+  - 发现页卡片、搜索结果卡片优先显示 README 首段（去掉徽章/图片/HTML/代码块，链接只留文字，
+    截 ~110 字），取不到才回退原描述；
+  - 版本详情新增「项目介绍（README）」卡片，默认 5 行、可展开全文；
+  - **没有 Release 的仓库也展示 README**：`build-your-own-x` 这类项目没有 Release，
+    旧版本整页只有一句「暂无 Release」，等于把入口做成死胡同；
+  - README 走 `GET /repos/{o}/{r}/readme`，`encoding=none`（>1MB blob）时回退
+    `raw.githubusercontent.com` 取原文；内存 LRU 200 条 + 4 路并发限流，避免一屏 20+ 卡片打成尖峰。
+
+- **镜像策略新增「自动」并设为默认（0.19.33）**：
+  此前 `MirrorPreferencesStore` 在从未保存偏好时返回 `Direct`，而 `candidateChain` 见到 `Direct`
+  直接返回直连 —— 下载完全绕过镜像系统，测速、延迟排序、熔断全都没参与。
+  新增 `MirrorPreference.Auto`：全池按实测延迟升序排队，最快失败自动切下一个；
+  首次下载若从未测速，先补测一轮；镜像设置页增加对应选项。
+
 - **PR 变更文件与 diff 视图（M19，对标 githup 的「Review PR」）**：
   仓库详情的 PR 区块新增「变更文件」列表，逐文件显示改名、状态、`+N −M`，
   以及按行着色的 patch（`+` 绿 / `−` 红 / `@@` 次要色，等宽字体）。
@@ -18,6 +35,28 @@
   - 切换 Issue/PR 时先清空上一条的 diff，防止串内容。
 
 ### 修复
+
+- **点「下载 APK」闪退，重开仍闪退（P0，0.19.33）**：
+  WorkManager 的前台服务在 targetSdk 34+ 必须在清单声明 `foregroundServiceType`，
+  原先缺失导致 `setForeground()` 抛 `MissingForegroundServiceTypeException`；
+  该调用又写在 `doWork` 的 `try` 之外，异常直接逃出协程崩掉进程。
+  于是第一次点下载崩 → 任务已落库、WorkManager 重跑同一任务再崩 → 重试耗尽后才能进首页。
+  - 清单为 `SystemForegroundService` 声明 `dataSync`；
+  - `DownloadWorker` 抽出 `safeForeground()`，前台服务起不来就降级为无通知继续下载；
+  - 两个 ViewModel 的裸 `viewModelScope.launch { enqueue() }` 加入队异常兜底。
+
+- **发现页点仓库进空态（0.19.34–0.19.36）**：
+  精选清单把 aweather 写成了 `olibre/aweather`（该路径 404），详情页只能显示
+  「该仓库暂无 Release 或拉取失败」，把「仓库不存在」「没有 Release」「请求失败」三种原因混成一句。
+  - 清单条目修正为实际仓库；
+  - 404 单独提示「仓库不存在或已改名迁移」并给「在浏览器打开仓库主页」；
+  - 新增 `tools/check_featured.py`，本地批量校验清单里的仓库是否存在、是否有 Release；
+  - Room 里的孤儿条目：刷新时 `deleteNotIn(当前清单)`，读取时再按清单过滤一次
+    （老版本升级后不刷新也能立即生效）。
+
+- **分享出去的不是 GitHub 链接（0.19.34）**：
+  发现页分享输出 `githubclient://repo/owner/name` 深链，对方未安装本应用时是死链。
+  改为 `https://github.com/owner/name` + 最新版本 + 直接下载地址。
 
 - **token 登录「没有反应」（P0，登录页可达之后暴露的第一个功能缺陷）**：
   `AuthRepositoryImpl.signIn()` 在拿到 `/user` 成功后，只把用户写进 `AccountRecord`，

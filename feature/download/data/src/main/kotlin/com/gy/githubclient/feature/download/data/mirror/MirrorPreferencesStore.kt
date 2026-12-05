@@ -27,12 +27,13 @@ class MirrorPreferencesStore(
     fun observePreference(): Flow<MirrorPreference> =
         context.mirrorDataStore.data.map { prefs ->
             when (val raw = prefs[preferenceKey]) {
-                null, "direct" -> MirrorPreference.Direct
+                null, "auto" -> MirrorPreference.Auto
+                "direct" -> MirrorPreference.Direct
                 else ->
                     when {
                         raw.startsWith("custom:") -> MirrorPreference.Custom(raw.removePrefix("custom:"))
                         raw.startsWith("selected:") -> MirrorPreference.Selected(raw.removePrefix("selected:"))
-                        else -> MirrorPreference.Direct
+                        else -> MirrorPreference.Auto
                     }
             }
         }
@@ -42,6 +43,7 @@ class MirrorPreferencesStore(
             prefs[preferenceKey] =
                 when (preference) {
                     MirrorPreference.Direct -> "direct"
+                    MirrorPreference.Auto -> "auto"
                     is MirrorPreference.Selected -> "selected:${preference.id}"
                     is MirrorPreference.Custom -> "custom:${preference.template}"
                 }

@@ -9,8 +9,10 @@ import com.gy.githubclient.core.data.network.GitHubApiClient
 import com.gy.githubclient.core.data.network.GitHubHttpClientFactory
 import com.gy.githubclient.core.data.network.NetworkConfig
 import com.gy.githubclient.core.data.ops.RateLimitReaderImpl
+import com.gy.githubclient.core.data.readme.RepoReadmeRepositoryImpl
 import com.gy.githubclient.core.domain.network.AuthTokenProvider
 import com.gy.githubclient.core.domain.ops.RateLimitReader
+import com.gy.githubclient.core.domain.readme.RepoReadmeRepository
 import com.gy.githubclient.core.mutation.AuditSink
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -36,6 +38,8 @@ val coreNetworkModule =
                 auditSink = get<AuditSink>(),
             )
         }
+        // README 读取（发现/搜索卡片简介 + 版本详情项目介绍），带内存缓存。
+        single<RepoReadmeRepository> { RepoReadmeRepositoryImpl(get(), get(named(API_HTTP_CLIENT))) }
         // M22：API 配额读取（设置页展示 + 刷新）
         single<RateLimitReader> { RateLimitReaderImpl(get()) }
     }

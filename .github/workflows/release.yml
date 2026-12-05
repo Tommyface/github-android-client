@@ -25,6 +25,16 @@ jobs:
     name: build & publish
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # 发布环境：Settings → Environments 建同名环境并配 required reviewers。
+    # 一是密钥 secret 挂在环境上时，只有人工批准后才被注入，误推 tag 不会自动发版；
+    # 二是环境留痕（谁批的、什么时候），release 这种不可回滚的动作需要这一步。
+    environment:
+      name: release
+      url: https://github.com/${{ github.repository }}/releases
+    env:
+      # 证书指纹不是机密，用 Repository variable 保存：轮换密钥时它的变更是可见、可审阅的 diff，
+      # 而 secret 改了没人知道改成了什么。大小写/冒号在断言里统一归一化，填 keytool 或 apksigner 的原文都行。
+      GHC_EXPECTED_CERT_SHA256: ${{ vars.GHC_EXPECTED_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -192,17 +202,23 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/verify_version.py --require-tag "${{ github.event.inputs.tag || github.ref_name }}" --version-json dist/version.json
-          # 可选硬断言：仓库变量/secret 里配置了期望证书指纹时，产物必须与之逐字相等。
-          # 未配置则只打印 notice——本地构建/新密钥轮换期间不阻塞，但发版时建议配置。
-          if [ -n "${GHC_EXPECTED_CERT_SHA256:-}" ]; then
-            if [ "${CERT_SHA256}" != "${GHC_EXPECTED_CERT_SHA256}" ]; then
-              echo "::error::签名证书指纹与钉定值不一致：产物 ${CERT_SHA256} vs 期望 ${GHC_EXPECTED_CERT_SHA256}"
-              exit 1
-            fi
-            echo "::notice::签名证书指纹与钉定值一致"
-          else
-            echo "::notice::未配置 GHC_EXPECTED_CERT_SHA256，跳过证书指纹钉值断言；本次产物证书指纹 = ${CERT_SHA256}"
+          # 强制断言：没有钉值的产物无法证明是用正确密钥签的，直接拒绝发布。
+          # 归一化后再比：keytool 输出带冒号且为大写，apksigner 输出无冒号且为小写，
+          # 让维护者填哪个都行，避免因为格式差异把正确密钥判成错误密钥。
+          if [ -z "${GHC_EXPECTED_CERT_SHA256:-}" ]; then
+            echo "::error::未配置 GHC_EXPECTED_CERT_SHA256（Settings → Secrets and variables → Actions → Variables）。"
+            echo "::error::发布终止：缺少证书指纹钉值时，无法证明产物由预期的 release key 签名。"
+            echo "::error::取值：keytool -list -v -keystore app/release.keystore | grep SHA256，或对上一版产物 apksigner verify --print-certs。"
+            exit 1
           fi
+          CERT_NORM=$(printf '%s' "$CERT_SHA256" | tr -d ':' | tr 'A-Z' 'a-z')
+          EXPECT_NORM=$(printf '%s' "$GHC_EXPECTED_CERT_SHA256" | tr -d ':' | tr 'A-Z' 'a-z')
+          if [ "$CERT_NORM" != "$EXPECT_NORM" ]; then
+            echo "::error::签名证书指纹与钉定值不一致：产物 ${CERT_NORM} vs 期望 ${EXPECT_NORM}"
+            echo "::error::密钥被替换或产物被重签。确认是预期轮换后再更新 Variables，否则不要发布。"
+            exit 1
+          fi
+          echo "::notice::签名证书指纹与钉定值一致：${CERT_NORM}"
           # 交叉校验：apksigner 的 --print-certs 文本是外部契约，正则失配时会写出**错的**指纹且不报错。
           # tools/verify_apk_cert.py 直接解析 APK 签名块（v2/v3）取证书，与上面那条 grep 是两条独立路径。
           # 两者必须给出同一个值，否则 fingerprint 字段就是不可信的。校验对象是 universal 全量包。

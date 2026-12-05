@@ -96,6 +96,12 @@
     <string name="readme_translate_error_undetected">识别不出这段文字的语言</string>
     <string name="readme_translate_error_same">内容已经是目标语言，无需翻译</string>
     <string name="readme_translate_error_failed">翻译失败，可稍后重试</string>
+    <string name="readme_translate_error_unavailable">当前安装包未内置离线翻译引擎</string>
+    <string name="readme_translate_error_empty">项目介绍还是空的，等它加载完再试</string>
+    <string name="readme_translate_partial">译文只覆盖前 %1$d 字</string>
+    <string name="readme_translate_failed_prefix">翻译失败：</string>
+    <string name="readme_translate_external">用其他应用翻译</string>
+    <string name="readme_translate_share_subject">%1$s 的项目介绍</string>
     <string name="asset_meta_downloads">%1$s · 下载 %2$d 次</string>
     <string name="size_unknown">未知大小</string>
     <string name="mirror_accel_note">可加速（镜像：%1$s）· 实际线路由「镜像设置」偏好决定</string>

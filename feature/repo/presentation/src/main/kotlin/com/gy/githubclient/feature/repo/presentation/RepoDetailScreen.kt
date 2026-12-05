@@ -1105,6 +1105,10 @@ private fun translationFailureLabelRes(failure: TranslationFailure): Int =
         TranslationFailure.UNDETECTED -> R.string.issue_translate_error_undetected
         TranslationFailure.SAME_LANGUAGE -> R.string.issue_translate_error_same
         TranslationFailure.FAILED -> R.string.issue_translate_error_failed
+        // 这两个只可能出现在 discover 的 README 翻译（构建未内置引擎 / 正文为空），
+        // issue 正文不会走到这里；归到通用失败文案，避免 when 不穷尽。
+        TranslationFailure.UNAVAILABLE -> R.string.issue_translate_error_failed
+        TranslationFailure.EMPTY_SOURCE -> R.string.issue_translate_error_failed
     }
 
 /**

@@ -36,9 +36,11 @@ acra = "5.12.0"
 
 # 离线翻译（ML Kit on-device）：模型下载后完全离线，正文不出本机
 mlkitTranslate = "17.0.3"
-# language-id：arm64 liblanguage_id_l2c_jni.so 自 17.0.0 起至今（含 17.0.6）均未 16KB 对齐（readelf 实测 0x1000），
-# 无可升级的修复版本；16KB 页内核设备（天玑 9400）上启动即原生崩溃，只能经 ghcDisableTranslate 剔除。
-mlkitLanguageId = "17.0.4"
+# language-id：17.0.4 的 arm64 .so 是 4KB 对齐（readelf p_align=0x1000），
+# 在 16KB 页内核（天玑 9400 等）上加载即崩——这是 0.20.x 用 ghcDisableTranslate 把整个翻译剔除的原因。
+# 17.0.6 的 arm64/x86_64 .so 已改为 0x4000（实测），arm64 设备可以安全加载了；
+# armeabi-v7a/x86 仍是 0x1000，但 16KB 页设备按 ABI 优先级取 arm64 分包，不受影响。
+mlkitLanguageId = "17.0.6"
 coroutinesPlayServices = "1.9.0"
 
 # 质量门禁

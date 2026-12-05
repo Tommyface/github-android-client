@@ -10,18 +10,27 @@ import com.gy.githubclient.core.domain.translate.TranslationFailure
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** `ghcDisableTranslate=true` 降级引擎：任何路径不触碰 ML Kit，且语义化失败类别正确。 */
+/**
+ * `ghcDisableTranslate=true` 降级引擎：任何路径不触碰 ML Kit。
+ *
+ * 必须报 UNAVAILABLE 而不是"识别不出语言"——否则界面会说"识别不出这段文字的语言"，
+ * 用户完全不知道真正原因是这个包没内置引擎（0.21.1 的真实投诉）。
+ */
 class UnavailableTranslateEngineTest {
     private val engine = UnavailableTranslateEngine()
 
     @Test
-    fun detectLanguageAlwaysReturnsNull() =
+    fun detectLanguageReportsUnavailable() =
         runTest {
-            assertNull(engine.detectLanguage("hello world"))
+            try {
+                engine.detectLanguage("hello world")
+                fail("should throw")
+            } catch (error: TranslationException) {
+                assertEquals(TranslationFailure.UNAVAILABLE, error.failure)
+            }
         }
 
     @Test
@@ -31,24 +40,24 @@ class UnavailableTranslateEngineTest {
         }
 
     @Test
-    fun downloadModelFailsWithModelDownloadFailure() =
+    fun downloadModelReportsUnavailable() =
         runTest {
             try {
                 engine.downloadModel("zh")
                 fail("should throw")
             } catch (error: TranslationException) {
-                assertEquals(TranslationFailure.MODEL_DOWNLOAD_FAILED, error.failure)
+                assertEquals(TranslationFailure.UNAVAILABLE, error.failure)
             }
         }
 
     @Test
-    fun translateFailsWithGenericFailure() =
+    fun translateReportsUnavailable() =
         runTest {
             try {
-                engine.translate("text", "zh")
+                engine.translate("text", "zh", sourceLanguageCode = "en")
                 fail("should throw")
             } catch (error: TranslationException) {
-                assertEquals(TranslationFailure.FAILED, error.failure)
+                assertEquals(TranslationFailure.UNAVAILABLE, error.failure)
             }
         }
 }

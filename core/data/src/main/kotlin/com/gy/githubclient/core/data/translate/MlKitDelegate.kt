@@ -20,6 +20,9 @@ interface MlKitDelegate {
     /** 下载目标语言离线模型（完成后模型在本机，后续翻译完全离线）。 */
     suspend fun downloadModel(languageCode: String)
 
-    /** on-device 翻译。 */
-    suspend fun translate(text: String, sourceCode: String?, targetCode: String): String
+    /** 该语言码是否是 ML Kit 支持的翻译语言。 */
+    fun supportsLanguage(languageCode: String): Boolean
+
+    /** on-device 翻译。[sourceCode] 必须非空（ML Kit 要求显式源语言）。 */
+    suspend fun translate(text: String, sourceCode: String, targetCode: String): String
 }

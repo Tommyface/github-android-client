@@ -62,6 +62,51 @@ class ReadmePlainTextTest {
         assertTrue(full.contains("\n\n"))
     }
 
+    /**
+     * 真机投诉原文：fast-anything 这类 Rust 项目的 README 开头是一整面
+     * `<picture>` + `<source>` + `<img>` 徽章墙，属性带 srcset / alt / width，单个标签远超 80 字符。
+     * 旧正则 `<[^>]{1,80}>` 吃不下这种长标签，界面上直接露出 HTML 源码，用户当成"报错"。
+     */
+    @Test
+    fun longMultiLineHtmlTagsAreRemoved() {
+        val raw =
+            """
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EL4CTEO/fast-anything/main/docs/assets/wordmark.png">
+              <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/EL4CTEO/fast-anything/main/docs/assets/wordmark-light.png">
+              <img src="https://raw.githubusercontent.com/EL4CTEO/fast-anything/main/docs/assets/wordmark.png" alt="fast-anything" width="520">
+            </picture>
+
+            Don't rewrite it in Rust. Rewrite the 5% that's slow.
+
+            <a href="https://trendshift.io/repositories/371252" target="blank" rel="noopener noreferrer">
+              <img src="https://trendshift.io/api/badge/trendshift/repositories/371252/daily?language=Rust" alt="Trendshift" width="250" height="55">
+            </a>
+
+            <img src="https://img.shields.io/npm/v/@el4cteo/fast-anything?color=f74c00&label=npm" alt="npm">
+            """.trimIndent()
+        val plain = ReadmeSummary.toPlainText(raw)
+        for (leak in listOf("<picture", "<source", "<img", "<a href", "srcset", "![")) {
+            assertTrue("不应出现 HTML 源码片段: " + leak, !plain.contains(leak))
+        }
+        assertTrue(plain.contains("Don't rewrite it in Rust"))
+        // 徽章整块被吃掉后，正文应该成为第一段——卡片摘要也要能落在正文上。
+        assertEquals("Don't rewrite it in Rust. Rewrite the 5% that's slow.", ReadmeSummary.summarize(raw, 1200))
+    }
+
+    @Test
+    fun htmlEntitiesAreDecoded() {
+        assertEquals("A & B < C \"quoted\" \u2014 done", ReadmeSummary.toPlainText("A &amp; B &lt; C &quot;quoted&quot; &mdash; done"))
+    }
+
+    @Test
+    fun genericsAreNotTreatedAsHtml() {
+        // `<T>` / `a < b` 不是标签，白名单之外一律原样保留。
+        val plain = ReadmeSummary.toPlainText("Returns List<T> when a < b.")
+        assertTrue(plain.contains("List<T>"))
+        assertTrue(plain.contains("a < b"))
+    }
+
     @Test
     fun plainTextOfEmptyMarkdownIsEmpty() {
         assertEquals("", ReadmeSummary.toPlainText("   "))

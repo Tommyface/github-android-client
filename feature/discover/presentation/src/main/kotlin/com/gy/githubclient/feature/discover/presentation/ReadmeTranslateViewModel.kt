@@ -28,20 +28,32 @@ import java.util.Locale
  * 结果只驻留内存，退出页面即失效——README 变了还展示旧译文比不翻译更糟。
  */
 sealed interface ReadmeTranslation {
+    /** 原文态。 */
     data object Idle : ReadmeTranslation
 
+    /** 识别语言 / 逐段翻译中。 */
     data object Translating : ReadmeTranslation
 
+    /** 下载目标语言离线模型。 */
     data object DownloadingModel : ReadmeTranslation
 
+    /** 模型未下载，等用户确认。 */
     data class NeedsModel(
         val languageCode: String,
     ) : ReadmeTranslation
 
+    /**
+     * 有译文了。
+     *
+     * [truncated] 表示原文超过单次翻译上限、只译了前面一段——界面必须标出来，
+     * 否则用户会以为"译文缺了半截"是 bug。
+     */
     data class Done(
         val text: String,
+        val truncated: Boolean = false,
     ) : ReadmeTranslation
 
+    /** 翻译失败。 */
     data class Failed(
         val failure: TranslationFailure,
     ) : ReadmeTranslation
@@ -50,8 +62,8 @@ sealed interface ReadmeTranslation {
 /**
  * 版本详情「项目介绍」的离线翻译（通栏右上角按钮）。
  *
- * 与 [IssueTranslateViewModel] 同构而不共用：那边的缓存键是 issue 编号，
- * 语义绑死；跨 feature 共用还会让 discover 反向依赖 repo 的 presentation。
+ * 与 [com.gy.githubclient.feature.repo.presentation.IssueTranslateViewModel] 同构而不共用：
+ * 那边的缓存键是 issue 编号，语义绑死；跨 feature 共用还会让 discover 反向依赖 repo 的 presentation。
  */
 class ReadmeTranslateViewModel(
     private val engine: TranslateEngine,
@@ -60,15 +72,19 @@ class ReadmeTranslateViewModel(
     private val _state = MutableStateFlow<ReadmeTranslation>(ReadmeTranslation.Idle)
     val state: StateFlow<ReadmeTranslation> = _state.asStateFlow()
 
-    /** key = "仓库全名:目标语言:正文摘要"，同一篇 README 不重复翻译。 */
-    private val memoryCache = mutableMapOf<String, String>()
+    /** key = "仓库全名:源→目标:正文摘要"，同一篇 README 不重复翻译。 */
+    private val memoryCache = mutableMapOf<String, ReadmeTranslation.Done>()
 
     /** 首次点击触发翻译。 */
     fun translate(
         repoFullName: String,
         body: String,
     ) {
-        if (body.isBlank()) return
+        if (body.isBlank()) {
+            // 正文为空时不能静默返回：用户会以为按钮坏了。
+            _state.value = ReadmeTranslation.Failed(TranslationFailure.EMPTY_SOURCE)
+            return
+        }
         viewModelScope.launch {
             _state.value = ReadmeTranslation.Translating
             run(repoFullName, body)
@@ -110,7 +126,7 @@ class ReadmeTranslateViewModel(
         val target = resolveTarget()
         val cacheKey = "$repoFullName:$target:${body.hashCode()}"
         memoryCache[cacheKey]?.let {
-            _state.value = ReadmeTranslation.Done(it)
+            _state.value = it
             return
         }
         val detected =
@@ -128,10 +144,13 @@ class ReadmeTranslateViewModel(
             TranslateAction.TRANSLATE ->
                 try {
                     // ML Kit 对超长文本会退化，截到一次能译完的长度；超出部分由界面标注"仅前部分"。
+                    val truncated = body.length > MAX_TRANSLATE_CHARS
                     val source = body.take(MAX_TRANSLATE_CHARS)
-                    val translated = engine.translate(source, targetLanguageCode = target)
-                    memoryCache[cacheKey] = translated
-                    _state.value = ReadmeTranslation.Done(translated)
+                    // 源语言必须显式传：ML Kit 缺源语言时 getClient 直接抛异常。
+                    val translated = engine.translate(source, targetLanguageCode = target, sourceLanguageCode = detected)
+                    val done = ReadmeTranslation.Done(translated, truncated)
+                    memoryCache[cacheKey] = done
+                    _state.value = done
                 } catch (error: TranslationException) {
                     _state.value = ReadmeTranslation.Failed(error.failure)
                 }

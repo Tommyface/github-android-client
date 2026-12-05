@@ -53,17 +53,24 @@ apksigner verify --print-certs github-android-client-X.Y.Z-universal.apk | grep 
 
 ## `release` 环境
 
-`release.yml` 的 job 已声明 `environment: release`。需要在仓库里建同名环境并配审批：
+`release.yml` 的 job 声明了 `environment: release`，环境本身负责两件事：
+**密钥注入的边界**和**发布留痕**。人工审批是这层上的可选项，不是必需品。
 
-1. Settings → Environments → New environment → 名称 `release`
-2. 勾选 **Required reviewers**，加上负责发版的人（或自己，作为二次确认）
+**当前状态（0.21.0 起）**：关闭了 Required reviewers。推 tag 直接构建、直接发布，
+不再停在 "Waiting for approval"。理由是这个仓库只有一个人在发版，
+每次点一下批准只是多一次点击，拦不住误操作（tag 推错了，批准这一步照样会点）。
+
+要重新开启（多人协作、或想让发版必须停下来看一眼时）：
+
+1. Settings → Environments → `release`
+2. 勾选 **Required reviewers**，加上负责发版的人
 3. 可选：**Deployment branches** 限制为 `main` 与 `v*` tag
 
-效果：推 tag 之后 job 会停在 "Waiting for approval"，批准后才开始构建，
-密钥也只在批准之后被注入。误推 tag 不会自动发版，且每次发布都有"谁批的、什么时候"的记录。
+开启后：job 停在 "Waiting for approval"，批准后才构建，密钥也只在批准之后注入，
+每次发布都有"谁批的、什么时候"的记录。
 
 四个密钥 Secret 建议**迁到该环境**（Environment secrets 优先于 Repo secrets）。
-不迁也能跑，但就少了"批准后才注入"这层保护。
+不迁也能跑，但就少了"只有该环境（及批准后）才注入"这层隔离。
 
 ## 本地发正式版
 

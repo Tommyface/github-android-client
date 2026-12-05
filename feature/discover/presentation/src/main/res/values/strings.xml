@@ -84,6 +84,7 @@
     <!-- 通栏右上角翻译：翻的是「项目介绍」，本机 ML Kit 离线翻，模型需先下载 -->
     <string name="readme_translate_button">译</string>
     <string name="readme_translate_translating">翻译中</string>
+    <string name="readme_translate_progress">翻译中 %1$d/%2$d</string>
     <string name="readme_translate_downloading">下载模型</string>
     <string name="readme_translate_show_original">原文</string>
     <string name="readme_translate_retry">重试</string>

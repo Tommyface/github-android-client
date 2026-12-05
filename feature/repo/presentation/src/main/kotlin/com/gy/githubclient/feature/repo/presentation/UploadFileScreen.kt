@@ -6,7 +6,6 @@
 package com.gy.githubclient.feature.repo.presentation
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,10 +17,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,7 +40,6 @@ import org.koin.androidx.compose.koinViewModel
 fun UploadFileScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit,
     viewModel: UploadFileViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,14 +52,6 @@ fun UploadFileScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(FrostDimens.PagePadding),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(
-                stringResource(R.string.upload_file_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = frost.textPrimary,
-            )
-        }
         Spacer(Modifier.height(8.dp))
 
         OutlinedTextField(

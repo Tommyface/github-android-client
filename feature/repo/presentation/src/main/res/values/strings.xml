@@ -330,4 +330,5 @@
     <string name="repo_community_error">加载失败</string>
     <string name="repo_community_retry">重试</string>
     <string name="repo_community_page_hint">仅显示最近 100 位（GitHub 单页上限）</string>
+    <string name="repo_detail_releases_entry">📦 发布版本 / 下载资产</string>
 </resources>

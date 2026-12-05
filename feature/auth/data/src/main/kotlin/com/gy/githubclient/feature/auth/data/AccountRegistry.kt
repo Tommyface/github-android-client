@@ -118,6 +118,14 @@ class AccountRegistry(
 
     val version: Flow<Int> = mutableVersion.asStateFlow()
 
+    /**
+     * 首次磁盘读取是否完成。
+     *
+     * 冷启动时 [mutableAccounts] 还是空的，此时任何「有 token 吗」的判断都会得到否 ——
+     * 上层必须靠这个标志区分「真的没账号」和「还没读完」。
+     */
+    val isLoaded: Boolean get() = loaded
+
     fun currentAccounts(): List<AccountRecord> = mutableAccounts.value
 
     fun currentActiveLogin(): String? = mutableActiveLogin.value

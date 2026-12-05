@@ -62,6 +62,9 @@ class AuthRepositoryImpl(
     override suspend fun currentSession(): AuthSession = buildSession()
 
     override suspend fun restoreSession(): AuthState {
+        // 必须等账号表首读完成：否则 activePrimaryToken() 读到空表，会把已登录用户
+        // 判成 SignedOut，冷启动先闪一帧登录页再跳首页。
+        registry.warmUp()
         val primaryToken = registry.activePrimaryToken()
         if (primaryToken == null) {
             mutableAuthState.value = AuthState.SignedOut
@@ -294,6 +297,12 @@ class AuthRepositoryImpl(
     }
 
     private fun publish() {
+        // 账号表还没读完时结论不可信：保持 Loading，别先给一帧 SignedOut。
+        // 用户主动退登不受影响 —— 那时 isLoaded 已经是 true。
+        if (!registry.isLoaded && mutableAuthState.value !is AuthState.SignedIn) {
+            mutableAuthState.value = AuthState.Loading
+            return
+        }
         val session = buildSession()
         mutableAuthState.value =
             if (session.isSignedIn) {

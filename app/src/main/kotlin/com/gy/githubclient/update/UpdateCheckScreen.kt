@@ -40,7 +40,6 @@ import org.koin.androidx.compose.koinViewModel
 /** 检查更新页：手动检查 + 版本/摘要展示 + 应用内下载入口（v0.6.0 M5/M8 · M1-04 状态机可视化）。 */
 @Composable
 fun UpdateCheckScreen(
-    onBack: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     viewModel: UpdateCheckViewModel = koinViewModel(),
 ) {
@@ -49,15 +48,6 @@ fun UpdateCheckScreen(
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.update_back)) }
-            Text(
-                stringResource(R.string.update_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
             style = MaterialTheme.typography.bodySmall,

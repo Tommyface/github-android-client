@@ -258,7 +258,6 @@ fun AppNavigation(
             CommitScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -274,7 +273,6 @@ fun AppNavigation(
             ActionsScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
                 onOpenRunLog = { runId, runNumber ->
                     navController.navigate(Route.RunLog.route(owner, name, runId, runNumber))
                 },
@@ -293,7 +291,6 @@ fun AppNavigation(
             RepoCommunityScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -315,7 +312,6 @@ fun AppNavigation(
                 name = name,
                 runId = runId,
                 runNumber = runNumber,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -334,7 +330,6 @@ fun AppNavigation(
                 owner = owner,
                 name = name,
                 ref = ref,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -350,13 +345,11 @@ fun AppNavigation(
             RepoSettingsScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
                 onDeleted = { navController.popBackStack() },
             )
         }
         composable(Route.CreateRepository.path) {
             CreateRepositoryScreen(
-                onBack = { navController.popBackStack() },
                 onCreated = { fullName ->
                     val parts = fullName.split("/")
                     val owner = parts.getOrNull(0).orEmpty()
@@ -381,7 +374,6 @@ fun AppNavigation(
             UploadFileScreen(
                 owner = owner,
                 name = name,
-                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -435,7 +427,12 @@ fun AppNavigation(
             // 搜索页的"结果点击跳转"与"深链跳转"依赖 frost-ui 的关注/收藏写能力
             // （core:permission + profile/repo 写用例），待写操作里程碑一并接入；
             // 本轮先保持原行为，不阻塞其余外壳改造。
-            SearchScreen()
+            SearchScreen(
+                onOpenRepo = { owner, name -> navController.navigate(Route.RepoDetail.route(owner, name)) },
+                // 搜索框里粘进 GitHub 链接会被识别成卡片，点它走与外部分享同一条分发逻辑：
+                // 仓库/文件/Release/提交/Actions 进站内页，资产直链直接进下载队列。
+                onOpenLink = openLink,
+            )
         }
         composable(Route.Profile.path) {
             ProfileScreen(
@@ -463,13 +460,13 @@ fun AppNavigation(
             LoginScreen(onLoginSuccess = { navController.popBackStack() })
         }
         composable(Route.Activity.path) {
-            ActivityScreen(onBack = { navController.popBackStack() })
+            ActivityScreen()
         }
         composable(Route.Org.path) {
-            OrgScreen(onBack = { navController.popBackStack() })
+            OrgScreen()
         }
         composable(Route.Gists.path) {
-            GistScreen(onBack = { navController.popBackStack() })
+            GistScreen()
         }
         composable(Route.Library.path) {
             LibraryScreen(
@@ -483,7 +480,6 @@ fun AppNavigation(
                 onOpenDetail = { owner, name ->
                     navController.navigate(Route.RepoDetail.route(owner, name))
                 },
-                onBack = { navController.popBackStack() },
             )
         }
         composable(Route.Downloads.path) {
@@ -499,14 +495,12 @@ fun AppNavigation(
         }
         composable(Route.UpdateCheck.path) {
             com.gy.githubclient.update.UpdateCheckScreen(
-                onBack = { navController.popBackStack() },
                 onOpenDownloads = { navController.navigate(Route.Downloads.path) },
             )
         }
         composable(Route.Notifications.path) {
-            com.gy.githubclient.feature.profile.presentation.NotificationsScreen(
-                onBack = { navController.popBackStack() },
-            )
+            com.gy.githubclient.feature.profile.presentation
+                .NotificationsScreen()
         }
     }
 

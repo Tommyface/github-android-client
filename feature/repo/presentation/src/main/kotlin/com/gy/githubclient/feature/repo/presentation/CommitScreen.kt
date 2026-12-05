@@ -46,7 +46,6 @@ import org.koin.androidx.compose.koinViewModel
 fun CommitScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit = {},
     viewModel: CommitViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,15 +54,13 @@ fun CommitScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = if (uiState.detail != null) viewModel::closeDetail else onBack) {
-                Text(stringResource(if (uiState.detail != null) R.string.commit_back_to_list else R.string.common_back))
+            // 列表态的返回与标题都归外壳通栏；详情态必须留「返回列表」——
+            // 系统返回会直接退出整页，不会退回提交列表。
+            if (uiState.detail != null) {
+                TextButton(onClick = viewModel::closeDetail) { Text(stringResource(R.string.commit_back_to_list)) }
             }
             Text(
-                if (uiState.detail != null) {
-                    stringResource(R.string.commit_detail_title)
-                } else {
-                    "$owner/$name · " + stringResource(R.string.commit_history_title)
-                },
+                if (uiState.detail != null) stringResource(R.string.commit_detail_title) else "$owner/$name",
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )

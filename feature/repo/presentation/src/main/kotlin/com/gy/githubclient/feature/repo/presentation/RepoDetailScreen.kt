@@ -196,7 +196,7 @@ fun RepoDetailScreen(
                         Text(stringResource(R.string.repo_detail_download_zip, selectedRef))
                     }
                     OutlinedButton(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) {
-                        Text("📦 Releases / Tags")
+                        Text(stringResource(R.string.repo_detail_releases_entry))
                     }
                     OutlinedButton(onClick = { onOpenFiles(selectedRef) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.repo_detail_browse_files, selectedRef))

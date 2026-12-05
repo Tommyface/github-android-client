@@ -48,7 +48,6 @@ fun RunLogScreen(
     name: String,
     runId: Long,
     runNumber: Int,
-    onBack: () -> Unit = {},
     viewModel: RunLogViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,15 +55,11 @@ fun RunLogScreen(
     LaunchedEffect(owner, name, runId) { viewModel.init(owner, name, runId) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
-            Text(
-                stringResource(R.string.actions_log_title, runNumber),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
+        // 页面标题归外壳；运行编号是内容信息，留在正文第一行。
+        Text(
+            stringResource(R.string.actions_log_title, runNumber),
+            style = MaterialTheme.typography.labelMedium,
+        )
         uiState.error?.let { error ->
             FrostCard {
                 Row(

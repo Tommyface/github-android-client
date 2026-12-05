@@ -57,13 +57,8 @@ fun LibraryScreen(
     var showAdd by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(FrostDimens.PagePadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = frost.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
+        // 标题交给外壳通栏；这里只留「添加」入口。
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { showAdd = !showAdd }) {
                 Text(stringResource(if (showAdd) R.string.collapse else R.string.add))
             }

@@ -153,17 +153,41 @@ private val selfChromeRoutes: Set<String> =
         Route.RepoDetail.path,
     )
 
-/** 二级页的通栏标题：外壳按路由给出，与页面里的内容无关。 */
+/**
+ * 二级页标题：路由 → 字符串资源。
+ *
+ * 用表而不是 `when` —— 分支已经二十条，写成 when 会先顶爆圈复杂度阈值；
+ * 表还有个好处：新增二级页时只加一行，不用改任何函数体。
+ */
+private val SECONDARY_BAR_TITLES: Map<String, Int> =
+    mapOf(
+        Route.Downloads.path to R.string.nav_title_downloads,
+        Route.MirrorSettings.path to R.string.nav_title_mirror,
+        Route.PermissionAudit.path to R.string.nav_title_permission,
+        Route.ReleaseList.path to R.string.nav_title_release_list,
+        Route.ReleaseDetail.path to R.string.nav_title_release_detail,
+        Route.Starred.path to R.string.nav_title_starred,
+        Route.Notifications.path to R.string.nav_title_notifications,
+        Route.Library.path to R.string.nav_title_library,
+        Route.Activity.path to R.string.nav_title_activity,
+        Route.Gists.path to R.string.nav_title_gist,
+        Route.Org.path to R.string.nav_title_org,
+        Route.UpdateCheck.path to R.string.nav_title_update,
+        Route.Actions.path to R.string.nav_title_actions,
+        Route.Commits.path to R.string.nav_title_commit,
+        Route.FileBrowser.path to R.string.nav_title_file_browser,
+        Route.RepoCommunity.path to R.string.nav_title_community,
+        Route.RepoSettings.path to R.string.nav_title_repo_settings,
+        Route.RunLog.path to R.string.nav_title_run_log,
+        Route.UploadFile.path to R.string.nav_title_upload,
+        Route.CreateRepository.path to R.string.nav_title_create_repo,
+    )
+
 @Composable
-private fun secondaryBarTitle(route: String?): String? =
-    when (route) {
-        Route.Downloads.path -> stringResource(R.string.nav_title_downloads)
-        Route.MirrorSettings.path -> stringResource(R.string.nav_title_mirror)
-        Route.PermissionAudit.path -> stringResource(R.string.nav_title_permission)
-        Route.ReleaseList.path -> stringResource(R.string.nav_title_release_list)
-        Route.ReleaseDetail.path -> stringResource(R.string.nav_title_release_detail)
-        else -> null
-    }
+private fun secondaryBarTitle(route: String?): String? {
+    val res = route?.let { SECONDARY_BAR_TITLES[it] } ?: return null
+    return stringResource(res)
+}
 
 /**
  * 自己把 [LocalFrostContentInsets] 写进滚动容器 contentPadding 的 Tab 页。

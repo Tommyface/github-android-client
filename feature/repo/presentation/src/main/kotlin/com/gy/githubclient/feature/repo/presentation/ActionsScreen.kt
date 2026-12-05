@@ -48,7 +48,6 @@ import org.koin.androidx.compose.koinViewModel
 fun ActionsScreen(
     owner: String,
     name: String,
-    onBack: () -> Unit = {},
     onOpenRunLog: (runId: Long, runNumber: Int) -> Unit = { _, _ -> },
     viewModel: ActionsViewModel = koinViewModel(),
 ) {
@@ -59,7 +58,6 @@ fun ActionsScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
             Text("$owner/$name · Actions", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         }
 

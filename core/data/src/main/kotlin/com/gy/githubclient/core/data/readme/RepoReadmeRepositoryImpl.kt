@@ -35,9 +35,10 @@ class RepoReadmeRepositoryImpl(
 
     // 列表一屏可能同时挂 20+ 张卡片；限 4 路并发，避免首屏把 API 额度打成尖峰。
     private val gate = Semaphore(4)
-    private val cache = object : LinkedHashMap<String, String?>(CACHE_LIMIT, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>?): Boolean = size > CACHE_LIMIT
-    }
+    private val cache =
+        object : LinkedHashMap<String, String?>(CACHE_LIMIT, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>?): Boolean = size > CACHE_LIMIT
+        }
 
     override suspend fun readme(
         owner: String,

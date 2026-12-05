@@ -227,9 +227,10 @@ private fun EmptyStateMessage(
 /**
  * Release 详情页：展示发布说明与资产列表，支持镜像加速下载与分享。
  * 整页单一 LazyColumn（信息区作为普通 item），避免 Column 嵌套导致的滚动截断。
+ *
+ * 参数 = owner/name/tag（路由）+ onBack + 两个 ViewModel：入口 composable 的常态形态，
+ * 拆成配置对象反而要在这里多造一层仅供转发的类型，故放行 LongParameterList。
  */
-// 参数 = owner/name/tag（路由）+ onBack + 两个 ViewModel：入口 composable 的常态形态，
-// 拆成配置对象反而要在这里多造一层仅供转发的类型。
 @Suppress("LongParameterList")
 @Composable
 fun ReleaseDetailScreen(

@@ -203,16 +203,23 @@ jobs:
           set -euo pipefail
           python3 tools/verify_version.py --require-tag "${{ github.event.inputs.tag || github.ref_name }}" --version-json dist/version.json
           # 强制断言：没有钉值的产物无法证明是用正确密钥签的，直接拒绝发布。
-          # 归一化后再比：keytool 输出带冒号且为大写，apksigner 输出无冒号且为小写，
-          # 让维护者填哪个都行，避免因为格式差异把正确密钥判成错误密钥。
-          if [ -z "${GHC_EXPECTED_CERT_SHA256:-}" ]; then
-            echo "::error::未配置 GHC_EXPECTED_CERT_SHA256（Settings → Secrets and variables → Actions → Variables）。"
+          # 钉值来源二选一，优先级从高到低：
+          #   1. Repository variable（改了是可见 diff，适合不常变的正式值）
+          #   2. 仓库内 signing/release-cert.sha256（同样是可审阅的 diff，且不受 token 权限限制）
+          # 两者都没有就红——不提供"没配就跳过"的路径。
+          EXPECTED="${GHC_EXPECTED_CERT_SHA256:-}"
+          if [ -z "$EXPECTED" ] && [ -f signing/release-cert.sha256 ]; then
+            EXPECTED=$(tr -d '[:space:]' < signing/release-cert.sha256)
+            echo "::notice::未配置 Repository variable，使用 signing/release-cert.sha256：${EXPECTED}"
+          fi
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::未配置证书指纹钉值：Settings → Secrets and variables → Actions → Variables 里的 GHC_EXPECTED_CERT_SHA256，或仓库内 signing/release-cert.sha256。"
             echo "::error::发布终止：缺少证书指纹钉值时，无法证明产物由预期的 release key 签名。"
             echo "::error::取值：keytool -list -v -keystore app/release.keystore | grep SHA256，或对上一版产物 apksigner verify --print-certs。"
             exit 1
           fi
           CERT_NORM=$(printf '%s' "$CERT_SHA256" | tr -d ':' | tr 'A-Z' 'a-z')
-          EXPECT_NORM=$(printf '%s' "$GHC_EXPECTED_CERT_SHA256" | tr -d ':' | tr 'A-Z' 'a-z')
+          EXPECT_NORM=$(printf '%s' "$EXPECTED" | tr -d ':' | tr 'A-Z' 'a-z')
           if [ "$CERT_NORM" != "$EXPECT_NORM" ]; then
             echo "::error::签名证书指纹与钉定值不一致：产物 ${CERT_NORM} vs 期望 ${EXPECT_NORM}"
             echo "::error::密钥被替换或产物被重签。确认是预期轮换后再更新 Variables，否则不要发布。"

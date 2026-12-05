@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-05
+
+> 首个使用独立 release 签名的正式版（此前 v0.19.13 及更早为另一把钥匙）。
+> **装过旧版本的用户需要先卸载再安装**，否则会报签名不一致；之后各版本可正常覆盖升级。
+
+### 重要变更
+
+- **正式签名改用新的 release 密钥**：DN 与旧证书一致
+  （`O=GitHub Android Client, CN=GitHub Android Client`），RSA 4096，有效期至 2054-04。
+  新证书 SHA-256 指纹：`864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216`。
+- **发布流程加人工审批**：`release.yml` 绑定 `release` 环境，推 tag 后停在
+  "Waiting for approval"，批准后才构建；密钥只在批准之后注入，误推 tag 不再自动发版。
+- **证书指纹改为强制断言**：钉值缺失即发布失败（来源：Repository variable 优先，
+  回落到仓库内 `signing/release-cert.sha256`），比较前归一化大小写与冒号。
+- 新增 `tools/sync-signing-secrets.sh` 与 `docs/RELEASE-SIGNING.md`，
+  把"换机器/换环境怎么保持签名一致"写成可执行流程，不再靠手抄口令。
+
 ### 新增
 
 - **卡片与详情展示 README 简介（0.19.35–0.19.36）**：

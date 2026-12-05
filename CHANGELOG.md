@@ -5,6 +5,34 @@
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-05
+
+### 修复
+
+- **点翻译毫无反应（真正原因：翻译引擎根本没编进包）**。`gradle.properties` 里
+  `ghcDisableTranslate=true`，`TranslateEngine` 是 `UnavailableTranslateEngine`：
+  语言检测恒返回 null → 决策成 UNDETECTED → 界面只把按钮从「译」变成「重试」，
+  没有任何可见错误。0.20.x 之所以关掉，是 language-id 17.0.4 的 arm64 原生库
+  4KB 对齐、在 16KB 页内核（天玑 9400 等）上会崩。实测 17.0.6 的 arm64/x86_64
+  已改为 16KB 对齐（readelf p_align=0x4000），升级后可以安全内置。
+
+- **翻译请求缺源语言**。ML Kit 的 `TranslatorOptions` 要求 source + target 同时给出，
+  原实现 `translate(text, target)` 不传 source，`getClient` 直接抛异常；
+  模型下载同样缺 source，必然失败。现在把语言识别的结论显式传下去（不支持的小语种回落 en）。
+
+- **README 露出 HTML 源码**。清理用的正则是 `<[^>]{1,80}>`，超过 80 字符的长标签
+  （带 srcset / alt / width 的 `<img>`、带 rel 的 `<a>`）全部漏网，界面上就是一堆
+  `<source media=... srcset=...>`。改为**标签名白名单 + 属性不限长**：
+  `<picture>/<video>` 整块丢弃，`<br>` 转换行，其余标签删除、文字保留，
+  并还原 `&amp;` 这类 HTML 实体；`List<T>`、`a < b` 不会被误删。
+
+### 改进
+
+- 失败不再"静默"：卡片里明写「翻译失败：原因」，并给「用其他应用翻译」的出口
+  （本机模型下不来时仍可用）。
+- 超长 README 只译前 3000 字时，界面标注「译文只覆盖前 3000 字」。
+- 项目介绍还没加载出来时翻译按钮置灰，避免点了没反应。
+
 ## [0.21.1] - 2026-12-05
 
 ### 修复

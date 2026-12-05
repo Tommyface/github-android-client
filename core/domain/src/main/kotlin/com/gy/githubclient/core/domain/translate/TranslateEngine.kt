@@ -20,8 +20,19 @@ interface TranslateEngine {
     /** 下载目标语言离线模型（大流量操作，调用前必须经用户二次确认）。 */
     suspend fun downloadModel(languageCode: String)
 
-    /** 翻译正文到目标语言；失败抛 [TranslationException]。 */
-    suspend fun translate(text: String, targetLanguageCode: String): String
+    /**
+     * 翻译正文到目标语言；失败抛 [TranslationException]。
+     *
+     * [sourceLanguageCode] 是上一步 [detectLanguage] 的结论。**必须传**：
+     * ML Kit 的 TranslatorOptions 要求同时指定源语言与目标语言，缺源语言时
+     * getClient 直接抛异常——这正是"点了翻译什么都没发生"的来源之一。
+     * 传 null 的实现应自行兜底（当前回退 en），而不是静默失败。
+     */
+    suspend fun translate(
+        text: String,
+        targetLanguageCode: String,
+        sourceLanguageCode: String? = null,
+    ): String
 }
 
 /** 翻译失败类别（语义化，界面层映射文案）。 */
@@ -40,6 +51,12 @@ enum class TranslationFailure {
 
     /** 其他未分类失败。 */
     FAILED,
+
+    /** 当前构建未内置离线翻译引擎（ghcDisableTranslate 构建）。 */
+    UNAVAILABLE,
+
+    /** 待翻译正文为空（README 还没加载出来 / 只有图片）。 */
+    EMPTY_SOURCE,
 }
 
 /** 翻译环节失败（携带语义化类别，不携带文案）。 */

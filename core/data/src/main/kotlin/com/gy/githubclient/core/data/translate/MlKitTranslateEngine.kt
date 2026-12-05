@@ -28,10 +28,21 @@ class MlKitTranslateEngine(
     override suspend fun downloadModel(languageCode: String) =
         runMapped(Mapping.MODEL_DOWNLOAD) { delegate.downloadModel(languageCode) }
 
-    override suspend fun translate(text: String, targetLanguageCode: String): String =
+    override suspend fun translate(
+        text: String,
+        targetLanguageCode: String,
+        sourceLanguageCode: String?,
+    ): String =
         runMapped(Mapping.TRANSLATE) {
-            delegate.translate(text, sourceCode = null, targetCode = targetLanguageCode)
+            // ML Kit 要求源语言必填；语言识别给出不受支持的小语种时回落英文
+            // （README 绝大多数是英文，比"直接报错"更有用）。
+            val source = sourceLanguageCode?.takeIf { delegate.supportsLanguage(it) } ?: FALLBACK_SOURCE
+            delegate.translate(text, sourceCode = source, targetCode = targetLanguageCode)
         }
+
+    private companion object {
+        const val FALLBACK_SOURCE = "en"
+    }
 
     /** 异常映射策略：一处定义，两个入口共用（避免 when 复杂度膨胀）。 */
     private enum class Mapping {

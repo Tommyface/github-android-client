@@ -21,9 +21,11 @@ class MlKitTranslateEngineTest {
         private val detect: suspend (String) -> String? = { "en" },
         private val hasModel: suspend (String) -> Boolean = { true },
         private val download: suspend (String) -> Unit = {},
-        private val translateFn: suspend (String, String?, String) -> String = { text, _, _ -> "T:$text" },
+        private val supported: (String) -> Boolean = { true },
+        private val translateFn: suspend (String, String, String) -> String = { text, _, _ -> "T:$text" },
     ) : MlKitDelegate {
         var downloadCalls = 0
+        var lastSource: String? = null
 
         override suspend fun detectLanguage(text: String): String? = detect(text)
 
@@ -34,8 +36,16 @@ class MlKitTranslateEngineTest {
             download(languageCode)
         }
 
-        override suspend fun translate(text: String, sourceCode: String?, targetCode: String): String =
-            translateFn(text, sourceCode, targetCode)
+        override fun supportsLanguage(languageCode: String): Boolean = supported(languageCode)
+
+        override suspend fun translate(
+            text: String,
+            sourceCode: String,
+            targetCode: String,
+        ): String {
+            lastSource = sourceCode
+            return translateFn(text, sourceCode, targetCode)
+        }
     }
 
     /** 挂起块异常捕获助手：runTest 内 try/catch，避免嵌套 runTest。 */
@@ -51,7 +61,35 @@ class MlKitTranslateEngineTest {
     fun `translate passes text through delegate`() =
         runTest {
             val engine = MlKitTranslateEngine(FakeDelegate())
-            assertEquals("T:hello", engine.translate("hello", targetLanguageCode = "zh"))
+            assertEquals("T:hello", engine.translate("hello", targetLanguageCode = "zh", sourceLanguageCode = "en"))
+        }
+
+    @Test
+    fun `detected source language is forwarded to ml kit`() =
+        runTest {
+            // ML Kit 缺源语言会在 getClient 直接抛异常，所以"检测到 en"必须真的传到 delegate。
+            val delegate = FakeDelegate()
+            val engine = MlKitTranslateEngine(delegate)
+            engine.translate("hello", targetLanguageCode = "zh", sourceLanguageCode = "ja")
+            assertEquals("ja", delegate.lastSource)
+        }
+
+    @Test
+    fun `unsupported source language falls back to english`() =
+        runTest {
+            val delegate = FakeDelegate(supported = { it == "en" })
+            val engine = MlKitTranslateEngine(delegate)
+            engine.translate("hello", targetLanguageCode = "zh", sourceLanguageCode = "tlh")
+            assertEquals("en", delegate.lastSource)
+        }
+
+    @Test
+    fun `missing source language falls back to english`() =
+        runTest {
+            val delegate = FakeDelegate()
+            val engine = MlKitTranslateEngine(delegate)
+            engine.translate("hello", targetLanguageCode = "zh")
+            assertEquals("en", delegate.lastSource)
         }
 
     @Test

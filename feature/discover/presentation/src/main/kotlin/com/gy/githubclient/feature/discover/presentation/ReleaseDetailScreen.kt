@@ -68,6 +68,7 @@ private fun RepoReadmeSection(
     translation: ReadmeTranslation = ReadmeTranslation.Idle,
 ) {
     val frost = LocalFrostColors.current
+    val context = LocalContext.current
     if (readme.isBlank()) return
     var expanded by rememberSaveable { mutableStateOf(false) }
     // 折叠态用摘要（首段 + 截断，适合一瞥），展开态必须换成**全文纯文本**。
@@ -114,19 +115,67 @@ private fun RepoReadmeSection(
                 )
             }
         }
-        if (translation is ReadmeTranslation.Failed) {
+        if (ready?.truncated == true) {
             Spacer(Modifier.height(2.dp))
+            // 原文超长时只译了前一段，必须说出来：否则用户会以为译文丢了后半截。
             Text(
-                stringResource(translateFailureLabelRes(translation.failure)),
+                stringResource(R.string.readme_translate_partial, TRANSLATE_MAX_CHARS),
                 style = MaterialTheme.typography.labelSmall,
+                color = frost.textTertiary,
+            )
+        }
+        if (translation is ReadmeTranslation.Failed) {
+            Spacer(Modifier.height(4.dp))
+            // 失败不能只靠按钮从「译」变成「重试」暗示——上一版就是这么"静默"的。
+            Text(
+                stringResource(R.string.readme_translate_failed_prefix) + stringResource(translateFailureLabelRes(translation.failure)),
+                style = MaterialTheme.typography.labelMedium,
                 color = frost.danger,
             )
+            // 本机模型下不来时别把用户堵死：交给系统里已装的翻译应用，一步就能用。
+            if (translation.failure.isRecoverableByExternalApp()) {
+                TextButton(onClick = { shareForTranslation(context, readme) }) {
+                    Text(
+                        stringResource(R.string.readme_translate_external),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = frost.primaryInk,
+                    )
+                }
+            }
         }
     }
 }
 
 private const val README_PREVIEW_CHARS = 1200
 private const val README_COLLAPSED_LINES = 5
+
+/** 与 ReadmeTranslateViewModel.MAX_TRANSLATE_CHARS 对齐：超长原文只译前面这一段。 */
+private const val TRANSLATE_MAX_CHARS = 3_000
+
+/**
+ * 把整篇介绍交给系统里已装的翻译应用。
+ *
+ * 本机模型下不来（无 GMS / 访问不了 Google 服务器）时，这条路径一定可用：
+ * 用户可以在自己的翻译 App 里贴这段文字，不需要本包联网。
+ */
+private fun shareForTranslation(
+    context: Context,
+    text: String,
+) {
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+    runCatching { context.startActivity(Intent.createChooser(send, null)) }
+}
+
+/** 这些失败换条路（外部翻译应用）就能解决；"已是目标语言"之类则不必给出口。 */
+private fun TranslationFailure.isRecoverableByExternalApp(): Boolean =
+    this == TranslationFailure.MODEL_DOWNLOAD_FAILED ||
+        this == TranslationFailure.NETWORK ||
+        this == TranslationFailure.UNAVAILABLE ||
+        this == TranslationFailure.FAILED
 
 /** 在浏览器打开仓库主页；无浏览器可用时静默忽略（不抛出 ActivityNotFoundException 崩页）。 */
 private fun openRepoInBrowser(
@@ -349,6 +398,7 @@ fun ReleaseDetailScreen(
             // 右上角翻译：翻的是上面那张「项目介绍」卡片，不是整页。
             TranslateAction(
                 state = translation,
+                canTranslate = readmePlain.isNotBlank(),
                 onTranslate = { translateViewModel.translate("$owner/$name", readmePlain) },
                 onShowOriginal = { translateViewModel.reset() },
             )
@@ -374,6 +424,7 @@ fun ReleaseDetailScreen(
 @Composable
 private fun TranslateAction(
     state: ReadmeTranslation,
+    canTranslate: Boolean,
     onTranslate: () -> Unit,
     onShowOriginal: () -> Unit,
 ) {
@@ -381,17 +432,17 @@ private fun TranslateAction(
     val (labelRes, enabled, action) =
         when (state) {
             ReadmeTranslation.Idle ->
-                Triple(R.string.readme_translate_button, true, onTranslate)
+                Triple(R.string.readme_translate_button, canTranslate, onTranslate)
             ReadmeTranslation.Translating ->
                 Triple(R.string.readme_translate_translating, false, onTranslate)
             ReadmeTranslation.DownloadingModel ->
                 Triple(R.string.readme_translate_downloading, false, onTranslate)
             is ReadmeTranslation.NeedsModel ->
-                Triple(R.string.readme_translate_button, true, onTranslate)
+                Triple(R.string.readme_translate_button, canTranslate, onTranslate)
             is ReadmeTranslation.Done ->
                 Triple(R.string.readme_translate_show_original, true, onShowOriginal)
             is ReadmeTranslation.Failed ->
-                Triple(R.string.readme_translate_retry, true, onTranslate)
+                Triple(R.string.readme_translate_retry, canTranslate, onTranslate)
         }
     Text(
         text = stringResource(labelRes),
@@ -413,6 +464,8 @@ private fun translateFailureLabelRes(failure: TranslationFailure): Int =
         TranslationFailure.UNDETECTED -> R.string.readme_translate_error_undetected
         TranslationFailure.SAME_LANGUAGE -> R.string.readme_translate_error_same
         TranslationFailure.FAILED -> R.string.readme_translate_error_failed
+        TranslationFailure.UNAVAILABLE -> R.string.readme_translate_error_unavailable
+        TranslationFailure.EMPTY_SOURCE -> R.string.readme_translate_error_empty
     }
 
 /** 离线模型下载二次确认：下载是联网大流量操作，翻译本身仍在本机完成。 */

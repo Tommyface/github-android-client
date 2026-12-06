@@ -216,6 +216,14 @@ private fun EntryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = frost.textTertiary,
             )
+            // C1：同仓库被追踪多次时标出来——它们共用一次更新检查，版本必然一致。
+            if (entry.groupSize > 1) {
+                Text(
+                    stringResource(R.string.library_same_repo_group, entry.groupSize),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = frost.textSecondary,
+                )
+            }
             Spacer(Modifier.height(4.dp))
             when {
                 entry.error != null ->

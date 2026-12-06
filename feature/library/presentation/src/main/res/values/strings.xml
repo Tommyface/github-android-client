@@ -26,6 +26,7 @@
     <string name="variant_label">变体</string>
     <string name="add_tracking">添加追踪</string>
 
+    <string name="library_same_repo_group">同仓库 %1$d 个条目（共用一次更新检查）</string>
     <string name="check_failed">检查失败：%1$s</string>
     <string name="not_installed">未安装</string>
     <string name="version_upgrade">%1$s → %2$s</string>

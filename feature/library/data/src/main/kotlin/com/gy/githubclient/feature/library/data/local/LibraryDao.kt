@@ -19,6 +19,9 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: TrackedAppEntity)
 
+    @Query("SELECT * FROM tracked_apps WHERE fullName = :fullName LIMIT 1")
+    suspend fun byFullName(fullName: String): TrackedAppEntity?
+
     @Query("DELETE FROM tracked_apps WHERE fullName = :fullName")
     suspend fun remove(fullName: String)
 }

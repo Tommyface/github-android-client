@@ -40,6 +40,8 @@ private class FakeLibraryDao : LibraryDao {
         rows.value = rows.value + (app.fullName to app)
     }
 
+    override suspend fun byFullName(fullName: String): TrackedAppEntity? = rows.value[fullName]
+
     override suspend fun remove(fullName: String) {
         rows.value = rows.value - fullName
     }

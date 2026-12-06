@@ -5,7 +5,7 @@ name: Release
 #  1. 无 Secret 直接失败——禁止明文口令兜底（壳工程的历史教训）；
 #  2. versionCode 取自 gradle.properties，不用 run_number（与语义版本不对齐）；
 #  3. 三处一致校验：gradle.properties == git tag == version.json；
-#  4. 制品三件套：APK（按 ABI 拆分 + universal 全量包）/ .sha256 / version.json（更新链路指向 universal）；
+#  4. 制品三件套：APK（按 ABI 拆分 + universal 全量包）/ .sha256 / version.json（更新链路指向 arm64 单包）；
 #  5. 硬断言：产物存在 + 体积下限 + 签名可解析，任一不过即红。
 
 on:
@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           # ABI 拆分后 assembleRelease 产出 5 个 APK（4 个单架构 + 1 个 universal 全量包）。
-          # 逐个校验体积、签名，并记录 universal 全量包路径——version.json 的更新链路以它为准。
+          # 逐个校验体积、签名；arm64 单包作为 version.json 的更新目标，universal 作首装兜底。
           shopt -s nullglob
           APKS=(app/build/outputs/apk/release/*.apk)
           if [ ${#APKS[@]} -eq 0 ]; then
@@ -141,6 +141,7 @@ jobs:
           # 下限取 2 MB：既能挡住空壳/截断的坏产物，又不与压缩后的真实体积冲突。
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           UNIVERSAL_APK=""
+          ARM64_APK=""
           for APK in "${APKS[@]}"; do
             SIZE=$(stat -c%s "$APK")
             if [ "$SIZE" -lt 2000000 ]; then
@@ -152,23 +153,31 @@ jobs:
             echo "::notice::APK 校验通过：$APK（$SIZE 字节）"
             case "$(basename "$APK")" in
               *-universal.apk) UNIVERSAL_APK="$APK" ;;
+              *-arm64-v8a.apk) ARM64_APK="$APK" ;;
             esac
           done
-          # version.json 的更新链路以 universal 全量包为准，必须存在且唯一。
+          # 自更新链路（0.21.4 起）指向 arm64 单架构包：universal 全量包 33.8 MB，
+          # 同样的二进制 arm64 单包只有一半左右，而自用设备只有一台 arm64 手机。
+          # universal 仍随 Release 发布，作为首装与新设备的兜底。
+          if [ -z "$ARM64_APK" ]; then
+            echo "::error::未找到 arm64-v8a 单架构包——自更新链路的 version.json 依赖它"; exit 1
+          fi
+          # universal 仍要求存在：README/SECURITY 的核对基准与首装兜底都用它。
           if [ -z "$UNIVERSAL_APK" ]; then
-            echo "::error::未找到 universal 全量包（*-universal.apk）——version.json 更新链路依赖它"; exit 1
+            echo "::error::未找到 universal 全量包（*-universal.apk）——首装兜底依赖它"; exit 1
           fi
           # version.json.fingerprint 的真值是**签名证书** SHA-256，不是 APK 文件摘要。
           # v0.19.1 的产物曾把 fingerprint 误填成 APK 摘要（与 M0-08 的证书钉值语义不符），此处修正。
           # 解析失败必须红：不允许静默回退成文件摘要——那会让"指纹"这个字段失去校验意义。
-          CERT_SHA256=$(grep -m1 'Signer #1 certificate SHA-256 digest' "/tmp/certs-$(basename "$UNIVERSAL_APK").txt" | awk '{print $NF}' | tr -d ':\r')
+          CERT_SHA256=$(grep -m1 'Signer #1 certificate SHA-256 digest' "/tmp/certs-$(basename "$ARM64_APK").txt" | awk '{print $NF}' | tr -d ':\r')
           if [ -z "$CERT_SHA256" ]; then
-            echo "::error::无法从 apksigner 输出解析签名证书 SHA-256（fingerprint 禁止回退为 APK 摘要）"; cat "/tmp/certs-$(basename "$UNIVERSAL_APK").txt"; exit 1
+            echo "::error::无法从 apksigner 输出解析签名证书 SHA-256（fingerprint 禁止回退为 APK 摘要）"; cat "/tmp/certs-$(basename "$ARM64_APK").txt"; exit 1
           fi
-          echo "APK_PATH=$UNIVERSAL_APK" >> "$GITHUB_ENV"
+          echo "APK_PATH=$ARM64_APK" >> "$GITHUB_ENV"
+          echo "ARM64_APK=$ARM64_APK" >> "$GITHUB_ENV"
           echo "UNIVERSAL_APK=$UNIVERSAL_APK" >> "$GITHUB_ENV"
           echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
-          cat "/tmp/certs-$(basename "$UNIVERSAL_APK").txt"
+          cat "/tmp/certs-$(basename "$ARM64_APK").txt"
 
       - name: 生成产物三件套
         run: |
@@ -180,11 +189,12 @@ jobs:
             cp "$APK" dist/
             (cd dist && sha256sum "$(basename "$APK")" > "$(basename "$APK").sha256")
           done
-          # version.json 指向 universal 全量包：App 内更新链路（UpdateCandidateSource）
-          # 按 apk 字段下载，拆分包由用户在 Release 页自选，不走更新校验逻辑。
-          UNIVERSAL_NAME=$(basename "$UNIVERSAL_APK")
+          # version.json 指向 arm64 单架构包（0.21.4 起）：App 内更新链路（UpdateCandidateSource）
+          # 按 apk 字段下载，体积约为 universal 全量包的一半；其余 ABI 的拆分包与 universal
+          # 仍随 Release 发布，供首装或多设备手动选择。
+          UPDATE_APK_NAME=$(basename "$ARM64_APK")
           cd dist
-          SHA=$(cut -d' ' -f1 "$UNIVERSAL_NAME.sha256")
+          SHA=$(cut -d' ' -f1 "$UPDATE_APK_NAME.sha256")
           VERSION_NAME=$(grep '^ghcVersionName=' ../gradle.properties | cut -d= -f2)
           VERSION_CODE=$(grep '^ghcVersionCode=' ../gradle.properties | cut -d= -f2)
           cat > version.json <<EOF
@@ -193,8 +203,8 @@ jobs:
             "versionCode": ${VERSION_CODE},
             "fingerprint": "${CERT_SHA256}",
             "sha256": "${SHA}",
-            "size": $(stat -c%s "$UNIVERSAL_NAME"),
-            "apk": "${UNIVERSAL_NAME}",
+            "size": $(stat -c%s "$UPDATE_APK_NAME"),
+            "apk": "${UPDATE_APK_NAME}",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF
@@ -230,8 +240,8 @@ jobs:
           echo "::notice::签名证书指纹与钉定值一致：${CERT_NORM}"
           # 交叉校验：apksigner 的 --print-certs 文本是外部契约，正则失配时会写出**错的**指纹且不报错。
           # tools/verify_apk_cert.py 直接解析 APK 签名块（v2/v3）取证书，与上面那条 grep 是两条独立路径。
-          # 两者必须给出同一个值，否则 fingerprint 字段就是不可信的。校验对象是 universal 全量包。
-          APK_DIST=$(ls dist/*-universal.apk)
+          # 两者必须给出同一个值，否则 fingerprint 字段就是不可信的。校验对象是 version.json 指向的更新包（arm64）。
+          APK_DIST=$(ls dist/*-arm64-v8a.apk)
           python3 tools/verify_apk_cert.py "$APK_DIST" --expect "$CERT_SHA256"
 
       - name: 发布 GitHub Release

@@ -2,9 +2,9 @@
 
 仅安卓端的 GitHub 仓库管理客户端，融合 komi-store 的商店 / 下载 / 镜像加速 / 分享能力。
 
-> 状态：**v0.19.0 已发布**（2026-11-27，versionCode 21）——
-> [Release](https://github.com/Tommyface/github-android-client/releases/tag/v0.19.0) ·
-> APK 3,523,641 字节 · SHA-256 `6b54686acc1b12bbe763c6b1427e701048d49fac62afe9bfe22d561a1a2c7c62`
+> 状态：**v0.21.3 已发布**（2026-12-06，versionCode 62）——
+> [Release](https://github.com/Tommyface/github-android-client/releases/tag/v0.21.3) ·
+> APK 33,807,443 字节（universal 全量包）· SHA-256 `c6c289df56b2f60e14dfdf0a6c3e73f524af660850dead870a01bc937bfb10dc`
 > 交付历史见 `docs/versions/`（版本 → 报告 → tag 对应表）。
 > 对标与合规边界见 `spec/parity/`，威胁模型见 `spec/threat-model.md`，执行路线见 `spec/ROADMAP.md`。
 
@@ -65,9 +65,9 @@ verify.sh                 8 项门禁一键回归（CI 与本地共用同一真�
 版本号只在 `gradle.properties` 定义一次：
 
 ```properties
-ghcVersionName=0.19.0
-ghcVersionCode=21
-ghcCoverageThreshold=60
+ghcVersionName=0.21.3
+ghcVersionCode=62
+ghcCoverageThreshold=50
 ```
 
 CI 会校验 `gradle.properties == git tag == version.json` 三处一致（`tools/verify_version.py`）。
@@ -92,13 +92,16 @@ sdk.dir=/path/to/android-sdk
 **正式签名证书 SHA-256 指纹**（下载官方包后请核对此值）：
 
 ```
-e86de404352ba7a1a03f3ed80565a6fd56d9f50672fbf106db160d796c62cb77
+864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216
 
-> 该指纹已由 **v0.19.0** 正式产物实测确认（发布流水线 `apksigner verify --print-certs` 输出）。
-> 产物：3,523,641 字节 · SHA-256 `6b54686acc1b12bbe763c6b1427e701048d49fac62afe9bfe22d561a1a2c7c62`
+> 该指纹已由 **v0.21.3** 正式产物实测确认（发布流水线 `apksigner verify --print-certs` 输出）。
+> 产物：33,807,443 字节（universal）· SHA-256 `c6c289df56b2f60e14dfdf0a6c3e73f524af660850dead870a01bc937bfb10dc`
 ```
 
-> 该指纹同时写入 `ApkSignatureVerifier.RELEASE_CERT_SHA256`，用于自更新包的防替换校验。
+> 该指纹只在 `gradle.properties` 的 `ghcReleaseCertSha256` 定义一次，构建时经 BuildConfig
+> 注入 `ApkSignatureVerifier.RELEASE_CERT_SHA256`，代码里不再保留字面量。
+> `tools/verify_cert_fingerprint.py` 校验真源、代码、README、SECURITY 与 keystore 五处一致——
+> 0.20.0 换密钥后代码未同步，曾导致自更新把正式包判为伪造并删除。
 > **密钥丢失即无法再发布可覆盖安装的版本**，请务必离线多地备份（见 SECURITY.md）。
 
 ## 移植来源

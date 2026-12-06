@@ -29,16 +29,18 @@
 - 正式签名证书 SHA-256 指纹：
 
   ```
-  e86de404352ba7a1a03f3ed80565a6fd56d9f50672fbf106db160d796c62cb77
+  864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216
   ```
 
-  请以本文件/仓库公布的指纹为准校验下载包。
+  请以本文件/仓库公布的指纹为准校验下载包。该值的**唯一真源**是
+  `gradle.properties` 的 `ghcReleaseCertSha256`，由 `tools/verify_cert_fingerprint.py`
+  校验其与本文件、README、代码注入值一致。
 
   离线复核（只需 Python 3，不需要 Android SDK / apksigner）：
 
   ```bash
-  python3 tools/verify_apk_cert.py github-android-client-v0.19.1.apk \
-      --expect e86de404352ba7a1a03f3ed80565a6fd56d9f50672fbf106db160d796c62cb77
+  python3 tools/verify_apk_cert.py github-android-client-0.21.3-universal.apk \
+      --expect 864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216
   ```
 
   脚本直接从 APK 签名块（v2 / v3）读证书并算 SHA-256，与 `apksigner verify --print-certs`

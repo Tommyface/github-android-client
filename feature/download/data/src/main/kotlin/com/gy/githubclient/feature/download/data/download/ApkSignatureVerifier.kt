@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.feature.download.data.download
 
+import com.gy.githubclient.feature.download.data.BuildConfig
 import java.security.MessageDigest
 
 /**
@@ -18,14 +19,18 @@ object ApkSignatureVerifier {
     /**
      * **正式签名证书**的 SHA-256 指纹（M0-08）。
      *
+     * 真源是 `gradle.properties` 的 `ghcReleaseCertSha256`，由本模块注入 BuildConfig 后读取；
+     * 代码里不再保留字面量——0.20.0 换密钥时正是因为代码、README、SECURITY.md 各写一份、
+     * 只改了文档没改代码，导致自更新把正式包判为伪造并删除。
+     * `tools/verify_cert_fingerprint.py` 负责校验这三处与本真源一致。
+     *
      * 该密钥由 `openssl` 新生成、仅以加密形式存放于 GitHub Actions Secrets
-     * （`GHC_KEYSTORE_B64` 等），明文 keystore 不入库；本指纹同时公示于 README 与 SECURITY.md，
-     * 供用户核验下载包。
+     * （`GHC_KEYSTORE_B64` 等），明文 keystore 不入库。
      *
      * 作用范围：App 下载**自身更新包**时，校验其签名证书必须与本指纹一致，
      * 否则视为「不是本 App 的正式包」并拒绝安装（防镜像/代理返回被替换的 APK）。
      */
-    const val RELEASE_CERT_SHA256 = "e86de404352ba7a1a03f3ed80565a6fd56d9f50672fbf106db160d796c62cb77"
+    val RELEASE_CERT_SHA256: String = BuildConfig.RELEASE_CERT_SHA256
 
     /**
      * **调试签名证书**的 SHA-256 指纹。

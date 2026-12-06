@@ -55,20 +55,14 @@ if [ -f tools/verify_cert_fingerprint.py ]; then
   python3 tools/verify_cert_fingerprint.py ${CERT_ARGS[@]+"${CERT_ARGS[@]}"}
 fi
 
-echo "[1/8] 编译 assembleDebug ..."
-./gradlew assembleDebug --no-daemon
+# 1—5 项合并成两次 Gradle 调用（0.21.4）：原先每一步单独 --no-daemon，
+# 一次回归要冷启动 6 次 JVM，8 项跑完 8 分 50 秒，其中相当一部分花在重复启动上。
+# 合并后 task 之间仍按 Gradle 的依赖顺序执行，门禁项一个不少，只是不再反复起进程。
+echo "[1-3/8] 编译 + 静态分析 + 格式检查（一次 Gradle 调用）..."
+./gradlew assembleDebug detekt spotlessCheck --no-daemon
 
-echo "[2/8] 静态分析 detekt ..."
-./gradlew detekt --no-daemon
-
-echo "[3/8] 格式检查 spotlessCheck ..."
-./gradlew spotlessCheck --no-daemon
-
-echo "[4/8] 单元测试 testDebugUnitTest ..."
-./gradlew testDebugUnitTest --no-daemon
-
-echo "[5/8] 覆盖率 koverVerify + 阈值门禁 ..."
-./gradlew koverVerify koverXmlReport --no-daemon
+echo "[4-5/8] 单元测试 + 覆盖率（一次 Gradle 调用）..."
+./gradlew testDebugUnitTest koverVerify koverXmlReport --no-daemon
 python3 tools/check_coverage.py
 
 echo "[6/8] 架构约定 konsistTest ..."

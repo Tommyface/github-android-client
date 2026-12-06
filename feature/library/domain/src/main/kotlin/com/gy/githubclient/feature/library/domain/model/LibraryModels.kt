@@ -64,6 +64,13 @@ data class LibraryEntry(
      * false：包名已知但本机没有——从「可更新」里剔除，单独显示。
      */
     val installedOnDevice: Boolean = true,
+    /**
+     * 同一仓库被追踪的条目数（C1 更新合集）。
+     *
+     * 一个仓库可能同时被追踪多次（不同 ABI、或同仓库的两个包），
+     * 检查时 Release 只拉一次、结果共享；界面据此标出"这是一组"。
+     */
+    val groupSize: Int = 1,
 )
 
 /** 可下载候选：资产名 + URL + 大小 + 官方摘要（供下载引擎双闸校验）。 */

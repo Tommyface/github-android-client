@@ -9,6 +9,7 @@ import com.gy.githubclient.core.domain.library.InstalledPackageProbe
 import com.gy.githubclient.core.domain.library.InstalledPackageState
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.discover.data.remote.GitHubReleaseApi
+import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.library.data.local.LibraryDao
 import com.gy.githubclient.feature.library.data.local.toDomain
 import com.gy.githubclient.feature.library.data.local.toEntity
@@ -38,10 +39,28 @@ class LibraryRepositoryImpl(
 
     override suspend fun removeTracked(fullName: String) = dao.remove(fullName)
 
-    override suspend fun checkUpdates(apps: List<TrackedApp>): List<LibraryEntry> =
-        apps.map { app -> checkOne(app) }
+    override suspend fun checkUpdates(apps: List<TrackedApp>): List<LibraryEntry> {
+        // C1：同一仓库可能被追踪多次（换 ABI 再追一次、同仓库两个包），
+        // Release 只拉一次再复用。否则 N 条记录会打 N 次 /releases/latest，
+        // 白烧限流配额，还可能因为两次请求之间发了新版而给出互相矛盾的结论。
+        val groupCounts = apps.groupingBy { it.fullName }.eachCount()
+        val cache = mutableMapOf<String, NetworkResult<ReleaseInfo>>()
 
-    private suspend fun checkOne(app: TrackedApp): LibraryEntry {
+        suspend fun latestFor(app: TrackedApp): NetworkResult<ReleaseInfo> {
+            cache[app.fullName]?.let { return it }
+            val fetched = releaseApi.latestRelease(app.owner, app.name)
+            cache[app.fullName] = fetched
+            return fetched
+        }
+
+        return apps.map { app -> checkOne(app, groupCounts[app.fullName] ?: 1, ::latestFor) }
+    }
+
+    private suspend fun checkOne(
+        app: TrackedApp,
+        groupSize: Int,
+        latestFor: suspend (TrackedApp) -> NetworkResult<ReleaseInfo>,
+    ): LibraryEntry {
         val state =
             if (app.packageName.isNotBlank() && packageProbe != null) {
                 packageProbe.probe(app.packageName)
@@ -53,10 +72,10 @@ class LibraryRepositoryImpl(
 
         // 已卸载的不再打网络：既省配额，也避免把「本机没有」和「有新版」混成一个状态。
         if (state is InstalledPackageState.NotInstalled) {
-            return LibraryEntry(app = current, installedOnDevice = false)
+            return LibraryEntry(app = current, installedOnDevice = false, groupSize = groupSize)
         }
 
-        return when (val result = releaseApi.latestRelease(current.owner, current.name)) {
+        return when (val result = latestFor(current)) {
             is NetworkResult.Success -> {
                 val release = result.data
                 val apk = selectApkAsset(release.assets, current.abi)
@@ -75,10 +94,12 @@ class LibraryRepositoryImpl(
                             )
                         },
                     installedOnDevice = true,
+                    groupSize = groupSize,
                 )
             }
 
-            is NetworkResult.Failure -> LibraryEntry(app = current, error = describeError(result))
+            is NetworkResult.Failure ->
+                LibraryEntry(app = current, error = describeError(result), groupSize = groupSize)
         }
     }
 

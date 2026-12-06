@@ -10,10 +10,14 @@ dependencies {
     implementation(projects.feature.library.domain)
     implementation(projects.feature.discover.domain)
     implementation(projects.feature.discover.data)
+    // 读取已下载 APK 的包内 versionName（台账回写用）；平台层不反向依赖 feature。
+    implementation(projects.platform.apkinstall)
     implementation(libs.bundles.ktor.common)
     implementation(libs.bundles.koin.common)
     implementation(libs.koin.android)
     implementation(libs.kotlinx.coroutines.android)
+    // 台账自动登记时写 addedAt，与其余模块统一用 kotlinx-datetime（minSdk 24 无 java.time）。
+    implementation(libs.kotlinx.datetime)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

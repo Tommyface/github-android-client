@@ -25,6 +25,13 @@ object ApkInspector {
         val signatureHex: String?,
         val exists: Boolean,
         val sizeBytes: Long,
+        /**
+         * 包内 versionName（如 `0.21.4`）；解析失败为 null。
+         *
+         * 应用库回写已装版本时用它：`versionCode` 只能比较大小，
+         * 而台账与「检查更新」展示的是用户认得的版本号。
+         */
+        val versionName: String? = null,
     )
 
     /** 读取待安装 APK 的事实。 */
@@ -52,6 +59,7 @@ object ApkInspector {
             signatureHex = signatureHexOf(info),
             exists = true,
             sizeBytes = file.length(),
+            versionName = info.versionName,
         )
     }
 

@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.gy.githubclient.core.domain.library.TrackedAppRecorder
 import com.gy.githubclient.core.domain.network.AssetIdentity
 import com.gy.githubclient.core.domain.network.Downloader
 import com.gy.githubclient.feature.download.data.download.ApkSignatureVerifier
@@ -32,6 +33,7 @@ class DownloadWorker(
     KoinComponent {
     private val downloader: Downloader by inject()
     private val dao: DownloadDao by inject()
+    private val trackedAppRecorder: TrackedAppRecorder by inject()
 
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.failure()
@@ -139,6 +141,7 @@ class DownloadWorker(
 
             dao.updateComplete(taskId, path, DownloadStatus.DONE.name, now())
             safeForeground(notificationId, title, "下载完成", 100)
+            recordToLibrary(taskId, path)
             return Result.success()
         } catch (c: CancellationException) {
             // WorkManager 取消（用户停止、约束失效、进程回收）不是下载失败：
@@ -158,6 +161,27 @@ class DownloadWorker(
         error: String?,
     ) {
         dao.updateStatus(taskId, status.name, error, now())
+    }
+
+    /**
+     * 把这次下载的版本登记进应用库（0.21.4 / B1）。
+     *
+     * 台账里的「已装版本」原先靠用户在添加表单手填，装完不更新，
+     * 「可更新 / 已是最新」因此建立在一个可能填错的数字上。现在从已下载 APK 的
+     * 包内 versionName 回写——这是产物自带的事实，不需要用户参与。
+     *
+     * 只处理 .apk；非 APK 产物（zip、日志、测试报告）与缺少仓库坐标的任务直接跳过。
+     * 登记失败一律吞掉：台账是辅助信息，不能把一个成功的下载变成失败。
+     */
+    private suspend fun recordToLibrary(
+        taskId: String,
+        apkPath: String,
+    ) {
+        if (!apkPath.endsWith(".apk", ignoreCase = true)) return
+        val task = runCatching { dao.getById(taskId) }.getOrNull() ?: return
+        val owner = task.repoOwner?.takeIf { it.isNotBlank() } ?: return
+        val repo = task.repoName?.takeIf { it.isNotBlank() } ?: return
+        runCatching { trackedAppRecorder.recordDownloadedApk(owner, repo, apkPath) }
     }
 
     /**

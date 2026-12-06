@@ -22,7 +22,7 @@ import kotlinx.datetime.Clock
  */
 class TrackedAppRecorderImpl(
     private val dao: LibraryDao,
-    private val versionNameOf: suspend (apkPath: String) -> String?,
+    private val apkFactsOf: suspend (apkPath: String) -> ApkSnapshot,
 ) : TrackedAppRecorder {
     override suspend fun recordDownloadedApk(
         owner: String,
@@ -31,12 +31,19 @@ class TrackedAppRecorderImpl(
     ) {
         if (owner.isBlank() || name.isBlank() || apkPath.isBlank()) return
 
-        val version = versionNameOf(apkPath)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val facts = apkFactsOf(apkPath)
+        val version = facts.versionName?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val packageName = facts.packageName?.trim().orEmpty()
 
         val fullName = "$owner/$name"
         val existing = dao.byFullName(fullName)
         val entity =
-            existing?.copy(installedVersion = version)
+            existing
+                ?.copy(
+                    installedVersion = version,
+                    // 老记录可能没有包名，这里顺手补上；已经有就不覆盖（避免写进一个异常值）。
+                    packageName = existing.packageName.ifBlank { packageName },
+                )
                 ?: TrackedAppEntity(
                     fullName = fullName,
                     owner = owner,
@@ -45,10 +52,17 @@ class TrackedAppRecorderImpl(
                     installedVersion = version,
                     abi = abiFromApkPath(apkPath),
                     addedAt = Clock.System.now().toString(),
+                    packageName = packageName,
                 )
         dao.upsert(entity)
     }
 }
+
+/** 从一个下载好的 APK 里读出的事实（只保留台账需要的那两个）。 */
+data class ApkSnapshot(
+    val packageName: String?,
+    val versionName: String?,
+)
 
 /**
  * 从产物文件名推断 ABI（Release 资产名形如 `xxx-arm64-v8a.apk`）。

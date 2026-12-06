@@ -88,7 +88,7 @@ fun LibraryScreen(
             }
             OutlinedButton(
                 onClick = viewModel::updateAll,
-                enabled = uiState.entries.any { it.hasUpdate },
+                enabled = uiState.entries.any { it.hasUpdate && it.installedOnDevice },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.update_all))
@@ -104,8 +104,11 @@ fun LibraryScreen(
             }
 
             else -> {
-                val updatable = uiState.entries.filter { it.hasUpdate }
-                val upToDate = uiState.entries.filter { !it.hasUpdate }
+                // 三段而不是两段：本机没有的包既不是「可更新」也不是「已是最新」，
+                // 混进任何一段都会得出明显不成立的结论（B3）。
+                val updatable = uiState.entries.filter { it.hasUpdate && it.installedOnDevice }
+                val upToDate = uiState.entries.filter { !it.hasUpdate && it.installedOnDevice }
+                val uninstalled = uiState.entries.filter { !it.installedOnDevice }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
                     if (updatable.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.updatable_section, updatable.size)) }
@@ -116,6 +119,12 @@ fun LibraryScreen(
                     if (upToDate.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.up_to_date_section, upToDate.size)) }
                         items(upToDate, key = { it.app.fullName }) { entry ->
+                            EntryCard(entry, onOpenRelease, onUpdate = null, onRemove = viewModel::remove)
+                        }
+                    }
+                    if (uninstalled.isNotEmpty()) {
+                        item { SectionTitle(stringResource(R.string.uninstalled_section, uninstalled.size)) }
+                        items(uninstalled, key = { it.app.fullName }) { entry ->
                             EntryCard(entry, onOpenRelease, onUpdate = null, onRemove = viewModel::remove)
                         }
                     }
@@ -216,6 +225,12 @@ private fun EntryCard(
                         color = frost.danger,
                         // 单项检查失败是状态变化，主动朗读。
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                !entry.installedOnDevice ->
+                    Text(
+                        stringResource(R.string.uninstalled_line),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.textTertiary,
                     )
                 entry.hasUpdate -> {
                     val fromVersion = entry.app.installedVersion.ifBlank { stringResource(R.string.not_installed) }

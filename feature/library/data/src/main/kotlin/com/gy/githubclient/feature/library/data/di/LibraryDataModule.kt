@@ -6,12 +6,16 @@
 package com.gy.githubclient.feature.library.data.di
 
 import androidx.room.Room
+import com.gy.githubclient.core.domain.library.InstalledPackageProbe
 import com.gy.githubclient.core.domain.library.TrackedAppRecorder
 import com.gy.githubclient.feature.discover.data.remote.GitHubReleaseApi
+import com.gy.githubclient.feature.library.data.ApkSnapshot
+import com.gy.githubclient.feature.library.data.InstalledPackageProbeImpl
 import com.gy.githubclient.feature.library.data.LibraryRepositoryImpl
 import com.gy.githubclient.feature.library.data.TrackedAppRecorderImpl
 import com.gy.githubclient.feature.library.data.local.LibraryDao
 import com.gy.githubclient.feature.library.data.local.LibraryDatabase
+import com.gy.githubclient.feature.library.data.local.MIGRATION_1_2
 import com.gy.githubclient.feature.library.domain.repository.LibraryRepository
 import com.gy.githubclient.feature.library.domain.usecase.AddTrackedUseCase
 import com.gy.githubclient.feature.library.domain.usecase.CheckUpdatesUseCase
@@ -31,6 +35,8 @@ val libraryDataModule =
                     LibraryDatabase::class.java,
                     LibraryDatabase.NAME,
                 ).fallbackToDestructiveMigration()
+                // 缺这一行，升级安装时 tracked_apps 会被静默清空（门禁 R3 会拦）。
+                .addMigrations(MIGRATION_1_2)
                 .build()
         }
 
@@ -40,8 +46,12 @@ val libraryDataModule =
             LibraryRepositoryImpl(
                 dao = get<LibraryDao>(),
                 releaseApi = get<GitHubReleaseApi>(),
+                packageProbe = get<InstalledPackageProbe>(),
             )
         }
+
+        // 打开应用库时用 PackageManager 对账（B2/B3）；平台耦合只在这一层。
+        single<InstalledPackageProbe> { InstalledPackageProbeImpl(androidContext()) }
 
         factory { ObserveTrackedUseCase(get<LibraryRepository>()) }
         factory { AddTrackedUseCase(get<LibraryRepository>()) }
@@ -53,7 +63,11 @@ val libraryDataModule =
         single<TrackedAppRecorder> {
             TrackedAppRecorderImpl(
                 dao = get<LibraryDao>(),
-                versionNameOf = { path -> ApkInspector.inspectApk(androidContext(), path).versionName },
+                apkFactsOf = { path ->
+                    ApkInspector.inspectApk(androidContext(), path).let {
+                        ApkSnapshot(packageName = it.packageName, versionName = it.versionName)
+                    }
+                },
             )
         }
     }

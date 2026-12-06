@@ -16,6 +16,12 @@ data class TrackedApp(
     /** ABI 偏好（如 arm64-v8a）；为空表示接受任意 APK 资产。 */
     val abi: String = "",
     val addedAt: String = "",
+    /**
+     * 本机包名；空表示未知（早期记录或用户手填的追踪项）。
+     *
+     * 有值时才能在打开应用库时对账：已装的读真实版本，卸掉的标「已卸载」。
+     */
+    val packageName: String = "",
 ) {
     val fullName: String get() = "$owner/$name"
 }
@@ -51,6 +57,13 @@ data class LibraryEntry(
     val download: DownloadCandidate? = null,
     /** 检查失败原因（null 表示成功）。 */
     val error: String? = null,
+    /**
+     * 本机是否装着这个包（B3）。
+     *
+     * true：装着，或包名未知（无法判断，按装着处理，宁可不误报卸载）；
+     * false：包名已知但本机没有——从「可更新」里剔除，单独显示。
+     */
+    val installedOnDevice: Boolean = true,
 )
 
 /** 可下载候选：资产名 + URL + 大小 + 官方摘要（供下载引擎双闸校验）。 */

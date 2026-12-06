@@ -76,6 +76,7 @@ object ApkInspector {
         return InstalledFacts(
             signatureHex = signatureHexOf(info),
             versionCode = info.longVersionCodeCompat(),
+            versionName = info.versionName,
         )
     }
 
@@ -98,6 +99,8 @@ object ApkInspector {
     data class InstalledFacts(
         val signatureHex: String?,
         val versionCode: Long,
+        /** 已安装包的 versionName；应用库对账时用它覆盖台账里的旧值。 */
+        val versionName: String? = null,
     )
 }
 

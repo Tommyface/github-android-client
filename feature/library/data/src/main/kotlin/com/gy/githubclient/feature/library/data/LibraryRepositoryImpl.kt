@@ -5,6 +5,8 @@
 
 package com.gy.githubclient.feature.library.data
 
+import com.gy.githubclient.core.domain.library.InstalledPackageProbe
+import com.gy.githubclient.core.domain.library.InstalledPackageState
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.discover.data.remote.GitHubReleaseApi
 import com.gy.githubclient.feature.library.data.local.LibraryDao
@@ -14,6 +16,7 @@ import com.gy.githubclient.feature.library.domain.model.DownloadCandidate
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
 import com.gy.githubclient.feature.library.domain.model.TrackedApp
 import com.gy.githubclient.feature.library.domain.model.isUpdateAvailable
+import com.gy.githubclient.feature.library.domain.model.reconcileInstalledVersion
 import com.gy.githubclient.feature.library.domain.model.selectApkAsset
 import com.gy.githubclient.feature.library.domain.repository.LibraryRepository
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +26,11 @@ import kotlinx.coroutines.flow.map
 class LibraryRepositoryImpl(
     private val dao: LibraryDao,
     private val releaseApi: GitHubReleaseApi,
+    /**
+     * 本机安装状态探针（B2/B3）。缺省为 null 时跳过对账——
+     * 单测与无 Android 环境的调用不必被迫提供实现。
+     */
+    private val packageProbe: InstalledPackageProbe? = null,
 ) : LibraryRepository {
     override fun observeTracked(): Flow<List<TrackedApp>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -33,16 +41,30 @@ class LibraryRepositoryImpl(
     override suspend fun checkUpdates(apps: List<TrackedApp>): List<LibraryEntry> =
         apps.map { app -> checkOne(app) }
 
-    private suspend fun checkOne(app: TrackedApp): LibraryEntry =
-        when (val result = releaseApi.latestRelease(app.owner, app.name)) {
+    private suspend fun checkOne(app: TrackedApp): LibraryEntry {
+        val state =
+            if (app.packageName.isNotBlank() && packageProbe != null) {
+                packageProbe.probe(app.packageName)
+            } else {
+                null
+            }
+        val current = reconcileInstalledVersion(app, state)
+        if (current != app) dao.upsert(current.toEntity())
+
+        // 已卸载的不再打网络：既省配额，也避免把「本机没有」和「有新版」混成一个状态。
+        if (state is InstalledPackageState.NotInstalled) {
+            return LibraryEntry(app = current, installedOnDevice = false)
+        }
+
+        return when (val result = releaseApi.latestRelease(current.owner, current.name)) {
             is NetworkResult.Success -> {
                 val release = result.data
-                val apk = selectApkAsset(release.assets, app.abi)
+                val apk = selectApkAsset(release.assets, current.abi)
                 LibraryEntry(
-                    app = app,
+                    app = current,
                     latestVersion = release.tagName,
                     publishedAt = release.publishedAt,
-                    hasUpdate = isUpdateAvailable(release.tagName, app.installedVersion),
+                    hasUpdate = isUpdateAvailable(release.tagName, current.installedVersion),
                     download =
                         apk?.let {
                             DownloadCandidate(
@@ -52,11 +74,19 @@ class LibraryRepositoryImpl(
                                 sha256 = it.sha256,
                             )
                         },
+                    installedOnDevice = true,
                 )
             }
 
-            is NetworkResult.Failure -> LibraryEntry(app = app, error = describeError(result))
+            is NetworkResult.Failure -> LibraryEntry(app = current, error = describeError(result))
         }
+    }
+
+    /**
+     * 与系统实际安装状态对账（B2/B3）：判定规则在
+     * [reconcileInstalledVersion]（纯函数、可穷举测试），这里只负责
+     * 「取状态 → 变了就落库」。包名未知时不做任何判断，避免误报卸载。
+     */
 
     private fun describeError(failure: NetworkResult.Failure): String =
         when (val error = failure.error) {

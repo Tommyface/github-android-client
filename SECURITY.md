@@ -39,7 +39,7 @@
   离线复核（只需 Python 3，不需要 Android SDK / apksigner）：
 
   ```bash
-  python3 tools/verify_apk_cert.py github-android-client-0.21.3-universal.apk \
+  python3 tools/verify_apk_cert.py github-android-client-0.21.4-arm64-v8a.apk \
       --expect 864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216
   ```
 

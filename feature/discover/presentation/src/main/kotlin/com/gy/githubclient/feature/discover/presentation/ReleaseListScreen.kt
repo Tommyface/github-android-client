@@ -5,6 +5,8 @@
 
 package com.gy.githubclient.feature.discover.presentation
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +31,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +51,7 @@ import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
 import com.gy.githubclient.feature.discover.domain.usecase.ReleaseWriteValidator
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -165,33 +170,79 @@ private fun CreateReleaseSection(
 ) {
     val frost = LocalFrostColors.current
     // 3.3：创建 Release 成功提示与刷新。
+    // 只刷新、不立刻清空：附件可能部分失败，提示要留在屏幕上让用户看清"建好了但没传全"。
     LaunchedEffect(createState.lastCreatedTag) {
-        if (createState.lastCreatedTag != null) {
-            viewModel.refresh()
-            createViewModel.consumeCreated()
-        }
+        if (createState.lastCreatedTag != null) viewModel.refresh()
     }
     LaunchedEffect(createState.createError) {
         if (createState.createError != null) createViewModel.consumeCreateError()
     }
 
+    // B4：附件选择器注册在 section 层而不是 Dialog 内——Dialog 随开关销毁重建，
+    // launcher 跟着一起没了就会吞掉用户选完文件返回的结果。
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val filePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isEmpty()) return@rememberLauncherForActivityResult
+            scope.launch {
+                val picked =
+                    readPickedAttachments(
+                        context = context,
+                        uris = uris,
+                        maxBytes = ReleaseCreateViewModel.MAX_ATTACHMENT_BYTES,
+                    )
+                createViewModel.onAttachmentsPicked(
+                    accepted = picked.accepted,
+                    rejectedTooLarge = picked.rejectedTooLarge,
+                    rejectedUnreadable = picked.rejectedUnreadable,
+                )
+            }
+        }
+
     // 3.3：创建 Release 表单。
     if (createState.showCreateForm) {
-        CreateReleaseDialog(createState = createState, createViewModel = createViewModel)
+        CreateReleaseDialog(
+            createState = createState,
+            createViewModel = createViewModel,
+            onPickFiles = { filePicker.launch(arrayOf("*/*")) },
+        )
     }
 
-    // 3.3：创建成功提示（tag）。
+    // 3.3：创建成功提示（tag）；B4：附件有失败时同一处补一行，避免"创建成功"掩盖了上传失败。
     createState.lastCreatedTag?.let { tag ->
-        Text(
-            stringResource(R.string.release_created, tag),
-            style = MaterialTheme.typography.bodySmall,
-            color = frost.primaryInk,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.release_created, tag),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = frost.primaryInk,
+                )
+                if (createState.lastFailedAttachmentCount > 0) {
+                    Text(
+                        stringResource(R.string.release_created_attachment_failed, createState.lastFailedAttachmentCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = frost.danger,
+                    )
+                }
+            }
+            TextButton(onClick = createViewModel::consumeCreated) {
+                Text(stringResource(R.string.close), color = frost.textPrimary)
+            }
+        }
     }
 
     // 3.3：创建失败的可行动提示（错误分类 → strings.xml 文案）。
     createState.createError?.let { error ->
         ErrorBanner(message = error.asReleaseCreateMessage(), onDismiss = { createViewModel.consumeCreateError() })
+    }
+
+    // B4：附件选择阶段的提示（超限 / 读取失败）。
+    createState.attachmentError?.let { error ->
+        ErrorBanner(
+            message = error.asReleaseAttachmentMessage(),
+            onDismiss = { createViewModel.consumeAttachmentError() },
+        )
     }
 }
 
@@ -307,12 +358,37 @@ internal fun ReleaseWriteError.asReleaseCreateMessage(): String =
         ReleaseWriteError.UNKNOWN -> stringResource(R.string.error_unknown)
     }
 
+/** 附件选择阶段的失败语义 → 可行动文案（B4）。 */
+@Composable
+internal fun ReleaseAttachmentError.asReleaseAttachmentMessage(): String =
+    when (this) {
+        ReleaseAttachmentError.TOO_LARGE ->
+            stringResource(
+                R.string.release_attachment_too_large,
+                ReleaseCreateViewModel.MAX_ATTACHMENT_BYTES / (1024 * 1024),
+            )
+        ReleaseAttachmentError.TOO_MANY ->
+            stringResource(R.string.release_attachment_too_many, ReleaseCreateViewModel.MAX_ATTACHMENTS)
+        ReleaseAttachmentError.READ_FAILED -> stringResource(R.string.release_attachment_read_failed)
+    }
+
+/** 附件大小的短格式（B4）：与资产行同量级即可，不追求精确到小数点。 */
+private fun formatAttachmentSize(bytes: Long): String =
+    when {
+        bytes <= 0 -> "0 KB"
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+        else -> "${bytes / (1024 * 1024)} MB"
+    }
+
 /** 创建 Release 表单（3.3）：tag 必填；标题 / 说明 / 预发布可选。直接持有 VM 引用，避免回调参数超限。 */
 @Composable
 private fun CreateReleaseDialog(
     createState: ReleaseCreateUiState,
     createViewModel: ReleaseCreateViewModel,
+    onPickFiles: () -> Unit,
 ) {
+    val frost = LocalFrostColors.current
     AlertDialog(
         onDismissRequest = createViewModel::dismissCreateForm,
         title = { Text(stringResource(R.string.release_create_title)) },
@@ -351,8 +427,50 @@ private fun CreateReleaseDialog(
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
+                // B4：附件（可选）——建 Release 时一并上传，省去建完再回网页传包。
+                Text(
+                    stringResource(R.string.release_create_attachments_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = frost.textSecondary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                createState.attachments.forEach { attachment ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(
+                                R.string.release_create_attachment_item,
+                                attachment.fileName,
+                                formatAttachmentSize(attachment.sizeBytes),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = frost.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            enabled = !createState.submitting,
+                            onClick = { createViewModel.removeAttachment(attachment.fileName) },
+                        ) {
+                            Text(stringResource(R.string.release_create_attachment_remove))
+                        }
+                    }
+                }
+                TextButton(enabled = !createState.submitting, onClick = onPickFiles) {
+                    Text(stringResource(R.string.release_create_add_attachment), color = frost.primaryInk)
+                }
                 if (createState.submitting) {
-                    Text(stringResource(R.string.release_create_submitting), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(
+                            if (createState.attachments.isEmpty()) {
+                                R.string.release_create_submitting
+                            } else {
+                                R.string.release_create_uploading
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         },

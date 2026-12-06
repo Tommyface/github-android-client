@@ -93,6 +93,80 @@ class GitHubReleaseWriteApiTest {
             assertEquals("创建 Release 不可幂等，失败不应重试", 1, attempts)
         }
 
+    @Test
+    fun uploadReleaseAssetPostsRawBytesWithFileNameInQuery() =
+        runTest {
+            var capturedMethod: String? = null
+            var capturedPath: String? = null
+            var capturedQuery: String? = null
+            var capturedContentType: String? = null
+            var capturedBytes: ByteArray? = null
+            val engine =
+                MockEngine { request ->
+                    capturedMethod = request.method.value
+                    capturedPath = request.url.encodedPath
+                    capturedQuery = request.url.parameters["name"]
+                    capturedContentType = request.body.contentType?.toString()
+                    capturedBytes = (request.body as? io.ktor.http.content.OutgoingContent.ByteArrayContent)?.bytes()
+                    respond(
+                        """{"name":"app-release.apk","size":12,"browser_download_url":"https://github.com/o/r/releases/download/v1/app-release.apk"}""",
+                        HttpStatusCode.Created,
+                        headersOf(),
+                    )
+                }
+            val api = GitHubReleaseApi(buildClient(engine))
+
+            val content = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+            val result =
+                api.uploadReleaseAsset(
+                    owner = "o",
+                    name = "r",
+                    releaseId = 42L,
+                    attachment =
+                        com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment(
+                            fileName = "app release.apk",
+                            contentType = "application/vnd.android.package-archive",
+                            content = content,
+                        ),
+                )
+
+            assertTrue(result is MutationResult.Success)
+            assertEquals("app-release.apk", (result as MutationResult.Success).value.name)
+            assertEquals("POST", capturedMethod)
+            assertEquals("/repos/o/r/releases/42/assets", capturedPath)
+            assertEquals("文件名走 query 且空格需编码", "app release.apk", capturedQuery)
+            assertEquals("application/vnd.android.package-archive", capturedContentType)
+            assertTrue("body 必须是原始字节，不做 multipart 包装", capturedBytes.contentEquals(content))
+        }
+
+    @Test
+    fun uploadReleaseAssetIsNotRetriedOnFailure() =
+        runTest {
+            var attempts = 0
+            val engine =
+                MockEngine {
+                    attempts++
+                    respond("""{"message":"Validation Failed"}""", HttpStatusCode.UnprocessableEntity, headersOf())
+                }
+            val api = GitHubReleaseApi(buildClient(engine))
+
+            val result =
+                api.uploadReleaseAsset(
+                    "o",
+                    "r",
+                    releaseId = 1L,
+                    attachment =
+                        com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment(
+                            fileName = "a.apk",
+                            contentType = "application/octet-stream",
+                            content = byteArrayOf(1),
+                        ),
+                )
+
+            assertTrue(result is MutationResult.Failure)
+            assertEquals("附件上传不可幂等，失败不应重试", 1, attempts)
+        }
+
     private fun buildClient(engine: MockEngine): GitHubApiClient =
         GitHubApiClient(
             httpClient = HttpClient(engine) { expectSuccess = false },

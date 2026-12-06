@@ -33,6 +33,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -255,24 +256,70 @@ class GitHubApiClient(
         }
     }
 
+    /**
+     * 二进制写请求（B4 Release 附件上传）：请求体是**原始字节**而不是 JSON 文本。
+     *
+     * 与 [mutate] 共用同一套 mutation 信封（错误分类、审计留痕、幂等重试策略），
+     * 区别只在于 `Content-Type` 由调用方按文件类型指定、body 用 [ByteArrayContent] 直传。
+     * GitHub 的资产上传接口不接受 multipart，必须是裸字节流。
+     */
+    suspend fun <T> mutateBinary(
+        spec: MutationSpec,
+        path: String,
+        body: ByteArray,
+        contentType: ContentType,
+        channel: ApiChannel = ApiChannel.PRIMARY,
+        mapper: suspend (HttpResponse) -> T,
+    ): MutationResult<T> {
+        if (tokenProvider.tokenFor(channel) == null) {
+            return mutationRunner.execute(spec) { MutationAttempt.Failure(MutationError.Unauthorized) }
+        }
+        return mutationRunner.execute(spec) {
+            attemptRequest(
+                method = HttpMethod.Post,
+                path = path,
+                channel = channel,
+                mapper = mapper,
+            ) { builder, token ->
+                applyHeaders(builder, token, etag = null)
+                builder.setBody(ByteArrayContent(body, contentType))
+            }
+        }
+    }
+
     private suspend fun <T> attemptMutation(
         method: HttpMethod,
         path: String,
         body: String?,
         channel: ApiChannel,
         mapper: suspend (HttpResponse) -> T,
+    ): MutationAttempt<T> =
+        attemptRequest(method = method, path = path, channel = channel, mapper = mapper) { builder, token ->
+            applyHeaders(builder, token, etag = null)
+            if (body != null) {
+                builder.setBody(TextContent(body, ContentType.Application.Json))
+            }
+        }
+
+    /**
+     * 写请求的公共外壳：发请求 → 分类响应（成功 / 401 掉线 / 其余映射错误）。
+     *
+     * 取消必须原样上抛：写操作被页面退出或任务中止时不能变成"写失败"，
+     * 否则 UI 会提示操作失败、用户会重试一次其实已经发生的写。
+     */
+    private suspend fun <T> attemptRequest(
+        method: HttpMethod,
+        path: String,
+        channel: ApiChannel,
+        mapper: suspend (HttpResponse) -> T,
+        decorate: (HttpRequestBuilder, String) -> Unit,
     ): MutationAttempt<T> {
         val token = tokenProvider.tokenFor(channel) ?: return MutationAttempt.Failure(MutationError.Unauthorized)
-        // 与 requestInternal 同构：写操作被取消时（页面退出、任务被中止）不得变成「写失败」，
-        // 否则 UI 会提示"操作失败"、用户会重试一次已经发生的写。
         return runCatching<MutationAttempt<T>> {
             val response =
-                httpClient.request(BASE_URL + path) {
+                httpClient.request(baseUrl + path) {
                     this.method = method
-                    applyHeaders(this, token, etag = null)
-                    if (body != null) {
-                        setBody(TextContent(body, ContentType.Application.Json))
-                    }
+                    decorate(this, token)
                 }
             val requestId = response.headers[HEADER_REQUEST_ID]
             if (response.status.isSuccess()) {

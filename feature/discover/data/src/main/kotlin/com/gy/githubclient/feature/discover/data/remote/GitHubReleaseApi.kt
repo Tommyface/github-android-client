@@ -11,11 +11,15 @@ import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.core.mutation.MutationSpec
 import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
+import com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
+import com.gy.githubclient.feature.discover.domain.model.UploadedAsset
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPath
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -108,7 +112,39 @@ class GitHubReleaseApi(
             body = payload,
         ) { response -> response.createdRelease() }
     }
+
+    /**
+     * 给已创建的 Release 上传附件（B4）。POST /repos/{o}/{r}/releases/{id}/assets?name=…
+     *
+     * GitHub 的资产上传接口只接受**裸字节流**（不是 multipart），文件名走 query。
+     * 同名资产重复上传会 422，因此不可幂等：失败不自动重试，避免重复占用带宽。
+     */
+    suspend fun uploadReleaseAsset(
+        owner: String,
+        name: String,
+        releaseId: Long,
+        attachment: ReleaseAttachment,
+    ): MutationResult<UploadedAsset> =
+        client.mutateBinary(
+            spec =
+                MutationSpec(
+                    action = "release.upload_asset",
+                    target = "$owner/$name",
+                    idempotent = false,
+                    dangerous = false,
+                ),
+            path =
+                "/repos/${owner.encodeURLPath()}/${name.encodeURLPath()}/releases/$releaseId/assets" +
+                    "?name=${attachment.fileName.encodeURLParameter()}",
+            body = attachment.content,
+            contentType = attachment.contentType.toUploadContentType(),
+        ) { response -> response.uploadedAsset() }
 }
+
+/** 浏览器/系统给出的大小写混杂 MIME → Ktor ContentType；非法值回落二进制流。 */
+internal fun String.toUploadContentType(): ContentType =
+    runCatching { ContentType.parse(this) }
+        .getOrElse { ContentType.Application.OctetStream }
 
 /** 最小 JSON 字符串转义（只处理引号、反斜杠与控制字符）。 */
 internal fun String.asJsonString(): String {
@@ -125,6 +161,15 @@ internal fun String.asJsonString(): String {
 /** 从响应体解析创建 Release 的结果（容错：字段缺失时给占位）。 */
 private suspend fun HttpResponse.createdRelease(): CreatedRelease {
     val text = runCatching { bodyAsText() }.getOrDefault("")
+    // id 从 upload_url 里取（…/releases/123/assets{?name,label}）：
+    // 顶层 "id" 字段与 assets 数组里的 "id" 同名，按 upload_url 定位不会串。
+    val id =
+        Regex("/releases/(\\d+)/assets")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            ?.toLongOrNull()
+            ?: 0L
     val tagName =
         Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"")
             .find(text)
@@ -138,5 +183,30 @@ private suspend fun HttpResponse.createdRelease(): CreatedRelease {
             ?.get(1)
             .orEmpty()
     val isPrerelease = Regex("\"prerelease\"\\s*:\\s*(true|false)").find(text)?.groupValues?.get(1) == "true"
-    return CreatedRelease(tagName = tagName, htmlUrl = htmlUrl, isPrerelease = isPrerelease)
+    return CreatedRelease(id = id, tagName = tagName, htmlUrl = htmlUrl, isPrerelease = isPrerelease)
+}
+
+/** 从上传回执解析资产信息（容错：字段缺失时给占位）。 */
+private suspend fun HttpResponse.uploadedAsset(): UploadedAsset {
+    val text = runCatching { bodyAsText() }.getOrDefault("")
+    val name =
+        Regex("\"name\"\\s*:\\s*\"([^\"]*)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
+    val size =
+        Regex("\"size\"\\s*:\\s*(\\d+)")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            ?.toLongOrNull()
+            ?: 0L
+    val url =
+        Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]*)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
+    return UploadedAsset(name = name, sizeBytes = size, downloadUrl = url)
 }

@@ -62,7 +62,23 @@ class DiscoverDomainTest {
             ): com.gy.githubclient.core.mutation.MutationResult<com.gy.githubclient.feature.discover.domain.model.CreatedRelease> =
                 com.gy.githubclient.core.mutation.MutationResult.Success(
                     com.gy.githubclient.feature.discover.domain.model
-                        .CreatedRelease(params.tag, "", params.prerelease),
+                        .CreatedRelease(id = 1L, tagName = params.tag, htmlUrl = "", isPrerelease = params.prerelease),
+                )
+
+            override suspend fun uploadReleaseAsset(
+                owner: String,
+                name: String,
+                releaseId: Long,
+                attachment: com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment,
+            ): com.gy.githubclient.core.mutation.MutationResult<
+                com.gy.githubclient.feature.discover.domain.model.UploadedAsset,
+            > =
+                com.gy.githubclient.core.mutation.MutationResult.Success(
+                    com.gy.githubclient.feature.discover.domain.model.UploadedAsset(
+                        attachment.fileName,
+                        attachment.sizeBytes,
+                        "",
+                    ),
                 )
 
             override fun resolveDownloadLink(assetUrl: String) =

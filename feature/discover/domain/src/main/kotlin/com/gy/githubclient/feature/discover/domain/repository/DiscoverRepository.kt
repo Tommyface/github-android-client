@@ -12,8 +12,10 @@ import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.FeaturedRepo
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
+import com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
+import com.gy.githubclient.feature.discover.domain.model.UploadedAsset
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -59,6 +61,18 @@ interface DiscoverRepository {
         name: String,
         params: CreateReleaseParams,
     ): MutationResult<CreatedRelease>
+
+    /**
+     * 给已创建的 Release 上传一个附件（B4）。POST /releases/{id}/assets。
+     *
+     * 不可幂等：同名资产重复上传会被 422 拒绝，失败不自动重试。
+     */
+    suspend fun uploadReleaseAsset(
+        owner: String,
+        name: String,
+        releaseId: Long,
+        attachment: ReleaseAttachment,
+    ): MutationResult<UploadedAsset>
 
     /** 把 Release Asset 直连地址解析为镜像加速链接。 */
     fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink

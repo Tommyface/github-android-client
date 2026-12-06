@@ -21,8 +21,10 @@ import com.gy.githubclient.feature.discover.domain.model.CreatedRelease
 import com.gy.githubclient.feature.discover.domain.model.DiscoverItem
 import com.gy.githubclient.feature.discover.domain.model.FeaturedRepo
 import com.gy.githubclient.feature.discover.domain.model.MirrorDownloadLink
+import com.gy.githubclient.feature.discover.domain.model.ReleaseAttachment
 import com.gy.githubclient.feature.discover.domain.model.ReleaseInfo
 import com.gy.githubclient.feature.discover.domain.model.TagInfo
+import com.gy.githubclient.feature.discover.domain.model.UploadedAsset
 import com.gy.githubclient.feature.discover.domain.repository.DiscoverRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -131,6 +133,15 @@ class DiscoverRepositoryImpl(
         params: CreateReleaseParams,
     ): MutationResult<CreatedRelease> =
         api.createRelease(owner, name, params.tag, params.title, params.body, params.prerelease)
+
+    /** 上传 Release 附件（B4，不可幂等）。 */
+    override suspend fun uploadReleaseAsset(
+        owner: String,
+        name: String,
+        releaseId: Long,
+        attachment: ReleaseAttachment,
+    ): MutationResult<UploadedAsset> =
+        api.uploadReleaseAsset(owner, name, releaseId, attachment)
 
     override fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink {
         if (!MirrorRewriter.shouldRewrite(assetUrl)) {

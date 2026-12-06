@@ -121,3 +121,37 @@ private fun compareTriple(
     }
     return 0
 }
+
+/** 最近发布流里的一条（C2）：跨仓库按发布时间倒序的版本动态。 */
+data class RecentRelease(
+    val owner: String,
+    val name: String,
+    val tagName: String,
+    /** ISO 时间串；为空时排在流末尾（不知道什么时候发的，别冒充最新）。 */
+    val publishedAt: String?,
+    val isPrerelease: Boolean,
+    val htmlUrl: String,
+) {
+    val fullName: String get() = "$owner/$name"
+}
+
+/**
+ * 把各仓库的发布列表合并成一条时间线（纯函数，可单测）。
+ *
+ * - 去重键是「仓库 + tag」：同一次发布经过不同入口拉回来只算一条；
+ * - 排序用 ISO 字符串直接比较（GitHub 统一 UTC + Z 后缀，字典序即时间序）；
+ * - 时间缺失的排最后，不因为空串被当成"最早"而挤掉真实数据。
+ */
+fun mergeRecentReleases(
+    perRepo: List<List<RecentRelease>>,
+    limit: Int,
+): List<RecentRelease> {
+    if (limit <= 0) return emptyList()
+    return perRepo
+        .flatten()
+        .distinctBy { "${it.fullName}#${it.tagName}" }
+        .sortedWith(
+            compareByDescending<RecentRelease> { it.publishedAt != null }
+                .thenByDescending { it.publishedAt.orEmpty() },
+        ).take(limit)
+}

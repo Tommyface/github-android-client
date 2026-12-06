@@ -19,6 +19,7 @@ import com.gy.githubclient.feature.library.data.local.MIGRATION_1_2
 import com.gy.githubclient.feature.library.domain.repository.LibraryRepository
 import com.gy.githubclient.feature.library.domain.usecase.AddTrackedUseCase
 import com.gy.githubclient.feature.library.domain.usecase.CheckUpdatesUseCase
+import com.gy.githubclient.feature.library.domain.usecase.LoadRecentReleasesUseCase
 import com.gy.githubclient.feature.library.domain.usecase.ObserveTrackedUseCase
 import com.gy.githubclient.feature.library.domain.usecase.RemoveTrackedUseCase
 import com.gy.githubclient.platform.apkinstall.ApkInspector
@@ -57,6 +58,7 @@ val libraryDataModule =
         factory { AddTrackedUseCase(get<LibraryRepository>()) }
         factory { RemoveTrackedUseCase(get<LibraryRepository>()) }
         factory { CheckUpdatesUseCase(get<LibraryRepository>()) }
+        factory { LoadRecentReleasesUseCase(get<LibraryRepository>()) }
 
         // 下载侧通过 core:domain 的端口回写版本号，两个 feature 不互相依赖。
         // 平台耦合（读取 APK 的 versionName）只留在这处装配里，Impl 本身可在 JVM 单测。

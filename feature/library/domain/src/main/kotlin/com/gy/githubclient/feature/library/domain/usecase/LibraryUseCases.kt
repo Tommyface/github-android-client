@@ -32,3 +32,10 @@ class CheckUpdatesUseCase(
 ) {
     suspend operator fun invoke(apps: List<TrackedApp>) = repository.checkUpdates(apps)
 }
+
+/** C2：追踪仓库的最近发布流（跨仓库按发布时间倒序）。 */
+class LoadRecentReleasesUseCase(
+    private val repository: LibraryRepository,
+) {
+    suspend operator fun invoke(apps: List<TrackedApp>) = repository.recentReleases(apps)
+}

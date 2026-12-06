@@ -18,6 +18,7 @@ val libraryPresentationModule =
                 addTracked = get(),
                 removeTracked = get(),
                 checkUpdates = get(),
+                loadRecentReleases = get(),
                 enqueueDownload = get(),
             )
         }

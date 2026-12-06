@@ -11,9 +11,11 @@ import com.gy.githubclient.core.domain.download.DownloadEnqueuer
 import com.gy.githubclient.core.domain.download.DownloadRequest
 import com.gy.githubclient.feature.library.domain.model.DownloadCandidate
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
+import com.gy.githubclient.feature.library.domain.model.RecentRelease
 import com.gy.githubclient.feature.library.domain.model.TrackedApp
 import com.gy.githubclient.feature.library.domain.usecase.AddTrackedUseCase
 import com.gy.githubclient.feature.library.domain.usecase.CheckUpdatesUseCase
+import com.gy.githubclient.feature.library.domain.usecase.LoadRecentReleasesUseCase
 import com.gy.githubclient.feature.library.domain.usecase.ObserveTrackedUseCase
 import com.gy.githubclient.feature.library.domain.usecase.RemoveTrackedUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,13 @@ import kotlinx.datetime.Clock
 data class LibraryUiState(
     val entries: List<LibraryEntry> = emptyList(),
     val isChecking: Boolean = false,
+    /**
+     * 最近发布流（C2）：追踪仓库最近几个版本的时间线。
+     *
+     * 只在用户主动检查更新时刷新——页面一打开就按仓库数打 N 次请求，
+     * 换来的只是"可能新了一条"，不值。
+     */
+    val feed: List<RecentRelease> = emptyList(),
 )
 
 /** 一次性事件。 */
@@ -46,6 +55,7 @@ class LibraryViewModel(
     private val addTracked: AddTrackedUseCase,
     private val removeTracked: RemoveTrackedUseCase,
     private val checkUpdates: CheckUpdatesUseCase,
+    private val loadRecentReleases: LoadRecentReleasesUseCase,
     private val enqueueDownload: DownloadEnqueuer,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -97,7 +107,9 @@ class LibraryViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isChecking = true)
             val results = checkUpdates(cachedTracked)
-            _uiState.value = _uiState.value.copy(entries = results, isChecking = false)
+            // 顺带刷新发布流：同一批仓库，都已在上一步访问过，缓存/连接都还热。
+            val feed = loadRecentReleases(cachedTracked)
+            _uiState.value = _uiState.value.copy(entries = results, feed = feed, isChecking = false)
         }
     }
 

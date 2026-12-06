@@ -41,6 +41,7 @@ import com.gy.githubclient.core.presentation.theme.FrostDimens
 import com.gy.githubclient.core.presentation.theme.LocalFrostColors
 import com.gy.githubclient.feature.library.domain.model.AbiVariant
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
+import com.gy.githubclient.feature.library.domain.model.RecentRelease
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -110,6 +111,14 @@ fun LibraryScreen(
                 val upToDate = uiState.entries.filter { !it.hasUpdate && it.installedOnDevice }
                 val uninstalled = uiState.entries.filter { !it.installedOnDevice }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
+                    // C2：最近发布流放在最前面——用户进这条页最想先知道"这些仓库最近发了什么"，
+                    // 而不是先看自己装的那几个要不要更新。
+                    if (uiState.feed.isNotEmpty()) {
+                        item { SectionTitle(stringResource(R.string.recent_feed_section)) }
+                        items(uiState.feed, key = { "feed_${it.fullName}#${it.tagName}" }) { release ->
+                            RecentReleaseCard(release, onClick = { onOpenRelease(release.owner, release.name) })
+                        }
+                    }
                     if (updatable.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.updatable_section, updatable.size)) }
                         items(updatable, key = { it.app.fullName }) { entry ->
@@ -129,6 +138,23 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentReleaseCard(
+    release: RecentRelease,
+    onClick: () -> Unit,
+) {
+    val frost = LocalFrostColors.current
+    FrostCard(onClick = onClick) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(release.fullName, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
+            Text(release.tagName, style = MaterialTheme.typography.titleSmall, color = frost.textPrimary)
+            release.publishedAt?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = frost.textTertiary)
             }
         }
     }

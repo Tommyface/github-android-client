@@ -15,8 +15,10 @@ import com.gy.githubclient.feature.library.data.local.toDomain
 import com.gy.githubclient.feature.library.data.local.toEntity
 import com.gy.githubclient.feature.library.domain.model.DownloadCandidate
 import com.gy.githubclient.feature.library.domain.model.LibraryEntry
+import com.gy.githubclient.feature.library.domain.model.RecentRelease
 import com.gy.githubclient.feature.library.domain.model.TrackedApp
 import com.gy.githubclient.feature.library.domain.model.isUpdateAvailable
+import com.gy.githubclient.feature.library.domain.model.mergeRecentReleases
 import com.gy.githubclient.feature.library.domain.model.reconcileInstalledVersion
 import com.gy.githubclient.feature.library.domain.model.selectApkAsset
 import com.gy.githubclient.feature.library.domain.repository.LibraryRepository
@@ -54,6 +56,36 @@ class LibraryRepositoryImpl(
         }
 
         return apps.map { app -> checkOne(app, groupCounts[app.fullName] ?: 1, ::latestFor) }
+    }
+
+    override suspend fun recentReleases(
+        apps: List<TrackedApp>,
+        limit: Int,
+        perRepo: Int,
+    ): List<RecentRelease> {
+        // 同一仓库只问一次：追了三套 ABI 不该拉三遍同一个仓库的历史发布。
+        val repos = apps.distinctBy { it.fullName }
+        val perRepoLists =
+            repos.map { app ->
+                when (val result = releaseApi.listReleases(app.owner, app.name, page = 1, perPage = perRepo)) {
+                    is NetworkResult.Success ->
+                        result.data
+                            .filterNot { it.isDraft || it.isPrerelease }
+                            .map {
+                                RecentRelease(
+                                    owner = app.owner,
+                                    name = app.name,
+                                    tagName = it.tagName,
+                                    publishedAt = it.publishedAt,
+                                    isPrerelease = it.isPrerelease,
+                                    htmlUrl = it.htmlUrl,
+                                )
+                            }
+
+                    is NetworkResult.Failure -> emptyList()
+                }
+            }
+        return mergeRecentReleases(perRepoLists, limit)
     }
 
     private suspend fun checkOne(

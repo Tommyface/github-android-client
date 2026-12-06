@@ -41,7 +41,23 @@ ksp {
 // 真实迁移测试（M4.2）：
 //  - includeAndroidResources：Robolectric 需要 Android 资源/清单才能启动 MigrationTestHelper；
 //  - schemas 作为 test assets：MigrationTestHelper 从 classpath assets 读取历史 schema JSON。
+// 正式签名证书指纹的单一真源是 gradle.properties 的 ghcReleaseCertSha256。
+// 缺失即构建失败：宁可编不过，也不要在运行时静默退化成「不校验」——
+// ApkSignatureVerifier 把空字符串视为「未配置校验」，那等于把防替换闸门关掉。
+val releaseCertSha256: String =
+    providers.gradleProperty("ghcReleaseCertSha256").orNull
+        ?: error("gradle.properties 缺少 ghcReleaseCertSha256（正式签名证书指纹真源）")
+
 android {
+    // 指纹经 BuildConfig 进入 Kotlin，代码里不再保留字面量。
+    buildFeatures {
+        buildConfig = true
+    }
+
+    defaultConfig {
+        buildConfigField("String", "RELEASE_CERT_SHA256", "\"$releaseCertSha256\"")
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

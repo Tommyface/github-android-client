@@ -43,6 +43,18 @@ if [ -f tools/verify_version.py ]; then
   python3 tools/verify_version.py
 fi
 
+echo "[0/8] 签名证书指纹一致性（真源 == 代码注入 == README == SECURITY） ..."
+if [ -f tools/verify_cert_fingerprint.py ]; then
+  # 有本地 keystore 时顺带核对「文档写的是不是这把钥匙」；CI 无明文密钥，只做文本一致性。
+  CERT_ARGS=()
+  if [ -n "${GHC_KEYSTORE:-}" ] && [ -f "${GHC_KEYSTORE}" ]; then
+    CERT_ARGS+=(--keystore "${GHC_KEYSTORE}")
+    [ -n "${GHC_ALIAS:-}" ] && CERT_ARGS+=(--alias "${GHC_ALIAS}")
+    [ -n "${GHC_STOREPASS_FILE:-}" ] && CERT_ARGS+=(--storepass-file "${GHC_STOREPASS_FILE}")
+  fi
+  python3 tools/verify_cert_fingerprint.py ${CERT_ARGS[@]+"${CERT_ARGS[@]}"}
+fi
+
 echo "[1/8] 编译 assembleDebug ..."
 ./gradlew assembleDebug --no-daemon
 

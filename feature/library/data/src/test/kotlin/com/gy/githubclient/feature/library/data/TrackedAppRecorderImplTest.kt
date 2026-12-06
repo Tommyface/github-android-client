@@ -59,7 +59,7 @@ class TrackedAppRecorderImplTest {
     fun recordsNewAppWithVersionAndInferredAbi() =
         runTest {
             val dao = FakeDao()
-            val recorder = TrackedAppRecorderImpl(dao) { "0.21.4" }
+            val recorder = TrackedAppRecorderImpl(dao) { ApkSnapshot(null, "0.21.4") }
 
             recorder.recordDownloadedApk("Tommyface", "github-android-client", "/tmp/app-arm64-v8a.apk")
 
@@ -76,7 +76,7 @@ class TrackedAppRecorderImplTest {
         runTest {
             val dao = FakeDao()
             dao.upsert(entity("Tommyface/github-android-client", version = "0.21.0", abi = "armeabi-v7a"))
-            val recorder = TrackedAppRecorderImpl(dao) { "0.21.4" }
+            val recorder = TrackedAppRecorderImpl(dao) { ApkSnapshot(null, "0.21.4") }
 
             recorder.recordDownloadedApk("Tommyface", "github-android-client", "/tmp/app.apk")
 
@@ -93,7 +93,7 @@ class TrackedAppRecorderImplTest {
         runTest {
             val dao = FakeDao()
             for (bad in listOf(null, "", "   ")) {
-                TrackedAppRecorderImpl(dao) { bad }
+                TrackedAppRecorderImpl(dao) { ApkSnapshot(null, bad) }
                     .recordDownloadedApk("Tommyface", "github-android-client", "/tmp/app.apk")
             }
             assertTrue("读不到版本时宁可不写，也不能记一个空版本", dao.rows.isEmpty())
@@ -103,13 +103,50 @@ class TrackedAppRecorderImplTest {
     fun skipsWhenRepoCoordinatesAreBlank() =
         runTest {
             val dao = FakeDao()
-            val recorder = TrackedAppRecorderImpl(dao) { "0.21.4" }
+            val recorder = TrackedAppRecorderImpl(dao) { ApkSnapshot(null, "0.21.4") }
 
             recorder.recordDownloadedApk("", "repo", "/tmp/app.apk")
             recorder.recordDownloadedApk("owner", " ", "/tmp/app.apk")
             recorder.recordDownloadedApk("owner", "repo", "")
 
             assertTrue(dao.rows.isEmpty())
+        }
+
+    @Test
+    fun recordsPackageNameSoReconcileCanFindTheApp() =
+        runTest {
+            val dao = FakeDao()
+            val recorder =
+                TrackedAppRecorderImpl(dao) {
+                    ApkSnapshot(packageName = "com.gy.githubclient", versionName = "0.21.4")
+                }
+
+            recorder.recordDownloadedApk("Tommyface", "github-android-client", "/tmp/app.apk")
+
+            assertEquals(
+                "没有包名就无法用 PackageManager 对账，B3 的「已卸载」判定全靠它",
+                "com.gy.githubclient",
+                dao.rows.getValue("Tommyface/github-android-client").packageName,
+            )
+        }
+
+    @Test
+    fun keepsExistingPackageNameWhenNewApkHasNone() =
+        runTest {
+            val dao = FakeDao()
+            dao.upsert(
+                entity("Tommyface/github-android-client", version = "0.21.0")
+                    .copy(packageName = "com.gy.githubclient"),
+            )
+            val recorder = TrackedAppRecorderImpl(dao) { ApkSnapshot(packageName = null, versionName = "0.21.4") }
+
+            recorder.recordDownloadedApk("Tommyface", "github-android-client", "/tmp/app.apk")
+
+            assertEquals(
+                "新包解析不出包名时不能把已知包名抹掉",
+                "com.gy.githubclient",
+                dao.rows.getValue("Tommyface/github-android-client").packageName,
+            )
         }
 
     @Test

@@ -25,6 +25,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // 真实迁移测试（B2/B3）：MigrationTestHelper 在 JVM 上跑真实 Room 迁移管线。
+    testImplementation(libs.room.testing)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.kotlinx.coroutines.test)
 }
@@ -33,4 +35,20 @@ dependencies {
 // 后续 schema 变更才能用 MigrationTestHelper 写真实迁移测试。
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// 真实迁移测试（B2/B3）：
+//  - includeAndroidResources：Robolectric 需要 Android 资源/清单才能启动 MigrationTestHelper；
+//  - schemas 作为 test assets：MigrationTestHelper 从 classpath assets 读取历史 schema JSON。
+android {
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+    sourceSets {
+        getByName("test") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
 }

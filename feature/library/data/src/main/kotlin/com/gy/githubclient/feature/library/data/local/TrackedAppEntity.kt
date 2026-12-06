@@ -18,6 +18,13 @@ data class TrackedAppEntity(
     val installedVersion: String,
     val abi: String,
     val addedAt: String,
+    /**
+     * 本机包名（如 `com.gy.githubclient`）。
+     *
+     * 空表示未知——早期记录没有这个信息，对账时跳过，不做「已卸载」的误判。
+     * 下载时由 `ApkInspector` 从 APK 里读出并写入。
+     */
+    val packageName: String = "",
 )
 
 fun TrackedApp.toEntity(): TrackedAppEntity =
@@ -29,6 +36,7 @@ fun TrackedApp.toEntity(): TrackedAppEntity =
         installedVersion = installedVersion,
         abi = abi,
         addedAt = addedAt,
+        packageName = packageName,
     )
 
 fun TrackedAppEntity.toDomain(): TrackedApp =
@@ -39,4 +47,5 @@ fun TrackedAppEntity.toDomain(): TrackedApp =
         installedVersion = installedVersion,
         abi = abi,
         addedAt = addedAt,
+        packageName = packageName,
     )

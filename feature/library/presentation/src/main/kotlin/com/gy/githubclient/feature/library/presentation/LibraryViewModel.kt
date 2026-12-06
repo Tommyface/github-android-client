@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 
 /** 应用库 UI 状态。 */
 data class LibraryUiState(
@@ -79,7 +80,9 @@ class LibraryViewModel(
                     displayName = displayName.ifBlank { trimmedName },
                     installedVersion = installedVersion.trim(),
                     abi = abi,
-                    addedAt = System.currentTimeMillis().toString(),
+                    // 与下载侧自动登记用同一种 ISO 时间：addedAt 是排序键，
+                    // 两种格式（毫秒数字 / ISO 字符串）混在一起排序结果会错乱。
+                    addedAt = Clock.System.now().toString(),
                 ),
             )
         }

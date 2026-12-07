@@ -19,6 +19,8 @@ import com.gy.githubclient.feature.discover.domain.model.RankWindow
 import com.gy.githubclient.feature.discover.domain.model.ReleaseAsset
 import com.gy.githubclient.feature.discover.domain.usecase.BuildShareTextUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ObserveDiscoverUseCase
+import com.gy.githubclient.feature.discover.domain.usecase.RankStarDeltasUseCase
+import com.gy.githubclient.feature.discover.domain.usecase.RecordRankSnapshotsUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.RefreshDiscoverUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ResolveDownloadLinkUseCase
 import com.gy.githubclient.feature.search.domain.model.RepoHit
@@ -91,6 +93,12 @@ data class DiscoverUiState(
     val rankWindow: RankWindow = RankWindow.MONTH,
     /** 榜单查询口径（非官方近似标注），随 tab 变化；精选页为 null。 */
     val rankNote: RankNoteKind? = null,
+    /**
+     * C3：近 N 天的 star 增量（fullName → 增量）。
+     *
+     * 快照攒够一个窗口之前这里为空——界面显示总数，不编造增量。
+     */
+    val rankDeltas: Map<String, Int> = emptyMap(),
 ) {
     /** 按当前分类筛选后的可见列表（派生，不额外存储）。 */
     val items: List<DiscoverItem>
@@ -117,6 +125,8 @@ class DiscoverViewModel(
     private val shareManager: ShareManager,
     private val enqueueDownload: DownloadEnqueuer,
     private val searchRepos: SearchUseCase,
+    private val recordRankSnapshots: RecordRankSnapshotsUseCase,
+    private val rankStarDeltas: RankStarDeltasUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DiscoverUiState())
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
@@ -184,12 +194,23 @@ class DiscoverViewModel(
                     perPage = RANK_PER_PAGE,
                 )
             when (val result = searchRepos(query)) {
-                is NetworkResult.Success ->
+                is NetworkResult.Success -> {
+                    val hits = result.data.items.filterIsInstance<RepoHit>()
+                    // 本模块没引 kotlinx-datetime，用 JDK 的日历取本地日期即可。
+                    val today =
+                        java.text
+                            .SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                            .format(java.util.Date())
+                    // 打开榜单顺手采样：这一行就是明天/下周能算出增量的唯一来源。
+                    recordRankSnapshots(hits.map { it.fullName to it.stargazersCount }, today)
+                    val deltas = rankStarDeltas(hits.map { it.fullName }, today, window.days)
                     _uiState.value =
                         _uiState.value.copy(
-                            rankItems = result.data.items.filterIsInstance<RepoHit>(),
+                            rankItems = hits,
+                            rankDeltas = deltas,
                             isRankLoading = false,
                         )
+                }
 
                 is NetworkResult.Failure ->
                     _uiState.value =

@@ -312,7 +312,13 @@ private fun RankList(
             else ->
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(uiState.rankItems, key = { _, hit -> hit.id }) { index, hit ->
-                        RankCard(index = index + 1, hit = hit, onOpen = onOpenRelease)
+                        RankCard(
+                            index = index + 1,
+                            hit = hit,
+                            onOpen = onOpenRelease,
+                            delta = uiState.rankDeltas[hit.fullName],
+                            windowDays = uiState.rankWindow.days,
+                        )
                     }
                     // 榜单口径说明保留一次，不再每张卡片重复一遍。
                     item(key = "rank_disclaimer") {
@@ -376,10 +382,36 @@ private fun RankWindowTabs(
     }
 }
 
+/**
+ * 星标行（C3）：有真实增量时显示「★ 12,345 · 近 7 天 +123」，
+ * 快照还没攒够就只显示总数——不编造增量。
+ */
+@Composable
+private fun StarLine(
+    hit: RepoHit,
+    delta: Int?,
+    windowDays: Int,
+) {
+    val frost = LocalFrostColors.current
+    val hasDelta = delta != null && delta > 0
+    Text(
+        text =
+            if (hasDelta) {
+                stringResource(R.string.stars_with_delta, hit.stargazersCount, windowDays, delta ?: 0)
+            } else {
+                stringResource(R.string.stars, hit.stargazersCount)
+            },
+        style = MaterialTheme.typography.labelSmall,
+        color = if (hasDelta) frost.primaryInk else frost.textSecondary,
+    )
+}
+
 @Composable
 private fun RankCard(
     index: Int,
     hit: RepoHit,
+    delta: Int?,
+    windowDays: Int,
     onOpen: (owner: String, name: String) -> Unit,
 ) {
     val frost = LocalFrostColors.current
@@ -450,11 +482,7 @@ private fun RankCard(
                             color = frost.textSecondary,
                         )
                     }
-                    Text(
-                        text = stringResource(R.string.stars, hit.stargazersCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = frost.textSecondary,
-                    )
+                    StarLine(hit = hit, delta = delta, windowDays = windowDays)
                     Text(
                         text = stringResource(R.string.forks, hit.forksCount),
                         style = MaterialTheme.typography.labelSmall,

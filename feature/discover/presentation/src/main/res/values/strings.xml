@@ -50,6 +50,7 @@
     <string name="updated_hours">%1$d 小时前更新</string>
     <string name="updated_days">%1$d 天前更新</string>
     <string name="updated_months">%1$d 个月前更新</string>
+    <string name="stars_with_delta">★ %1$d · 近 %2$d 天 +%3$d</string>
     <string name="stars">★ %1$d</string>
     <string name="forks">⑂ %1$d</string>
 

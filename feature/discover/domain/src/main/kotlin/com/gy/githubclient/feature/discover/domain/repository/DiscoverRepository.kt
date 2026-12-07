@@ -74,6 +74,24 @@ interface DiscoverRepository {
         attachment: ReleaseAttachment,
     ): MutationResult<UploadedAsset>
 
+    /**
+     * C3：记录一批仓库当天的 star 数（同仓库同日覆盖）。
+     *
+     * 打开榜单一侧顺手写，不做后台定时任务——自用场景没必要为"每天准点采"
+     * 常驻一个 WorkManager。
+     */
+    suspend fun recordRankSnapshots(
+        repos: List<Pair<String, Int>>,
+        today: String,
+    )
+
+    /** C3：取这些仓库近 [windowDays] 天的 star 增量；数据不足的仓库不出现在结果里。 */
+    suspend fun rankStarDeltas(
+        fullNames: List<String>,
+        today: String,
+        windowDays: Int,
+    ): Map<String, Int>
+
     /** 把 Release Asset 直连地址解析为镜像加速链接。 */
     fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink
 

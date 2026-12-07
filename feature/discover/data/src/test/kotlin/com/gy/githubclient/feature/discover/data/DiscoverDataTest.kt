@@ -11,6 +11,7 @@ import com.gy.githubclient.core.domain.network.AuthTokenProvider
 import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.discover.data.local.DiscoverDao
 import com.gy.githubclient.feature.discover.data.local.DiscoverItemEntity
+import com.gy.githubclient.feature.discover.data.local.RankSnapshotEntity
 import com.gy.githubclient.feature.discover.data.local.ReleaseJson
 import com.gy.githubclient.feature.discover.data.local.toDomain
 import com.gy.githubclient.feature.discover.data.local.toEntity
@@ -346,5 +347,15 @@ class DiscoverDataTest {
         override suspend fun deleteNotIn(keys: List<String>) {
             deletedFor = keys
         }
+
+        /** C3：快照在仓库测试里不需要真存，记录调用即可。 */
+        val snapshots = mutableListOf<RankSnapshotEntity>()
+
+        override suspend fun upsertSnapshots(rows: List<RankSnapshotEntity>) {
+            snapshots += rows
+        }
+
+        override suspend fun snapshotsFor(names: List<String>): List<RankSnapshotEntity> =
+            snapshots.filter { it.fullName in names }.sortedBy { it.snapshotDate }
     }
 }

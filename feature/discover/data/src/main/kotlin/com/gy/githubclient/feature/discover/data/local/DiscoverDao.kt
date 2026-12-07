@@ -30,4 +30,17 @@ interface DiscoverDao {
      */
     @Query("DELETE FROM discover_items WHERE `key` NOT IN (:keys)")
     suspend fun deleteNotIn(keys: List<String>)
+
+    /** C3：写入当天 star 快照（同仓库同一天只留一行）。 */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSnapshots(rows: List<RankSnapshotEntity>)
+
+    /**
+     * C3：取这些仓库的全部快照，按日期升序（最早的在前）。
+     *
+     * 不在 SQL 里按日期过滤：每天最多几十行、一个月也就一两千行，
+     * 窗口筛选放在领域层纯函数里做，注释和测试都能覆盖到。
+     */
+    @Query("SELECT * FROM rank_snapshots WHERE fullName IN (:names) ORDER BY snapshotDate ASC")
+    suspend fun snapshotsFor(names: List<String>): List<RankSnapshotEntity>
 }

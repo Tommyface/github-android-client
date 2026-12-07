@@ -69,3 +69,24 @@ class BuildShareTextUseCase(
 ) {
     operator fun invoke(item: DiscoverItem): String = repository.buildShareText(item)
 }
+
+/** C3：记录榜单仓库当天的 star 数（供后续算增量）。 */
+class RecordRankSnapshotsUseCase(
+    private val repository: DiscoverRepository,
+) {
+    suspend operator fun invoke(
+        repos: List<Pair<String, Int>>,
+        today: String,
+    ) = repository.recordRankSnapshots(repos, today)
+}
+
+/** C3：取近 N 天的 star 增量；数据不足的仓库不会出现在结果里。 */
+class RankStarDeltasUseCase(
+    private val repository: DiscoverRepository,
+) {
+    suspend operator fun invoke(
+        fullNames: List<String>,
+        today: String,
+        windowDays: Int,
+    ): Map<String, Int> = repository.rankStarDeltas(fullNames, today, windowDays)
+}

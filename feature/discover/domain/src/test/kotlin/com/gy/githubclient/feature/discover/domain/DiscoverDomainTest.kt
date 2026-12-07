@@ -81,6 +81,17 @@ class DiscoverDomainTest {
                     ),
                 )
 
+            override suspend fun recordRankSnapshots(
+                repos: List<Pair<String, Int>>,
+                today: String,
+            ) = Unit
+
+            override suspend fun rankStarDeltas(
+                fullNames: List<String>,
+                today: String,
+                windowDays: Int,
+            ): Map<String, Int> = emptyMap()
+
             override fun resolveDownloadLink(assetUrl: String) =
                 MirrorDownloadLink(
                     originalUrl = assetUrl,

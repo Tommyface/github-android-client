@@ -117,3 +117,19 @@ private fun ReleaseInfoWire.toDomain() =
         isDraft,
         assets.map { ReleaseAsset(it.id, it.name, it.size, it.downloadUrl, it.contentType, it.downloadCount, it.sha256) },
     )
+
+/**
+ * 涨势榜的 star 快照（C3）。
+ *
+ * GitHub 只给"当前 star 数"，没有历史。想要"7 天涨了多少"只能自己按天记：
+ * 打开榜单一侧顺手写当天一行，读的时候和 7 天前那一行做差。
+ *
+ * 主键是「仓库 + 日期」：同一天多次打开榜单只会覆盖同一行，不会膨胀。
+ */
+@Entity(tableName = "rank_snapshots", primaryKeys = ["fullName", "snapshotDate"])
+data class RankSnapshotEntity(
+    val fullName: String,
+    /** ISO 日期（yyyy-MM-dd）；字符串比较即日期比较，查询按它排序。 */
+    val snapshotDate: String,
+    val stars: Int,
+)

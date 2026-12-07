@@ -15,7 +15,7 @@ import org.koin.dsl.module
 /** 发现/商店 presentation 层 DI。 */
 val discoverPresentationModule =
     module {
-        viewModel { DiscoverViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModel { DiscoverViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         viewModel { ReleaseListViewModel(get(), get(), get(), get()) }
         // 项目介绍离线翻译（版本详情通栏按钮），与 Issue 正文翻译共用同一套 engine
         viewModel { ReadmeTranslateViewModel(get(), get()) }

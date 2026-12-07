@@ -20,6 +20,8 @@ import com.gy.githubclient.feature.discover.domain.usecase.GetFeaturedReposUseCa
 import com.gy.githubclient.feature.discover.domain.usecase.ListReleasesUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ListTagsUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ObserveDiscoverUseCase
+import com.gy.githubclient.feature.discover.domain.usecase.RankStarDeltasUseCase
+import com.gy.githubclient.feature.discover.domain.usecase.RecordRankSnapshotsUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.RefreshDiscoverUseCase
 import com.gy.githubclient.feature.discover.domain.usecase.ResolveDownloadLinkUseCase
 import org.koin.android.ext.koin.androidContext
@@ -36,7 +38,7 @@ val discoverDataModule =
                     androidContext(),
                     DiscoverDatabase::class.java,
                     DiscoverDatabase.NAME,
-                ).fallbackToDestructiveMigration()
+                ).addMigrations(com.gy.githubclient.feature.discover.data.local.DISCOVER_MIGRATION_1_2)
                 .build()
         }
 
@@ -59,4 +61,6 @@ val discoverDataModule =
         factory { CreateReleaseUseCase(get<DiscoverRepository>()) }
         factory { ResolveDownloadLinkUseCase(get<DiscoverRepository>()) }
         factory { BuildShareTextUseCase(get<DiscoverRepository>()) }
+        factory { RecordRankSnapshotsUseCase(get<DiscoverRepository>()) }
+        factory { RankStarDeltasUseCase(get<DiscoverRepository>()) }
     }

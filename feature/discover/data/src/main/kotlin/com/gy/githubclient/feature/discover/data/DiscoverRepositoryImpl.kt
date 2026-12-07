@@ -143,6 +143,38 @@ class DiscoverRepositoryImpl(
     ): MutationResult<UploadedAsset> =
         api.uploadReleaseAsset(owner, name, releaseId, attachment)
 
+    override suspend fun recordRankSnapshots(
+        repos: List<Pair<String, Int>>,
+        today: String,
+    ) {
+        if (repos.isEmpty()) return
+        dao.upsertSnapshots(
+            repos.map { (fullName, stars) ->
+                com.gy.githubclient.feature.discover.data.local.RankSnapshotEntity(
+                    fullName = fullName,
+                    snapshotDate = today,
+                    stars = stars,
+                )
+            },
+        )
+    }
+
+    override suspend fun rankStarDeltas(
+        fullNames: List<String>,
+        today: String,
+        windowDays: Int,
+    ): Map<String, Int> {
+        if (fullNames.isEmpty()) return emptyMap()
+        val rows = dao.snapshotsFor(fullNames)
+        return rows
+            .groupBy { it.fullName }
+            .mapNotNull { (fullName, history) ->
+                com.gy.githubclient.feature.discover.domain.model.StarDelta
+                    .compute(history.map { it.snapshotDate to it.stars }, today, windowDays)
+                    ?.let { fullName to it }
+            }.toMap()
+    }
+
     override fun resolveDownloadLink(assetUrl: String): MirrorDownloadLink {
         if (!MirrorRewriter.shouldRewrite(assetUrl)) {
             return MirrorDownloadLink(assetUrl, null, null, false)

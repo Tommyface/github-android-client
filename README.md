@@ -2,10 +2,10 @@
 
 仅安卓端的 GitHub 仓库管理客户端，融合 komi-store 的商店 / 下载 / 镜像加速 / 分享能力。
 
-> 状态：**v0.21.4 已发布**（2026-12-06，versionCode 63）——
-> [Release](https://github.com/Tommyface/github-android-client/releases/tag/v0.21.4) ·
-> arm64 11,954,816 字节（自更新链路取此包）· universal 33,807,403 字节（首装兜底）·
-> arm64 SHA-256 `88ab7f5e96ddb829b2e4ca9dc59188673963fc227a37ca584a2278e39b8c457c`
+> 状态：**v0.21.9 已发布**（2026-12-07，versionCode 68）——
+> [Release](https://github.com/Tommyface/github-android-client/releases/tag/v0.21.9) ·
+> arm64 11,979,560 字节（自更新链路取此包）· universal 33,832,147 字节（首装兜底）·
+> arm64 SHA-256 `799b451bf3ba6adc7dacc7ae984ee84199f711fc18c364205ebf103241ab8ef7`
 > 交付历史见 `docs/versions/`（版本 → 报告 → tag 对应表）。
 > 对标与合规边界见 `spec/parity/`，威胁模型见 `spec/threat-model.md`，执行路线见 `spec/ROADMAP.md`。
 
@@ -66,8 +66,8 @@ verify.sh                 8 项门禁一键回归（CI 与本地共用同一真�
 版本号只在 `gradle.properties` 定义一次：
 
 ```properties
-ghcVersionName=0.21.4
-ghcVersionCode=63
+ghcVersionName=0.21.9
+ghcVersionCode=68
 ghcCoverageThreshold=50
 ```
 
@@ -94,11 +94,11 @@ sdk.dir=/path/to/android-sdk
 
 ```
 864050d339eecf6947efb4051f6734797d97305ea9b6759d26833d71b9523216
-
-> 该指纹已由 **v0.21.4** 正式产物实测确认（发布流水线 `apksigner verify --print-certs` 输出）。
-> 产物：arm64 11,954,816 字节 · SHA-256 `88ab7f5e96ddb829b2e4ca9dc59188673963fc227a37ca584a2278e39b8c457c`；
-> universal 33,807,403 字节（各 ABI 拆分包与 universal 均随 Release 发布，`version.json` 指向 arm64）。
 ```
+
+> 该指纹已由 **v0.21.9** 正式产物实测确认（发布流水线 `apksigner verify --print-certs` 输出）。
+> 产物：arm64 11,979,560 字节 · SHA-256 `799b451bf3ba6adc7dacc7ae984ee84199f711fc18c364205ebf103241ab8ef7`；
+> universal 33,832,147 字节（各 ABI 拆分包与 universal 均随 Release 发布，`version.json` 指向 arm64）。
 
 > 该指纹只在 `gradle.properties` 的 `ghcReleaseCertSha256` 定义一次，构建时经 BuildConfig
 > 注入 `ApkSignatureVerifier.RELEASE_CERT_SHA256`，代码里不再保留字面量。

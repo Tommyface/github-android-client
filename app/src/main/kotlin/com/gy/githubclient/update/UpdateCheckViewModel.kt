@@ -188,6 +188,9 @@ class UpdateCheckViewModel(
                     totalBytes = info.assetSize,
                     useMirror = true,
                     expectedSha256 = info.sha256,
+                    // 自更新是唯一要求「签名必须等于本 App 证书」的场景：
+                    // 这一条把「不是我的正式包」挡在安装之前，其余下载不得套用。
+                    requireOwnSignature = true,
                 )
             runCatching { downloadManager.enqueue(request) }
                 .onSuccess { taskId ->

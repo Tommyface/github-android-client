@@ -245,7 +245,7 @@ jobs:
           python3 tools/verify_apk_cert.py "$APK_DIST" --expect "$CERT_SHA256"
 
       - name: 发布 GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: GitHub Android Client ${{ github.event.inputs.tag || github.ref_name }}

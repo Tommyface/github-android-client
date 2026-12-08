@@ -4,8 +4,20 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     labels: ["dependencies"]
+    # 下面四项必须跟着工具链成套动，单点升级会让 Kotlin 编译器直接报
+    # Internal compiler error（详见 spec/toolchain-upgrade.md）。
+    # 收窄到只报 patch，避免长期挂一批注定红的 PR 淹没真正可合的升级。
+    ignore:
+      - dependency-name: "com.android.tools.build:gradle"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "androidx.room:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-coroutines-*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "com.lemonappdev:konsist"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -23,9 +23,9 @@ jobs:
     # 串行：与 fast 预检并发会让两个 job 同时抢 Maven 依赖，显著提高 429 限流概率
     needs: fast-feedback
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -48,7 +48,7 @@ jobs:
           restore-keys: |
             m2-robolectric-${{ runner.os }}-
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Grant gradlew execute
         run: chmod +x ./gradlew
@@ -81,7 +81,7 @@ jobs:
 
       - name: 上传门禁产物
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gate-artifacts
           path: |
@@ -98,8 +98,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -120,7 +120,7 @@ jobs:
           restore-keys: |
             m2-robolectric-${{ runner.os }}-
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew
       - name: UI 审计棘轮（UI 债务只减不增）
         # 与 konsist 规则 13/14 同口径的 UI 债务棘轮：中文硬编码文件数、裸色值、复用度、无障碍语义。
@@ -141,10 +141,10 @@ jobs:
     name: version (三处一致)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: 校验 gradle.properties 与 git tag 一致（仅 tag 触发时）

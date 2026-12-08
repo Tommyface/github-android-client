@@ -549,15 +549,17 @@ class ArchitectureTest {
          */
         val KNOWN_FEATURE_CROSS_DEPENDENCIES: Set<Pair<String, String>> =
             setOf(
-                // 4.3 清账保留项（23 → 8，其余已通过模型下沉 core:domain / 下载入队端口化清除）：
+                // 4.3 清账保留项（23 → 8，其余已通过模型下沉 core:domain / 下载入队端口化清除；
                 // - discover→search：发现页内嵌了完整的搜索能力（SearchUseCase/SearchQuery/RepoHit），
                 //   解耦需要把搜索能力整体上提或合并 feature，属高风险结构改动，暂保留登记。
                 "discover/presentation/DiscoverScreen.kt" to "search",
                 "discover/presentation/DiscoverViewModel.kt" to "search",
                 // - library→discover(data)：应用库复用 GitHubReleaseApi（含 Release DTO 家族与写操作），
                 //   端口化需连带下沉 ReleaseInfo/DTO 到 core:data，收益低风险高，保留登记。
+                //   0.21.7 的 C1 去重测试与被测实现同源，跟随登记（登记数 8 → 9）。
                 "library/data/LibraryRepositoryImpl.kt" to "discover",
                 "library/data/LibraryRepositoryImplTest.kt" to "discover",
+                "library/data/CheckUpdatesDedupTest.kt" to "discover",
                 "library/data/di/LibraryDataModule.kt" to "discover",
                 // - profile→auth：退出登录属登录域用例，端口化收益低（单向、无环），保留登记。
                 "profile/presentation/ProfileViewModel.kt" to "auth",

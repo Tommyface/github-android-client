@@ -38,11 +38,11 @@ jobs:
       # 而 secret 改了没人知道改成了什么。大小写/冒号在断言里统一归一化，填 keytool 或 apksigner 的原文都行。
       GHC_EXPECTED_CERT_SHA256: ${{ vars.GHC_EXPECTED_CERT_SHA256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -54,7 +54,7 @@ jobs:
           yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
           "$SDKMGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew
 
       - name: 还原签名密钥（无 Secret 直接失败）

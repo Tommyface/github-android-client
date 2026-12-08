@@ -29,3 +29,22 @@ val MIGRATION_1_2: Migration =
             db.execSQL("ALTER TABLE `download_tasks` ADD COLUMN `expectedSha256` TEXT")
         }
     }
+
+/**
+ * v2 → v3：新增 `requireOwnSignature` 列。
+ *
+ * 解决的问题：签名指纹校验原先对所有 `.apk` 生效，而期望值恒为本 App 的证书，
+ * 于是商店 / 应用库 / Discover 下载的**第三方** APK 一律被判「签名不匹配」并删除。
+ * 现在只对自更新包要求「必须是我签的」，其余走 GitHub digest 校验。
+ *
+ * 旧行为 0（false）：历史上所有任务都不是自更新以外的特例，升级后都按
+ * 「不按本 App 指纹拦」处理，已经因为误判删除过的文件不会自动回来（需重新下载）。
+ */
+val MIGRATION_2_3: Migration =
+    object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `download_tasks` ADD COLUMN `requireOwnSignature` INTEGER NOT NULL DEFAULT 0",
+            )
+        }
+    }

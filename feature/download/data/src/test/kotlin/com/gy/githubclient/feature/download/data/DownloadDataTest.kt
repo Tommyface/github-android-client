@@ -156,6 +156,45 @@ class DownloadDataTest {
         assertEquals("ab12cd34", restored.request.expectedSha256)
     }
 
+    /**
+     * 默认值必须是 false。
+     *
+     * 这条防的是回归：`requireOwnSignature` 一旦默认成 true，商店 / 应用库 / Discover
+     * 下载的每一个第三方 APK 都会因为「签名不等于本 App 证书」被删除，功能整体失效。
+     */
+    @Test
+    fun requireOwnSignatureDefaultsToFalse() {
+        val request = DownloadRequest(assetUrl, "JetBird-1.10.0-arm64-v8a.apk", assetId = 7L, totalBytes = 100L)
+
+        assertFalse("普通下载不该要求本 App 签名", request.requireOwnSignature)
+    }
+
+    /** 重试会走 `toDomain()` 重建请求，标记必须能原样带回来，否则自更新重试就丢了防替换。 */
+    @Test
+    fun entityRoundTripPreservesRequireOwnSignature() {
+        val ownUpdate =
+            DownloadRequest(
+                assetUrl,
+                "github-android-client-0.21.9-arm64-v8a.apk",
+                expectedSha256 = "ab12cd34",
+                requireOwnSignature = true,
+            )
+        val thirdParty = DownloadRequest(assetUrl, "other.apk")
+
+        assertTrue(
+            taskOf(ownUpdate)
+                .toEntity()
+                .toDomain()
+                .request.requireOwnSignature,
+        )
+        assertFalse(
+            taskOf(thirdParty)
+                .toEntity()
+                .toDomain()
+                .request.requireOwnSignature,
+        )
+    }
+
     @Test
     fun sha256VerifierKnowsStandardVector() {
         val file = tempFile("abc")

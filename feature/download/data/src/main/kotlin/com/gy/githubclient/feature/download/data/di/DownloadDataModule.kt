@@ -18,6 +18,7 @@ import com.gy.githubclient.feature.download.data.download.OkHttpDownloader
 import com.gy.githubclient.feature.download.data.local.DownloadDao
 import com.gy.githubclient.feature.download.data.local.DownloadDatabase
 import com.gy.githubclient.feature.download.data.local.MIGRATION_1_2
+import com.gy.githubclient.feature.download.data.local.MIGRATION_2_3
 import com.gy.githubclient.feature.download.data.mirror.MirrorPreferencesStore
 import com.gy.githubclient.feature.download.data.mirror.MirrorRepositoryImpl
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
@@ -95,7 +96,7 @@ val downloadDataModule =
                     androidContext(),
                     DownloadDatabase::class.java,
                     DownloadDatabase.NAME,
-                ).addMigrations(MIGRATION_1_2)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 // 兜底仍保留：仅当出现"未声明的版本跳跃"时才会触发，正常升级路径走上方 Migration。
                 // 门禁 RoomSchemaGateTest 会保证 version ≥ 2 的库必然有对应 Migration。
                 .fallbackToDestructiveMigration()

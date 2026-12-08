@@ -42,6 +42,7 @@ class DownloadWorker(
         val assetId = inputData.getLong(KEY_ASSET_ID, 0L)
         val totalBytes = inputData.getLong(KEY_TOTAL_BYTES, -1L)
         val expectedSha256 = inputData.getString(KEY_SHA256)
+        val requireOwnSignature = inputData.getBoolean(KEY_REQUIRE_OWN_SIGNATURE, false)
 
         DownloadNotifications.ensureChannel(applicationContext)
         val notificationId = DownloadNotifications.idFor(taskId)
@@ -55,7 +56,7 @@ class DownloadWorker(
         safeForeground(notificationId, title, "准备下载…", null, indeterminate = true)
         runCatching { markStatus(taskId, DownloadStatus.DOWNLOADING, null) }
 
-        val spec = DownloadSpec(taskId, url, fileName, assetId, totalBytes, expectedSha256)
+        val spec = DownloadSpec(taskId, url, fileName, assetId, totalBytes, expectedSha256, requireOwnSignature)
         // 最外层兜底：任何逃出业务 try 的异常（通知、数据库）都只标记失败，绝不让进程崩。
         return runCatching { downloadAndFinish(spec, notificationId, title) }
             .getOrElse { e ->
@@ -73,6 +74,7 @@ class DownloadWorker(
         val assetId: Long,
         val totalBytes: Long,
         val expectedSha256: String?,
+        val requireOwnSignature: Boolean,
     )
 
     private suspend fun downloadAndFinish(
@@ -126,9 +128,15 @@ class DownloadWorker(
                 return Result.failure()
             }
 
-            // APK 签名指纹校验（v0.5.3 M3）：摘要缺失场景下的防替换兜底，不匹配即删。
+            // APK 签名指纹校验（v0.5.3 M3）：只对**自更新包**生效。
             // 期望指纹按构建变体取：debug 用公开调试证书指纹，release 用正式证书指纹（M0-08）。
-            if (fileName.endsWith(".apk")) {
+            //
+            // 为什么必须收窄到自更新：商店 / 应用库 / Discover 下载的是**别人**签名的 APK，
+            // 拿本 App 的证书去比必然不匹配。原实现对所有 .apk 无条件校验，
+            // 结果是每一个第三方 APK 都被判「签名不匹配」并删除——追踪与安装整条链失效。
+            // 第三方 APK 的可信性由上面的 GitHub digest（SHA-256）担保；没有摘要时不硬拦，
+            // 因为此时拿不到任何可校验的期望值，拦下来只会让正常下载全部失败。
+            if (spec.requireOwnSignature && fileName.endsWith(".apk", ignoreCase = true)) {
                 val certHex = apkCertificateHex(path)
                 val expected = ApkSignatureVerifier.expectedFor(isDebuggableBuild())
                 if (certHex == null || !ApkSignatureVerifier.matches(certHex, expected)) {
@@ -248,5 +256,6 @@ class DownloadWorker(
         const val KEY_ASSET_ID = "assetId"
         const val KEY_TOTAL_BYTES = "totalBytes"
         const val KEY_SHA256 = "expectedSha256"
+        const val KEY_REQUIRE_OWN_SIGNATURE = "requireOwnSignature"
     }
 }

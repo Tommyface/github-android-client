@@ -8,7 +8,7 @@ package com.gy.githubclient.feature.download.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
-@Database(entities = [DownloadTaskEntity::class], version = 2, exportSchema = true)
+@Database(entities = [DownloadTaskEntity::class], version = 3, exportSchema = true)
 abstract class DownloadDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
 

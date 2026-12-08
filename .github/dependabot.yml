@@ -18,6 +18,13 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "com.lemonappdev:konsist"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Kotlin 是上面所有连锁的中心，它自己更不能单点跳版本：
+      # 2.0.21 → 2.5.0 会同时冲掉 KSP 前缀和 Compose 编译器插件。
+      - dependency-name: "org.jetbrains.kotlin:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # navigation 2.10 依赖更高的 Compose BOM，跟着 Compose 一起动。
+      - dependency-name: "androidx.navigation:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

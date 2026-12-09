@@ -25,6 +25,18 @@ updates:
       # navigation 2.10 依赖更高的 Compose BOM，跟着 Compose 一起动。
       - dependency-name: "androidx.navigation:*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Ktor 3.6 起 AAR 元数据要求 compileSdk >= 37（CI 报 "requires libraries and
+      # applications that … compileSdk of at least 37"，并提示先把 AGP 升到支持 37 的版本）。
+      # 本项目 AGP 8.7.3 + compileSdk 35，合它等于连带升 AGP —— 又是成套升级。
+      # 解锁条件：AGP 与 compileSdk 一起升级时再放开 minor。
+      - dependency-name: "io.ktor:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # 0.7.0 起 Instant / Clock 迁到 kotlin.time，kotlinx.datetime.Instant 只剩
+      # 给 Kotlin 2.1+ 的 typealias：本项目 Kotlin 2.0.21 下编译报
+      # "This declaration is only available in Kotlin 2.1 and newer versions"。
+      # 解锁条件：Kotlin 升到 2.1+ 之后（届时还要补 @OptIn(ExperimentalTime)）。
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-datetime"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

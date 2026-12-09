@@ -41,7 +41,7 @@ jobs:
         # Robolectric 4.14 首次运行会从 Maven Central 拉 android-all-instrumented 到 ~/.m2。
         # 每次冷启动都重拉时极易命中 429（共享 IP 限流），重试 3 次也救不回来。
         # 缓存后第二次起直接命中本地仓库，不再触网。
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: m2-robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -113,7 +113,7 @@ jobs:
         # Robolectric 4.14 首次运行会从 Maven Central 拉 android-all-instrumented 到 ~/.m2。
         # 每次冷启动都重拉时极易命中 429（共享 IP 限流），重试 3 次也救不回来。
         # 缓存后第二次起直接命中本地仓库，不再触网。
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: m2-robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}

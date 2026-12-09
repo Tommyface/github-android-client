@@ -13,9 +13,11 @@ import com.gy.githubclient.feature.download.domain.usecase.MeasureMirrorLatencie
 import com.gy.githubclient.feature.download.domain.usecase.MirrorSettingsView
 import com.gy.githubclient.feature.download.domain.usecase.ObserveMirrorSettingsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.SetMirrorPreferenceUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /** 镜像设置页 UI 状态。 */
@@ -52,9 +54,15 @@ class MirrorSettingsViewModel(
 
     init {
         viewModelScope.launch {
-            observeSettings().collect { view ->
-                _uiState.value = _uiState.value.copy(view = view)
-            }
+            observeSettings()
+                // 订阅失败不能带走进程：v0.21.11 之前这里是裸 collect，
+                // 存储层抛一次异常就会让「镜像设置」一进页面即闪退。
+                .catch {
+                    _uiState.value =
+                        _uiState.value.copy(message = MirrorMessage.MeasureFailed(it.message))
+                }.collect { view ->
+                    _uiState.value = _uiState.value.copy(view = view)
+                }
         }
     }
 
@@ -73,13 +81,26 @@ class MirrorSettingsViewModel(
         }
     }
 
-    fun onSelectAuto() = viewModelScope.launch { setPreference(MirrorPreference.Auto) }
+    fun onSelectAuto() = launchSafely { setPreference(MirrorPreference.Auto) }
 
-    fun onSelectDirect() = viewModelScope.launch { setPreference(MirrorPreference.Direct) }
+    fun onSelectDirect() = launchSafely { setPreference(MirrorPreference.Direct) }
 
-    fun onSelectMirror(id: String) = viewModelScope.launch { setPreference(MirrorPreference.Selected(id)) }
+    fun onSelectMirror(id: String) = launchSafely { setPreference(MirrorPreference.Selected(id)) }
 
-    fun onSetCustom(template: String) = viewModelScope.launch { setPreference(MirrorPreference.Custom(template)) }
+    fun onSetCustom(template: String) = launchSafely { setPreference(MirrorPreference.Custom(template)) }
+
+    /** 事件不抛给进程：写偏好失败只当没点中，不要让整页闪退。 */
+    private fun launchSafely(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Throwable) {
+                // 有意静默，诊断信息由日志层记录。
+            }
+        }
+    }
 }
 
 /**

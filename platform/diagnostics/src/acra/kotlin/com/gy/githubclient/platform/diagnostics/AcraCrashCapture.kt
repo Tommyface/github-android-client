@@ -76,8 +76,19 @@ class LocalCrashReportSender : ReportSender {
         errorContent: org.acra.data.CrashReportData,
     ) {
         runCatching {
-            val stack = errorContent.getString(ReportField.STACK_TRACE).orEmpty()
-            val firstLine = stack.lineSequence().firstOrNull().orEmpty()
+            // v0.21.11：此前这里直接取 STACK_TRACE，恒为空——配置用了 KEY_VALUE_LIST，
+            // ACRA 在交给 sender 之前已把整份报告格式化成一段文本，单字段就取不到了。
+            // 结果是导出的崩溃记录十条全是空壳，等于诊断能力为零。
+            // 现在取不到就退回整份报告文本：宁多不漏，至少要能看见。
+            val rawStack =
+                runCatching { errorContent.getString(ReportField.STACK_TRACE) }
+                    .getOrNull()
+                    .orEmpty()
+            val stack =
+                rawStack.ifBlank {
+                    runCatching { errorContent.toJsonString() }.getOrDefault("")
+                }
+            val firstLine = if (rawStack.isNotBlank()) rawStack.lineSequence().firstOrNull().orEmpty() else ""
             val device =
                 buildMap {
                     put("model", errorContent.getString(ReportField.PHONE_MODEL).orEmpty())

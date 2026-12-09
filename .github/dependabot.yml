@@ -37,6 +37,16 @@ updates:
       # 解锁条件：Kotlin 升到 2.1+ 之后（届时还要补 @OptIn(ExperimentalTime)）。
       - dependency-name: "org.jetbrains.kotlinx:kotlinx-datetime"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # 同一堵墙的另外三面：这些库的新版本要么 AAR 要求 compileSdk 36/37，
+      # 要么带的是 Kotlin 2.4.x 编译出的 metadata（本项目 2.0.21 读不了）。
+      # 逐条列是因为 dependabot 不支持按「要求更高 compileSdk」这种条件匹配。
+      # 解锁条件与 ktor 那条相同：AGP + compileSdk + Kotlin 成套升级后再放开。
+      - dependency-name: "io.insert-koin:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "ch.acra:*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization-*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

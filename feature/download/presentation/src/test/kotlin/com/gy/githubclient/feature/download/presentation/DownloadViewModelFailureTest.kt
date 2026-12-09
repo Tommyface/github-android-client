@@ -78,13 +78,13 @@ class DownloadViewModelFailureTest {
     private class ThrowingManager : DownloadManager {
         override fun observeTasks(): Flow<List<DownloadTask>> =
             flow {
-                throw IllegalStateException("download.db 打不开")
+                error("download.db 打不开")
             }
 
         override fun observeStats(): Flow<DownloadStats> =
             flow {
                 emit(DownloadStats(3, 1, 1, 1024L))
-                throw IllegalStateException("download.db 打不开")
+                error("download.db 打不开")
             }
 
         override suspend fun getTask(id: String): DownloadTask? = null

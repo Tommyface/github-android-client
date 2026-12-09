@@ -9,7 +9,7 @@ targetSdk = "35"
 
 # 网络 / DI / 数据
 ktor = "3.0.3"
-koin = "4.0.0"
+koin = "4.2.2"
 koinCompose = "4.0.0"
 room = "2.6.1"
 datastore = "1.1.1"

@@ -91,6 +91,7 @@ class DownloadManagerImpl(
                 .putLong(DownloadWorker.KEY_ASSET_ID, task.request.assetId)
                 .putLong(DownloadWorker.KEY_TOTAL_BYTES, task.request.totalBytes)
                 .putString(DownloadWorker.KEY_SHA256, task.request.expectedSha256)
+                .putBoolean(DownloadWorker.KEY_REQUIRE_OWN_SIGNATURE, task.request.requireOwnSignature)
                 .build()
         val work =
             OneTimeWorkRequestBuilder<DownloadWorker>()

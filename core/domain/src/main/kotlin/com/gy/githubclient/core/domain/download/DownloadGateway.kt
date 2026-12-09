@@ -23,6 +23,15 @@ data class DownloadRequest(
     val useMirror: Boolean = true,
     /** GitHub 官方 sha256（小写十六进制，无算法前缀）；null 表示无官方摘要、跳过校验。 */
     val expectedSha256: String? = null,
+    /**
+     * 是否要求产物必须由**本 App 自己的证书**签名。
+     *
+     * 只对自更新包为 true：那时"签名必须等于我的指纹"是防替换的硬要求。
+     * 默认 false —— 商店 / 应用库 / Discover 下载的是**别人**的 APK，
+     * 用本 App 证书去比必然不匹配，会把每一个第三方 APK 都判成伪造并删除
+     * （0.21.9 之前的真实缺陷）。
+     */
+    val requireOwnSignature: Boolean = false,
 )
 
 /** 下载入队端口：消费方只依赖此接口，实现在 feature:download。 */

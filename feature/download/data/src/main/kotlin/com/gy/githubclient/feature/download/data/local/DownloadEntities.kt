@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.feature.download.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.gy.githubclient.feature.download.domain.model.DownloadRequest
@@ -34,6 +35,14 @@ data class DownloadTaskEntity(
     val updatedAt: String,
     val mirrorName: String?,
     val expectedSha256: String? = null,
+    /**
+     * 该任务是否要求「签名必须等于本 App 证书」。
+     *
+     * 只有自更新包为 true；旧版本升级上来的行一律 0（false），
+     * 语义是"不按本 App 指纹拦第三方 APK"——这正是修复前缺的那一维。
+     */
+    @ColumnInfo(defaultValue = "0")
+    val requireOwnSignature: Boolean = false,
 )
 
 fun DownloadTask.toEntity(): DownloadTaskEntity =
@@ -49,6 +58,7 @@ fun DownloadTask.toEntity(): DownloadTaskEntity =
         totalBytes = request.totalBytes,
         useMirror = request.useMirror,
         expectedSha256 = request.expectedSha256,
+        requireOwnSignature = request.requireOwnSignature,
         status = status.name,
         bytesDownloaded = bytesDownloaded,
         totalBytesActual = totalBytes,
@@ -75,6 +85,7 @@ fun DownloadTaskEntity.toDomain(): DownloadTask =
                 totalBytes = totalBytes,
                 useMirror = useMirror,
                 expectedSha256 = expectedSha256,
+                requireOwnSignature = requireOwnSignature,
             ),
         status = DownloadStatus.fromWire(status),
         bytesDownloaded = bytesDownloaded,

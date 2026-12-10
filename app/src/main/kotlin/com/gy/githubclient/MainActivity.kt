@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                             timeMillis = crashTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
                             threadName = "startup",
                             exception = "StartupCrash",
-                            message = "上次启动崩溃（StartupCrashDiag 捕获）",
+                            message = "startup crash captured by StartupCrashDiag",
                             stackTrace = crashText,
                         ),
                     )

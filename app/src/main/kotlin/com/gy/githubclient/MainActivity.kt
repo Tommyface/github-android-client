@@ -65,7 +65,13 @@ class MainActivity : ComponentActivity() {
             val diagStore = StartupCrashDiag.prefs(applicationContext)
             val crashText = remember { StartupCrashDiag.lastCrash(diagStore) }
             val crashTime = remember { StartupCrashDiag.lastCrashTime(diagStore) }
-            if (crashText != null) {
+            val alreadyShown = remember { StartupCrashDiag.isShown(diagStore) }
+            if (crashText != null && !alreadyShown) {
+                // v0.21.13：这一屏改成"只出现一次"。
+                // 之前标记只在 onContinue 里清，用户如果直接退出（或者真崩在首屏、recreate 后又崩），
+                // 标记会一直留着，下次启动又被挡住 —— 观感上就是「点图标就退、进不去界面」。
+                // 现在展示过一次就记下来，第二次启动直接进主界面；记录本身不清，堆栈还留着可导。
+                LaunchedEffect(Unit) { StartupCrashDiag.markShown(diagStore) }
                 StartupCrashDiagScreen(
                     crashText = crashText,
                     crashTimeMillis = crashTime,

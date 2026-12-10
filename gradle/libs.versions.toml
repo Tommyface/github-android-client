@@ -17,7 +17,7 @@ kotlinxDatetime = "0.6.1"
 coroutines = "1.9.0"
 
 # UI
-composeBom = "2024.12.01"
+composeBom = "2024.12.01"   # 注意：实际生效的是 build-logic/.../ComposeConventionPlugin.kt 里的硬编码平台版本，改这里不影响产物
 activityCompose = "1.9.3"
 navigationCompose = "2.8.5"
 coil = "2.7.0"

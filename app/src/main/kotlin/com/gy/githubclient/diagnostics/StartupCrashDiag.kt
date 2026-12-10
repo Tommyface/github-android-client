@@ -25,6 +25,9 @@ object StartupCrashDiag {
     const val KEY_CRASH_TEXT = "last_crash_text"
     const val KEY_CRASH_TIME = "last_crash_time"
 
+    /** 该屏是否已经展示过一次（"1" = 已展示），用于保证它只挡一次启动。 */
+    const val KEY_SHOWN = "crash_shown"
+
     /** 诊断文本上限（8KB），防止超长堆栈写崩 prefs 或撑爆 UI。 */
     const val MAX_TEXT_LENGTH = 8 * 1024
 
@@ -102,6 +105,8 @@ object StartupCrashDiag {
         runCatching {
             store.putString(KEY_CRASH_TEXT, formatCrash(threadName, throwable))
             store.putLong(KEY_CRASH_TIME, System.currentTimeMillis())
+            // 新的一次崩溃：诊断屏可以再挡一次（否则用户永远看不到这次的堆栈）。
+            store.putString(KEY_SHOWN, "")
         }
     }
 
@@ -128,6 +133,14 @@ object StartupCrashDiag {
 
     /** 上次崩溃时间戳（无记录返回 0）。 */
     fun lastCrashTime(store: Prefs): Long = store.getLong(KEY_CRASH_TIME)
+
+    /** 诊断屏是否已经展示过（是则本次启动不再拦在主界面前面）。 */
+    fun isShown(store: Prefs): Boolean = store.getString(KEY_SHOWN) == "1"
+
+    /** 标记诊断屏已展示过一次。 */
+    fun markShown(store: Prefs) {
+        runCatching { store.putString(KEY_SHOWN, "1") }
+    }
 
     /** 清除诊断记录（用户点「继续启动」后调用）。 */
     fun clear(store: Prefs) {

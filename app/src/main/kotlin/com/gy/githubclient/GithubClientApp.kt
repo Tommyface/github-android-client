@@ -12,7 +12,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.gy.githubclient.di.appModules
 import com.gy.githubclient.diagnostics.StartupCrashDiag
-import com.gy.githubclient.platform.diagnostics.AcraCrashCapture
 import com.gy.githubclient.platform.diagnostics.CrashRecorder
 import com.gy.githubclient.platform.diagnostics.StructuredLogger
 import com.gy.githubclient.update.UpdateCheckWorker
@@ -35,9 +34,12 @@ class GithubClientApp : Application() {
         // 尚未就绪（v0.19.5 起 StructuredLogger 在此构造即 NPE → 启动闪退，0.19.12
         // 诊断页实证）。Application onCreate 时 context 已完整。
         runCatching {
-            val acraReady = AcraCrashCapture.install(this)
+            // v0.21.15：不再依赖 ACRA 采集。
+            // 事实证明 acraReady 为 true 时 writeFallback=false，而 ACRA 在 KEY_VALUE_LIST 下
+            // 交给本地 sender 的报告取不到任何单字段（连 PHONE_MODEL 都空），导出的十条记录全是空壳，
+            // 排查全靠猜。自带处理器直接拿 Throwable，堆栈一定完整，设备信息自己补。
             val logger = StructuredLogger(this)
-            CrashRecorder.install(this, logger, writeFallback = !acraReady)
+            CrashRecorder.install(this, logger, writeFallback = true)
         }
         val logger = StructuredLogger(this)
         logger.info("app_start", mapOf("version" to BuildConfig.VERSION_NAME))

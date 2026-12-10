@@ -91,16 +91,30 @@ val downloadDataModule =
         }
 
         single<DownloadDatabase> {
-            Room
-                .databaseBuilder(
-                    androidContext(),
-                    DownloadDatabase::class.java,
-                    DownloadDatabase.NAME,
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                // 兜底仍保留：仅当出现"未声明的版本跳跃"时才会触发，正常升级路径走上方 Migration。
-                // 门禁 RoomSchemaGateTest 会保证 version ≥ 2 的库必然有对应 Migration。
-                .fallbackToDestructiveMigration()
-                .build()
+            fun build(): DownloadDatabase =
+                Room
+                    .databaseBuilder(
+                        androidContext(),
+                        DownloadDatabase::class.java,
+                        DownloadDatabase.NAME,
+                    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    // 兜底仍保留：仅当出现"未声明的版本跳跃"时才会触发，正常升级路径走上方 Migration。
+                    // 门禁 RoomSchemaGateTest 会保证 version ≥ 2 的库必然有对应 Migration。
+                    .fallbackToDestructiveMigration()
+                    .build()
+
+            // v0.21.14：打开探活。数据文件被损坏（崩溃打断写入 / 磁盘异常）时，
+            // fallbackToDestructiveMigration 只管版本跳跃、不管文件损坏，Room 会在首次触库抛
+            // SQLiteException —— 表现就是"每次启动只要碰到这个库就崩"。这里主动开一次，
+            // 失败就删库重建：可用性优先于本地数据。
+            val first = build()
+            if (runCatching { first.openHelper.writableDatabase }.isSuccess) {
+                first
+            } else {
+                runCatching { first.close() }
+                runCatching { androidContext().deleteDatabase(DownloadDatabase.NAME) }
+                build()
+            }
         }
 
         single<DownloadDao> { get<DownloadDatabase>().downloadDao() }

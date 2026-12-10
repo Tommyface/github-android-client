@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [0.21.15] - 2026-12-10
+
+### 修复（诊断链路）
+
+- **导出的崩溃记录一直是空壳，这次找到原因了**：`acraReady` 为 true 时 `writeFallback = false`，
+  于是记录只由 ACRA 的本地 sender 写；而 `StringFormat.KEY_VALUE_LIST` 下 ACRA 交给 sender 的
+  报告取不到任何单字段——`STACK_TRACE` 空，连 `PHONE_MODEL` 都空，v0.21.11 加的
+  "退回整份 JSON" 也救不回来（那份 JSON 同样没内容）。结果就是十条记录 thread / exception /
+  message / stack 全空，等于没有诊断能力。
+
+  现在**不再依赖 ACRA 采集**：始终用自带 `Thread.setDefaultUncaughtExceptionHandler`，
+  直接拿 `Throwable`，堆栈必然完整；设备与版本信息在安装时算一次补进记录头部。
+  ACRA 保留在依赖里但不再参与留痕。
+
+- **「启动崩溃诊断」手里的现场也能导出了**。`StartupCrashDiag` 在 `attachBaseContext`
+  就装好，早于 ACRA / Koin，是启动崩溃唯一可靠的现场；此前它只在诊断屏上显示，用户不进
+  App 就导不出来。现在诊断屏出现时会把那份文本同时写进崩溃记录文件，
+  「设置 → 崩溃日志 → 导出」就能拿到真堆栈。
+
 ## [0.21.14] - 2026-12-10
 
 ### 修复

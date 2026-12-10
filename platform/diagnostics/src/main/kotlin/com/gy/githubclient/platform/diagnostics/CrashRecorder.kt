@@ -6,6 +6,7 @@
 package com.gy.githubclient.platform.diagnostics
 
 import android.content.Context
+import android.os.Build
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,6 +44,8 @@ object CrashRecorder {
     ): Boolean =
         runCatching {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
+            // 设备信息在安装时算一次：崩溃处理器里不做多余的 PackageManager 调用。
+            val deviceInfo = deviceInfo(context)
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
                 runCatching {
                     // 同时落一条结构化日志：崩溃摘要也能出现在导出的诊断报告里。
@@ -63,6 +66,7 @@ object CrashRecorder {
                                 exception = throwable::class.java.name,
                                 message = throwable.message ?: "",
                                 stackTrace = throwable.stackTraceToString(),
+                                deviceInfo = deviceInfo,
                             ),
                         )
                     }
@@ -71,6 +75,27 @@ object CrashRecorder {
             }
             true
         }.getOrDefault(false)
+
+    /** 设备与版本信息（用于崩溃记录头部，尽量取、取不到就算了）。 */
+    private fun deviceInfo(context: Context): Map<String, String> =
+        runCatching {
+            val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
+            buildMap {
+                put("model", Build.MODEL.orEmpty())
+                put("brand", Build.BRAND.orEmpty())
+                put("android", Build.VERSION.RELEASE.orEmpty())
+                put("appVersion", pkg.versionName.orEmpty())
+                put(
+                    "versionCode",
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        pkg.longVersionCode.toString()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pkg.versionCode.toString()
+                    },
+                )
+            }.filterValues { it.isNotBlank() }
+        }.getOrDefault(emptyMap())
 
     /** 写入一条崩溃记录（每崩溃一个文件，超量清理最旧的）。 */
     fun record(

@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +45,7 @@ import com.gy.githubclient.feature.auth.presentation.AuthViewModel
 import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.navigation.AppNavigation
 import com.gy.githubclient.navigation.Route
+import com.gy.githubclient.platform.diagnostics.CrashRecorder
 import com.gy.githubclient.settings.AppSettingsStore
 import com.gy.githubclient.ui.AppScaffold
 import org.koin.androidx.compose.koinViewModel
@@ -71,7 +74,25 @@ class MainActivity : ComponentActivity() {
                 // 之前标记只在 onContinue 里清，用户如果直接退出（或者真崩在首屏、recreate 后又崩），
                 // 标记会一直留着，下次启动又被挡住 —— 观感上就是「点图标就退、进不去界面」。
                 // 现在展示过一次就记下来，第二次启动直接进主界面；记录本身不清，堆栈还留着可导。
-                LaunchedEffect(Unit) { StartupCrashDiag.markShown(diagStore) }
+                // 启动崩溃时进不去 App，用户没机会点「导出」——所以这一屏出现就把堆栈塞进剪贴板，
+                // 用户直接粘贴给开发者即可，不依赖他找到复制按钮、也不依赖他截图。
+                val clipboard = LocalClipboardManager.current
+                LaunchedEffect(Unit) {
+                    runCatching { clipboard.setText(AnnotatedString(crashText)) }
+                    StartupCrashDiag.markShown(diagStore)
+                    // StartupCrashDiag 在 attachBaseContext 就装好，早于 ACRA/Koin，是唯一可靠的现场；
+                    // 把它也写一份进可导出的崩溃记录，"设置 → 崩溃日志"才拿得到真堆栈。
+                    CrashRecorder.record(
+                        applicationContext,
+                        CrashRecorder.CrashRecord(
+                            timeMillis = crashTime.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                            threadName = "startup",
+                            exception = "StartupCrash",
+                            message = "startup crash captured by StartupCrashDiag",
+                            stackTrace = crashText,
+                        ),
+                    )
+                }
                 StartupCrashDiagScreen(
                     crashText = crashText,
                     crashTimeMillis = crashTime,

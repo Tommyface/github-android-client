@@ -48,6 +48,7 @@ include(":core:presentation")
 // 需要时随功能实现一并创建（见 spec/parity/PARITY-NOTICE.md「空壳模块处置」）。
 val features = listOf(
     "auth", "repo", "discover", "download", "search", "starred", "profile", "library",
+    "devsettings",
 )
 features.forEach { name ->
     listOf("domain", "data", "presentation").forEach { layer ->

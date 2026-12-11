@@ -1,0 +1,30 @@
+/*
+ * Copyright (c) 2026 GitHub Android Client
+ * Licensed under the Apache License, Version 2.0
+ */
+
+package com.gy.githubclient.feature.devsettings.data
+
+import com.gy.githubclient.core.domain.network.NetworkResult
+import com.gy.githubclient.feature.devsettings.data.remote.DevSettingsApi
+import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
+import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
+import com.gy.githubclient.feature.devsettings.domain.model.SshKey
+import com.gy.githubclient.feature.devsettings.domain.repository.DevSettingsRepository
+
+class DevSettingsRepositoryImpl(
+    private val api: DevSettingsApi,
+) : DevSettingsRepository {
+    override suspend fun listSshKeys(): NetworkResult<List<SshKey>> =
+        api.listSshKeys()
+
+    override suspend fun deleteSshKey(keyId: Long) = api.deleteSshKey(keyId)
+
+    override suspend fun listGpgKeys(): NetworkResult<List<GpgKey>> =
+        api.listGpgKeys()
+
+    override suspend fun deleteGpgKey(keyId: Long) = api.deleteGpgKey(keyId)
+
+    override suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
+        api.listInstallations()
+}

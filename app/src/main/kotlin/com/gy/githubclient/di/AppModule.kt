@@ -14,6 +14,8 @@ import com.gy.githubclient.core.domain.update.UpdateCoordinator
 import com.gy.githubclient.feature.auth.data.di.authDataModule
 import com.gy.githubclient.feature.auth.domain.repository.AuthRepository
 import com.gy.githubclient.feature.auth.presentation.di.authPresentationModule
+import com.gy.githubclient.feature.devsettings.data.di.devSettingsDataModule
+import com.gy.githubclient.feature.devsettings.presentation.di.devSettingsPresentationModule
 import com.gy.githubclient.feature.discover.data.di.discoverDataModule
 import com.gy.githubclient.feature.discover.presentation.di.discoverPresentationModule
 import com.gy.githubclient.feature.download.data.di.downloadDataModule
@@ -94,6 +96,8 @@ val appModules =
         discoverPresentationModule,
         downloadDataModule,
         downloadPresentationModule,
+        devSettingsDataModule,
+        devSettingsPresentationModule,
         profileDataModule,
         profilePresentationModule,
         starredDataModule,

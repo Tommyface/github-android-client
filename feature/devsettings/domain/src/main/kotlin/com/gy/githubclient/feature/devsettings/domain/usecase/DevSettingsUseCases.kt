@@ -1,0 +1,38 @@
+/*
+ * Copyright (c) 2026 GitHub Android Client
+ * Licensed under the Apache License, Version 2.0
+ */
+
+package com.gy.githubclient.feature.devsettings.domain.usecase
+
+import com.gy.githubclient.feature.devsettings.domain.repository.DevSettingsRepository
+
+class ListSshKeysUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke() = repository.listSshKeys()
+}
+
+class DeleteSshKeyUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke(keyId: Long) = repository.deleteSshKey(keyId)
+}
+
+class ListGpgKeysUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke() = repository.listGpgKeys()
+}
+
+class DeleteGpgKeyUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke(keyId: Long) = repository.deleteGpgKey(keyId)
+}
+
+class ListInstallationsUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke() = repository.listInstallations()
+}

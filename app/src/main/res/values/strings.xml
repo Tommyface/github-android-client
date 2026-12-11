@@ -140,4 +140,7 @@
     <string name="settings_rate_limit_error">读取失败，请检查网络或稍后重试</string>
     <string name="settings_rate_limit_query">查询剩余额度</string>
     <string name="settings_rate_limit_refresh">刷新</string>
+    <string name="settings_section_dev">开发者设置</string>
+    <string name="settings_dev_hint">查看与删除 SSH 公钥、GPG 公钥，查看已安装的 GitHub App。细粒度 PAT 与 OAuth App 无公开 API，仍需在网页端操作。</string>
+    <string name="settings_dev_open">打开开发者设置</string>
 </resources>

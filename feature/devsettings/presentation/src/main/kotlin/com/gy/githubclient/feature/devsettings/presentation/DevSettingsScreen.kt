@@ -341,6 +341,7 @@ private fun FailedBlock(
     }
 }
 
+@Suppress("LongParameterList") // Composable 事件回调平铺签名，沿用项目既有组件先例
 @Composable
 private fun DevSettingsList(
     state: DevSettingsUiState,

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHC Manifest · 结果</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 640px; margin: 0 auto; padding: 24px; line-height: 1.6; }
+  code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  pre { padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12);
+        white-space: pre-wrap; word-break: break-all; }
+  button, a.btn { display: inline-block; font-size: 15px; padding: 10px 18px; border-radius: 8px;
+                  border: 1px solid #888; background: transparent; cursor: pointer;
+                  text-decoration: none; color: inherit; margin: 6px 6px 0 0; }
+  .muted { font-size: 13px; opacity: .7; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>创建结果</h1>
+<p id="status">正在读取 code…</p>
+<pre id="cmd" hidden></pre>
+<p id="actions" hidden>
+  <button id="copy">复制命令</button>
+  <a class="btn" id="open" href="#">在 App 中打开</a>
+</p>
+<p class="muted">code 是一次性凭据，有效期约 1 小时。本页是公开静态页，请勿把 code 转发给他人。</p>
+<script>
+(function () {
+  const p = new URLSearchParams(location.search);
+  const code = p.get("code");
+  const state = p.get("state") || "";
+  const err = p.get("error");
+  const status = document.getElementById("status");
+
+  if (err) {
+    status.textContent = "GitHub 返回错误：" + err +
+      (p.get("error_description") ? " — " + p.get("error_description") : "");
+    return;
+  }
+  if (!code) {
+    status.textContent = "URL 里没有 code。可能你是直接打开这个页面，或创建流程被取消。";
+    return;
+  }
+
+  status.textContent = "已拿到 code。复制下面的命令，在任意终端执行即可换取 App 凭据（id / slug / private key / client_secret）。";
+  const cmd = 'curl -sS -X POST -H "Accept: application/vnd.github+json" "https://api.github.com/app-manifests/' + code + '/conversions"';
+  const pre = document.getElementById("cmd");
+  pre.textContent = cmd;
+  pre.hidden = false;
+
+  document.getElementById("actions").hidden = false;
+  document.getElementById("copy").addEventListener("click", async function () {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      this.textContent = "已复制";
+    } catch (e) {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      this.textContent = "请长按上方文字复制";
+    }
+  });
+  document.getElementById("open").href =
+    "ghc://manifest?state=" + encodeURIComponent(state) + "&code=" + encodeURIComponent(code);
+})();
+</script>
+</body>
+</html>

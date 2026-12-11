@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHC Manifest · 启动</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 640px; margin: 0 auto; padding: 24px; line-height: 1.6; }
+  code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  pre { padding: 12px; border-radius: 8px; background: rgba(127,127,127,.12); overflow-x: auto; }
+  button { font-size: 15px; padding: 10px 18px; border-radius: 8px; border: 1px solid #888;
+           background: transparent; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>正在提交 manifest…</h1>
+<p id="msg">稍等，正在把 manifest 提交给 GitHub。</p>
+<form id="f" method="post" action="https://github.com/settings/apps/new">
+  <input type="hidden" name="manifest" id="manifest">
+  <p><button type="submit">没有自动跳转？点这里</button></p>
+</form>
+<script>
+const DEFAULT_MANIFEST = {
+  name: "GHC Manifest Probe",
+  url: "https://tommyface.github.io/github-android-client/",
+  redirect_url: "https://tommyface.github.io/github-android-client/done.html",
+  public: false,
+  default_permissions: { contents: "read", metadata: "read" },
+  default_events: []
+};
+
+(function () {
+  const raw = location.hash.startsWith("#") ? location.hash.slice(1) : "";
+  const params = new URLSearchParams(raw);
+  let manifest = DEFAULT_MANIFEST;
+
+  const override = params.get("manifest");
+  if (override) {
+    try {
+      const padded = override.replace(/-/g, "+").replace(/_/g, "/");
+      manifest = JSON.parse(decodeURIComponent(escape(atob(padded))));
+    } catch (e) {
+      document.getElementById("msg").textContent = "manifest 解析失败：" + e;
+      return;
+    }
+  }
+
+  const state = params.get("state") || "";
+  document.getElementById("manifest").value = JSON.stringify(manifest);
+  document.getElementById("f").action =
+    "https://github.com/settings/apps/new" + (state ? "?state=" + encodeURIComponent(state) : "");
+  document.getElementById("msg").textContent = "manifest 已就绪，正在提交…";
+  document.getElementById("f").submit();
+})();
+</script>
+</body>
+</html>

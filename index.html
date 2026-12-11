@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHC Manifest Flow · 验证页</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 640px; margin: 0 auto; padding: 24px; line-height: 1.7; }
+  code { background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Manifest Flow 验证页</h1>
+<p>GitHub Workbench 用来验证 GitHub App manifest flow 是否可行的静态页，没有服务端逻辑。</p>
+<ul>
+  <li><code>launch.html</code> — 把 manifest 以 form POST 提交给 <code>github.com/settings/apps/new</code></li>
+  <li><code>done.html</code> — 接收 <code>?code=</code>，给出一条 <code>/app-manifests/{code}/conversions</code> 的命令</li>
+</ul>
+<p>入口：<a href="launch.html">launch.html</a>（不带参数时用内置默认 manifest）。</p>
+</body>
+</html>

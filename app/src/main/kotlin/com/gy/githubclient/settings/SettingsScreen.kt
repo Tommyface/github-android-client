@@ -75,6 +75,7 @@ import org.koin.compose.koinInject
 fun SettingsScreen(
     onBack: () -> Unit,
     onAddAccount: () -> Unit = {},
+    onOpenDevSettings: () -> Unit = {},
     store: AppSettingsStore = koinInject(),
     systemViewModel: SettingsViewModel = koinViewModel(),
 ) {
@@ -238,6 +239,23 @@ fun SettingsScreen(
         FrostCard {
             // 卡片标题在 AccountManagerSection 内部（字符串属于 auth presentation 模块）。
             AccountManagerSection(onAddAccount = onAddAccount)
+        }
+
+        // 开发者设置入口：只放 GitHub 有公开 API 的那部分，网页才有的能力在页面内说明。
+        FrostCard {
+            SectionTitle(stringResource(R.string.settings_section_dev))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.settings_dev_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = frost.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            SettingsChip(
+                selected = false,
+                label = stringResource(R.string.settings_dev_open),
+                onClick = onOpenDevSettings,
+            )
         }
 
         CacheCard(

@@ -15,6 +15,7 @@ import androidx.navigation.navArgument
 import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditScreen
+import com.gy.githubclient.feature.devsettings.presentation.DevSettingsScreen
 import com.gy.githubclient.feature.discover.presentation.DiscoverScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseDetailScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseListScreen
@@ -77,6 +78,9 @@ sealed class Route(
 
     /** 外观与缓存设置（v0.16.0）。 */
     data object Settings : Route("settings")
+
+    /** 开发者设置：SSH / GPG 公钥、已安装 GitHub App。 */
+    data object DevSettings : Route("dev_settings")
 
     /** 已登录状态下追加账号：复用登录页，成功后返回设置页。 */
     data object AccountAdd : Route("account_add")
@@ -454,7 +458,11 @@ fun AppNavigation(
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onAddAccount = { navController.navigate(Route.AccountAdd.path) },
+                onOpenDevSettings = { navController.navigate(Route.DevSettings.path) },
             )
+        }
+        composable(Route.DevSettings.path) {
+            DevSettingsScreen(onBack = { navController.popBackStack() })
         }
         composable(Route.AccountAdd.path) {
             // 已登录时追加账号：登录成功后新账号直接入列并设为活跃，返回设置页。

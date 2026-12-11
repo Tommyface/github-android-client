@@ -5,6 +5,42 @@
 
 ## [Unreleased]
 
+## [0.21.16] - 2026-12-11
+
+### 修复（真因）
+
+- **点「下载」闪退、之后每次启动都闪退 —— 真因是前台服务的 `foregroundServiceType`**。
+  真机堆栈（Android 17 / API 37）第一次拿到了：
+
+  ```
+  java.lang.RuntimeException: Unable to start service
+    androidx.work.impl.foreground.SystemForegroundService with Intent { act=ACTION_START_FOREGROUND … }
+  Caused by: android.app.InvalidForegroundServiceTypeException:
+    Starting FGS with type none callerApp=… targetSDK=35 has been prohibited
+    at android.app.Service.startForeground(Service.java:862)
+    at androidx.work.impl.foreground.SystemForegroundService.onStartCommand(SourceFile:91)
+  ```
+
+  `DownloadWorker` 用的是 `ForegroundInfo(id, notification)` **两参构造**，它把
+  `foregroundServiceType` 置为 `0`（none）。WorkManager 随即用 type=none 调
+  `Service.startForeground`，系统拒绝。清单里虽然声明了 `dataSync`，但运行时显式传 0
+  会覆盖它——声明再对也没用。
+
+  更致命的是这行异常发生在 `SystemForegroundService.onStartCommand` 里、由主线程
+  `UncaughtException` 带出，`safeForeground` 的 `runCatching` **根本兜不住**。
+
+  后果链完整解释了这半个月的现象：
+
+  1. 点下载 → 前台服务起不来 → 进程崩（最初报的「下载管理闪退」）；
+  2. 重开 App → WorkManager 重跑那个失败任务 → 同一个异常 → 又崩（「启动闪退、
+     进不去界面」）；
+  3. 清掉应用数据 → 任务队列清空 → 能启动（被我误判成"数据损坏"，绕了两版）。
+
+  修法：显式传 `FOREGROUND_SERVICE_TYPE_DATA_SYNC`（API 29+），低版本保持两参构造。
+
+- 顺带保留：崩溃留痕不再依赖 ACRA（v0.21.15）与三个 Room 库的打开探活（v0.21.14）。
+  它们不是这次的根因，但都是有价值的防线——尤其留痕，正是靠它才拿到上面那段堆栈。
+
 ## [0.21.15] - 2026-12-10
 
 ### 修复（诊断链路）

@@ -8,6 +8,7 @@ package com.gy.githubclient.feature.download.data.worker
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -195,10 +196,17 @@ class DownloadWorker(
     /**
      * 前台通知的安全封装：失败只返回 false，不抛异常。
      *
-     * WorkManager 的前台服务在 targetSdk 34+ 必须在清单声明 `foregroundServiceType`，
-     * 否则 `setForeground` 抛 `MissingForegroundServiceTypeException`；低电量/后台限制下
-     * 还可能抛 `ForegroundServiceStartNotAllowedException`。两者都是 Exception 子类，
-     * 若逃出 doWork 会让整个进程崩掉（表现为点下载闪退、重开再闪退）。
+     * v0.21.16 的真因（真机堆栈实证，Android 17 / API 37）：
+     * `ForegroundInfo(id, notification)` 两参构造把 `foregroundServiceType` 置为 0（none），
+     * WorkManager 随即用 type=none 调 `Service.startForeground`，系统抛
+     * `InvalidForegroundServiceTypeException`（API 34 起是 MissingForegroundServiceTypeException）。
+     * 这行异常发生在 **SystemForegroundService.onStartCommand** 里、由主线程 UncaughtException
+     * 带出，`runCatching` 根本兜不住 —— 清单里声明了 dataSync 也没用，运行时显式传 0 会覆盖它。
+     *
+     * 后果链：点下载 → 前台服务起不来 → 进程崩；重开 App 时 WorkManager 重跑同一任务 →
+     * 同一个异常 → 又崩，看起来就是"启动闪退、进不去界面"。
+     *
+     * 修法：显式把 `FOREGROUND_SERVICE_TYPE_DATA_SYNC` 传进去（API 29+）。
      */
     private suspend fun safeForeground(
         notificationId: Int,
@@ -206,15 +214,16 @@ class DownloadWorker(
         text: String,
         percent: Int?,
         indeterminate: Boolean = false,
-    ): Boolean =
-        runCatching {
-            setForeground(
-                ForegroundInfo(
-                    notificationId,
-                    DownloadNotifications.build(applicationContext, title, text, percent, indeterminate),
-                ),
-            )
-        }.isSuccess
+    ): Boolean {
+        val notification = DownloadNotifications.build(applicationContext, title, text, percent, indeterminate)
+        val info =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                ForegroundInfo(notificationId, notification)
+            }
+        return runCatching { setForeground(info) }.isSuccess
+    }
 
     /**
      * 当前安装包是否可调试（debuggable）。

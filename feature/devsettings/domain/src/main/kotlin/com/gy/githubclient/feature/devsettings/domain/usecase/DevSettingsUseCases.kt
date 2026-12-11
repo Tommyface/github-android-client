@@ -46,6 +46,21 @@ class DeleteGpgKeyUseCase(
     suspend operator fun invoke(keyId: Long) = repository.deleteGpgKey(keyId)
 }
 
+class ListInstallationReposUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke(installationId: Long) = repository.listInstallationRepos(installationId)
+}
+
+class RemoveInstallationRepoUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke(
+        installationId: Long,
+        repoId: Long,
+    ) = repository.removeInstallationRepo(installationId = installationId, repoId = repoId)
+}
+
 class ListInstallationsUseCase(
     private val repository: DevSettingsRepository,
 ) {

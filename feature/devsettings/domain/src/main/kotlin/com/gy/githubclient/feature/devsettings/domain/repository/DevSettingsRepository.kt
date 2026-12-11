@@ -9,6 +9,7 @@ import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
 import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
+import com.gy.githubclient.feature.devsettings.domain.model.InstalledRepo
 import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 
 /**
@@ -33,4 +34,13 @@ interface DevSettingsRepository {
     suspend fun deleteGpgKey(keyId: Long): MutationResult<Unit>
 
     suspend fun listInstallations(): NetworkResult<List<AppInstallation>>
+
+    /** 某个安装可访问的仓库列表。 */
+    suspend fun listInstallationRepos(installationId: Long): NetworkResult<List<InstalledRepo>>
+
+    /** 把单个仓库从安装里移除（仅对 `repository_selection=selected` 的安装有效）。 */
+    suspend fun removeInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ): MutationResult<Unit>
 }

@@ -16,6 +16,7 @@ import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditScreen
 import com.gy.githubclient.feature.devsettings.presentation.DevSettingsScreen
+import com.gy.githubclient.feature.devsettings.presentation.InstallationDetailScreen
 import com.gy.githubclient.feature.devsettings.presentation.PatTemplatesScreen
 import com.gy.githubclient.feature.discover.presentation.DiscoverScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseDetailScreen
@@ -85,6 +86,24 @@ sealed class Route(
 
     /** 细粒度 PAT 模板：预填权限的创建链接 + 对照清单。 */
     data object PatTemplates : Route("pat_templates")
+
+    /** 单个 GitHub App 安装详情：可访问的仓库与逐个收回。 */
+    data object InstallationDetail : Route("installation_detail/{id}?slug={slug}") {
+        const val ARG_ID = "id"
+        const val ARG_SLUG = "slug"
+
+        /**
+         * slug 只用于标题展示，缺省时详情页退回显示 "App #id"。
+         * 真正的数据请求只用 id，所以 slug 缺失不影响功能。
+         */
+        fun route(
+            installationId: Long,
+            slug: String? = null,
+        ): String {
+            val base = "installation_detail/$installationId"
+            return if (slug.isNullOrBlank()) base else "$base?slug=${Uri.encode(slug)}"
+        }
+    }
 
     /** 已登录状态下追加账号：复用登录页，成功后返回设置页。 */
     data object AccountAdd : Route("account_add")
@@ -469,6 +488,25 @@ fun AppNavigation(
             DevSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPatTemplates = { navController.navigate(Route.PatTemplates.path) },
+                onOpenInstallation = { id, slug -> navController.navigate(Route.InstallationDetail.route(id, slug)) },
+            )
+        }
+        composable(
+            Route.InstallationDetail.path,
+            arguments =
+                listOf(
+                    navArgument(Route.InstallationDetail.ARG_ID) { type = NavType.StringType },
+                    navArgument(Route.InstallationDetail.ARG_SLUG) {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+        ) { entry ->
+            InstallationDetailScreen(
+                installationId = entry.arguments?.getString(Route.InstallationDetail.ARG_ID)?.toLongOrNull() ?: 0L,
+                appSlug = entry.arguments?.getString(Route.InstallationDetail.ARG_SLUG) ?: "GitHub App",
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Route.PatTemplates.path) {

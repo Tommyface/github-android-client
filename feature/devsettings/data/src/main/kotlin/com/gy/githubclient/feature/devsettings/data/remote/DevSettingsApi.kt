@@ -34,10 +34,11 @@ class DevSettingsApi(
 ) {
     suspend fun listSshKeys(): NetworkResult<List<SshKey>> =
         api.request(path = "/user/keys") { response ->
-            GitHubJson.decode(
-                ListSerializer(SshKeyDto.serializer()),
-                response.bodyAsText(),
-            ).map { it.toDomain() }
+            GitHubJson
+                .decode(
+                    ListSerializer(SshKeyDto.serializer()),
+                    response.bodyAsText(),
+                ).map { it.toDomain() }
         }
 
     suspend fun deleteSshKey(keyId: Long): MutationResult<Unit> =
@@ -49,10 +50,11 @@ class DevSettingsApi(
 
     suspend fun listGpgKeys(): NetworkResult<List<GpgKey>> =
         api.request(path = "/user/gpg_keys") { response ->
-            GitHubJson.decode(
-                ListSerializer(GpgKeyDto.serializer()),
-                response.bodyAsText(),
-            ).map { it.toDomain() }
+            GitHubJson
+                .decode(
+                    ListSerializer(GpgKeyDto.serializer()),
+                    response.bodyAsText(),
+                ).map { it.toDomain() }
         }
 
     suspend fun deleteGpgKey(keyId: Long): MutationResult<Unit> =
@@ -64,7 +66,8 @@ class DevSettingsApi(
 
     suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
         api.request(path = "/user/installations") { response ->
-            GitHubJson.decode(InstallationsDto.serializer(), response.bodyAsText())
+            GitHubJson
+                .decode(InstallationsDto.serializer(), response.bodyAsText())
                 .installations
                 .map { it.toDomain() }
         }

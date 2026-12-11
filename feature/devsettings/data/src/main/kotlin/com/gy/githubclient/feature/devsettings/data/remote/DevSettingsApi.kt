@@ -12,6 +12,7 @@ import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.core.mutation.MutationSpec
 import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
 import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
+import com.gy.githubclient.feature.devsettings.domain.model.InstalledRepo
 import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
@@ -93,6 +94,36 @@ class DevSettingsApi(
             path = "/user/gpg_keys/$keyId",
         ) { }
 
+    /** 某个安装可访问的仓库。文档要求 Metadata(read)，安装列表本身自带的权限已覆盖。 */
+    suspend fun listInstallationRepos(installationId: Long): NetworkResult<List<InstalledRepo>> =
+        api.request(path = "/user/installations/$installationId/repositories") { response ->
+            GitHubJson
+                .decode(InstallationReposDto.serializer(), response.bodyAsText())
+                .repositories
+                .map { it.toDomain() }
+        }
+
+    /**
+     * 把单个仓库从安装中移除。
+     *
+     * 仅对 `repository_selection=selected` 的安装有效，`all` 会返回 422——
+     * 这个错误由服务端判定，客户端不做二次猜测。
+     */
+    suspend fun removeInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ): MutationResult<Unit> =
+        api.mutate(
+            spec =
+                MutationSpec(
+                    action = "devsettings.installation.repo.remove",
+                    target = "/user/installations/$installationId/repositories/$repoId",
+                    dangerous = true,
+                ),
+            method = HttpMethod.Delete,
+            path = "/user/installations/$installationId/repositories/$repoId",
+        ) { }
+
     suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
         api.request(path = "/user/installations") { response ->
             GitHubJson
@@ -158,6 +189,7 @@ private data class InstallationDto(
     @SerialName("app_slug") val appSlug: String = "",
     val account: AccountDto? = null,
     @SerialName("repository_selection") val repositorySelection: String = "all",
+    val permissions: Map<String, String> = emptyMap(),
 ) {
     fun toDomain() =
         AppInstallation(
@@ -165,7 +197,23 @@ private data class InstallationDto(
             appSlug = appSlug,
             accountLogin = account?.login.orEmpty(),
             repositorySelection = repositorySelection,
+            permissions = permissions,
         )
+}
+
+@Serializable
+private data class InstallationReposDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    val repositories: List<InstallationRepoDto> = emptyList(),
+)
+
+@Serializable
+private data class InstallationRepoDto(
+    val id: Long,
+    @SerialName("full_name") val fullName: String = "",
+    @SerialName("private") val isPrivate: Boolean = false,
+) {
+    fun toDomain() = InstalledRepo(id = id, fullName = fullName, isPrivate = isPrivate)
 }
 
 @Serializable

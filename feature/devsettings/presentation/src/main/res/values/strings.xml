@@ -56,4 +56,15 @@
     <string name="pat_create">用模板创建</string>
     <string name="pat_copied">权限清单已复制</string>
     <string name="pat_expires">有效期 %1$d 天</string>
+    <string name="devsettings_apps_hint">点开某个 App 可查看它被授予的仓库，并逐个收回。</string>
+    <string name="inst_detail_hint">下面列出这个 GitHub App 当前能访问的仓库。移除后它无法再读取该仓库；只有「指定仓库」授权的 App 才能逐个移除，授权「全部仓库」的需要到 GitHub 网页端调整。</string>
+    <string name="inst_detail_empty">没有授权仓库，或该 App 已无法访问任何仓库。</string>
+    <string name="inst_detail_load_failed">加载失败，请检查网络或 Token 权限</string>
+    <string name="inst_detail_retry">重试</string>
+    <string name="inst_detail_remove">移除</string>
+    <string name="inst_detail_remove_title">移除这个仓库的授权？</string>
+    <string name="inst_detail_remove_body">移除后，该 App 将无法再访问 %1$s。可随时在 GitHub 网页端重新添加。</string>
+    <string name="inst_repo_removed">已移除</string>
+    <string name="inst_repo_remove_failed">移除失败：该 App 可能授权的是全部仓库</string>
+    <string name="inst_private_badge">私有仓库</string>
 </resources>

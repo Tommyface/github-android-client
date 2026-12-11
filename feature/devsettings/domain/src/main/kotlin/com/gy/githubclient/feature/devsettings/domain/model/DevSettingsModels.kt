@@ -34,4 +34,13 @@ data class AppInstallation(
     val appSlug: String,
     val accountLogin: String,
     val repositorySelection: String,
+    /** 该 App 被授予的权限，形如 `contents -> read`；来自 installation 对象本身。 */
+    val permissions: Map<String, String> = emptyMap(),
+)
+
+/** 某次安装可访问的仓库（`GET /user/installations/{id}/repositories`）。 */
+data class InstalledRepo(
+    val id: Long,
+    val fullName: String,
+    val isPrivate: Boolean,
 )

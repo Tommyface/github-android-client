@@ -13,8 +13,10 @@ import com.gy.githubclient.feature.devsettings.domain.usecase.AddSshKeyUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.DeleteGpgKeyUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.DeleteSshKeyUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListGpgKeysUseCase
+import com.gy.githubclient.feature.devsettings.domain.usecase.ListInstallationReposUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListInstallationsUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListSshKeysUseCase
+import com.gy.githubclient.feature.devsettings.domain.usecase.RemoveInstallationRepoUseCase
 import org.koin.dsl.module
 
 val devSettingsDataModule =
@@ -28,4 +30,6 @@ val devSettingsDataModule =
         factory { AddGpgKeyUseCase(get()) }
         factory { DeleteGpgKeyUseCase(get()) }
         factory { ListInstallationsUseCase(get()) }
+        factory { ListInstallationReposUseCase(get()) }
+        factory { RemoveInstallationRepoUseCase(get()) }
     }

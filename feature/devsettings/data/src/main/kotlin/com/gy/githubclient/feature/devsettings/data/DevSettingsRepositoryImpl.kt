@@ -32,6 +32,13 @@ class DevSettingsRepositoryImpl(
 
     override suspend fun deleteGpgKey(keyId: Long) = api.deleteGpgKey(keyId)
 
+    override suspend fun listInstallationRepos(installationId: Long) = api.listInstallationRepos(installationId)
+
+    override suspend fun removeInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ) = api.removeInstallationRepo(installationId = installationId, repoId = repoId)
+
     override suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
         api.listInstallations()
 }

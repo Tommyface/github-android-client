@@ -64,6 +64,7 @@ private data class PendingDelete(
 fun DevSettingsScreen(
     onBack: () -> Unit,
     onOpenPatTemplates: () -> Unit,
+    onOpenInstallation: (Long, String) -> Unit,
     viewModel: DevSettingsViewModel = koinViewModel(),
 ) {
     // 无 API 的那部分（细粒度 PAT、OAuth App）只能交给网页端，这里统一开浏览器。
@@ -110,6 +111,7 @@ fun DevSettingsScreen(
                         onAddSshKey = { showAddSsh = true },
                         onAddGpgKey = { showAddGpg = true },
                         onOpenPatTemplates = onOpenPatTemplates,
+                        onOpenInstallation = onOpenInstallation,
                     )
             }
         }
@@ -350,6 +352,7 @@ private fun DevSettingsList(
     onAddSshKey: () -> Unit,
     onAddGpgKey: () -> Unit,
     onOpenPatTemplates: () -> Unit,
+    onOpenInstallation: (Long, String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -399,7 +402,7 @@ private fun DevSettingsList(
             item { EmptyHint(stringResource(R.string.devsettings_apps_empty)) }
         } else {
             items(state.installations, key = { "app-${it.id}" }) { app ->
-                InstallationCard(app = app)
+                InstallationCard(app = app, onClick = { onOpenInstallation(app.id, app.appSlug) })
             }
         }
 
@@ -543,8 +546,11 @@ private fun GpgKeyCard(
 }
 
 @Composable
-private fun InstallationCard(app: AppInstallation) {
-    FrostCard {
+private fun InstallationCard(
+    app: AppInstallation,
+    onClick: () -> Unit,
+) {
+    FrostCard(onClick = onClick) {
         Text(
             text = app.appSlug,
             style = MaterialTheme.typography.bodyMedium,

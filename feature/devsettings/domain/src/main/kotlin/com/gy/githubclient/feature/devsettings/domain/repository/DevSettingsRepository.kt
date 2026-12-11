@@ -19,9 +19,16 @@ import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 interface DevSettingsRepository {
     suspend fun listSshKeys(): NetworkResult<List<SshKey>>
 
+    suspend fun addSshKey(
+        title: String,
+        key: String,
+    ): MutationResult<SshKey>
+
     suspend fun deleteSshKey(keyId: Long): MutationResult<Unit>
 
     suspend fun listGpgKeys(): NetworkResult<List<GpgKey>>
+
+    suspend fun addGpgKey(armoredPublicKey: String): MutationResult<GpgKey>
 
     suspend fun deleteGpgKey(keyId: Long): MutationResult<Unit>
 

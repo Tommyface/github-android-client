@@ -29,4 +29,16 @@
     <string name="devsettings_web_only_action">打开网页端开发者设置</string>
     <string name="devsettings_back">返回</string>
     <string name="devsettings_cancel">取消</string>
+    <string name="devsettings_add">添加</string>
+    <string name="devsettings_add_ssh_title">添加 SSH 公钥</string>
+    <string name="devsettings_add_gpg_title">添加 GPG 公钥</string>
+    <string name="devsettings_key_title_label">标题</string>
+    <string name="devsettings_key_body_label">公钥</string>
+    <string name="devsettings_ssh_key_hint">以 ssh-ed25519 / ssh-rsa 开头，整行粘贴</string>
+    <string name="devsettings_gpg_key_label">Armored 公钥</string>
+    <string name="devsettings_gpg_key_hint">以 -----BEGIN PGP PUBLIC KEY BLOCK----- 开头</string>
+    <string name="devsettings_key_invalid">格式看起来不对，请检查后重试</string>
+    <string name="devsettings_add_confirm">确认添加</string>
+    <string name="devsettings_added">已添加</string>
+    <string name="devsettings_add_failed">添加失败，请检查公钥格式与 Token 权限</string>
 </resources>

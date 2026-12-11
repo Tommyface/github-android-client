@@ -63,6 +63,7 @@ private data class PendingDelete(
 @Composable
 fun DevSettingsScreen(
     onBack: () -> Unit,
+    onOpenPatTemplates: () -> Unit,
     viewModel: DevSettingsViewModel = koinViewModel(),
 ) {
     // 无 API 的那部分（细粒度 PAT、OAuth App）只能交给网页端，这里统一开浏览器。
@@ -108,6 +109,7 @@ fun DevSettingsScreen(
                         onOpenWebSettings = openWebSettings,
                         onAddSshKey = { showAddSsh = true },
                         onAddGpgKey = { showAddGpg = true },
+                        onOpenPatTemplates = onOpenPatTemplates,
                     )
             }
         }
@@ -346,6 +348,7 @@ private fun DevSettingsList(
     onOpenWebSettings: () -> Unit,
     onAddSshKey: () -> Unit,
     onAddGpgKey: () -> Unit,
+    onOpenPatTemplates: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -406,6 +409,22 @@ private fun DevSettingsList(
             )
             TextButton(onClick = onOpenWebSettings) {
                 Text(stringResource(R.string.devsettings_web_only_action))
+            }
+        }
+
+        // P2：细粒度 PAT 没有创建 API，但创建页支持链接预填，这里进模板页。
+        item {
+            FrostCard {
+                Text(
+                    text = stringResource(R.string.devsettings_pat_entry),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalFrostColors.current.textPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                CardText(text = stringResource(R.string.devsettings_pat_entry_hint))
+                TextButton(onClick = onOpenPatTemplates) {
+                    Text(stringResource(R.string.devsettings_pat_entry))
+                }
             }
         }
     }

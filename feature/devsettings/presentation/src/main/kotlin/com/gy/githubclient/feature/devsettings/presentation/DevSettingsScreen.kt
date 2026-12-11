@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -70,6 +71,8 @@ fun DevSettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
+    var showAddSsh by remember { mutableStateOf(false) }
+    var showAddGpg by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<DevSettingsMessage?>(null) }
 
     LaunchedEffect(Unit) {
@@ -103,6 +106,8 @@ fun DevSettingsScreen(
                         state = uiState,
                         onRequestDelete = { keyId, isSsh -> pendingDelete = PendingDelete(keyId, isSsh) },
                         onOpenWebSettings = openWebSettings,
+                        onAddSshKey = { showAddSsh = true },
+                        onAddGpgKey = { showAddGpg = true },
                     )
             }
         }
@@ -110,6 +115,22 @@ fun DevSettingsScreen(
             SnackbarHost(hostState = snackbarHostState)
         }
     }
+
+    AddSshKeyDialogs(
+        showSsh = showAddSsh,
+        showGpg = showAddGpg,
+        submitting = uiState.isSubmitting,
+        onDismissSsh = { showAddSsh = false },
+        onDismissGpg = { showAddGpg = false },
+        onConfirmSsh = { title, key ->
+            viewModel.addSshKey(title, key)
+            showAddSsh = false
+        },
+        onConfirmGpg = { armored ->
+            viewModel.addGpgKey(armored)
+            showAddGpg = false
+        },
+    )
 
     pendingDelete?.let { target ->
         AlertDialog(
@@ -143,6 +164,115 @@ fun DevSettingsScreen(
             },
         )
     }
+}
+
+@Suppress("LongParameterList") // Composable 回调平铺签名，沿用项目既有组件先例
+@Composable
+private fun AddSshKeyDialogs(
+    showSsh: Boolean,
+    showGpg: Boolean,
+    submitting: Boolean,
+    onDismissSsh: () -> Unit,
+    onDismissGpg: () -> Unit,
+    onConfirmSsh: (String, String) -> Unit,
+    onConfirmGpg: (String) -> Unit,
+) {
+    if (showSsh) {
+        AddKeyDialog(
+            submitting = submitting,
+            title = stringResource(R.string.devsettings_add_ssh_title),
+            bodyLabel = stringResource(R.string.devsettings_key_body_label),
+            bodyHint = stringResource(R.string.devsettings_ssh_key_hint),
+            withTitleField = true,
+            isValid = { title, body ->
+                title.isNotBlank() && (body.startsWith("ssh-") || body.startsWith("ecdsa-"))
+            },
+            onDismiss = onDismissSsh,
+            onConfirm = onConfirmSsh,
+        )
+    }
+    if (showGpg) {
+        AddKeyDialog(
+            submitting = submitting,
+            title = stringResource(R.string.devsettings_add_gpg_title),
+            bodyLabel = stringResource(R.string.devsettings_gpg_key_label),
+            bodyHint = stringResource(R.string.devsettings_gpg_key_hint),
+            withTitleField = false,
+            isValid = { _, body -> body.startsWith("-----BEGIN PGP PUBLIC KEY BLOCK-----") },
+            onDismiss = onDismissGpg,
+            onConfirm = { _, body -> onConfirmGpg(body) },
+        )
+    }
+}
+
+/**
+ * 新增公钥的统一对话框：SSH 需要「标题 + 公钥」，GPG 只需 armored 公钥。
+ *
+ * 格式只在本地做「明显不像」的前缀判断，真正的合法性由 GitHub 返回 422 兜底——
+ * 前后缀规则会随算法演进变，客户端不适合当校验权威。
+ */
+@Suppress("LongParameterList") // 对话框字段较多，参数对象化收益低于可读性损失
+@Composable
+private fun AddKeyDialog(
+    submitting: Boolean,
+    title: String,
+    bodyLabel: String,
+    bodyHint: String,
+    withTitleField: Boolean,
+    isValid: (String, String) -> Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var titleText by remember { mutableStateOf("") }
+    var bodyText by remember { mutableStateOf("") }
+    val trimmedBody = bodyText.trim()
+    val ok = isValid(titleText.trim(), trimmedBody)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap)) {
+                if (withTitleField) {
+                    OutlinedTextField(
+                        value = titleText,
+                        onValueChange = { titleText = it },
+                        label = { Text(stringResource(R.string.devsettings_key_title_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(
+                    value = bodyText,
+                    onValueChange = { bodyText = it },
+                    label = { Text(bodyLabel) },
+                    placeholder = { Text(bodyHint) },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (trimmedBody.isNotEmpty() && !ok) {
+                    Text(
+                        text = stringResource(R.string.devsettings_key_invalid),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalFrostColors.current.danger,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(titleText.trim(), trimmedBody) },
+                enabled = ok && !submitting,
+            ) {
+                Text(stringResource(R.string.devsettings_add_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.devsettings_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -214,13 +344,21 @@ private fun DevSettingsList(
     state: DevSettingsUiState,
     onRequestDelete: (Long, Boolean) -> Unit,
     onOpenWebSettings: () -> Unit,
+    onAddSshKey: () -> Unit,
+    onAddGpgKey: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(FrostDimens.CardGap),
         contentPadding = PaddingValues(bottom = FrostDimens.PagePadding),
     ) {
-        item { SectionHeader(stringResource(R.string.devsettings_ssh_section)) }
+        item {
+            SectionHeader(
+                text = stringResource(R.string.devsettings_ssh_section),
+                actionLabel = stringResource(R.string.devsettings_add),
+                onAction = onAddSshKey,
+            )
+        }
         if (state.sshKeys.isEmpty()) {
             item { EmptyHint(stringResource(R.string.devsettings_ssh_empty)) }
         } else {
@@ -233,7 +371,13 @@ private fun DevSettingsList(
             }
         }
 
-        item { SectionHeader(stringResource(R.string.devsettings_gpg_section)) }
+        item {
+            SectionHeader(
+                text = stringResource(R.string.devsettings_gpg_section),
+                actionLabel = stringResource(R.string.devsettings_add),
+                onAction = onAddGpgKey,
+            )
+        }
         if (state.gpgKeys.isEmpty()) {
             item { EmptyHint(stringResource(R.string.devsettings_gpg_empty)) }
         } else {
@@ -268,13 +412,27 @@ private fun DevSettingsList(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = LocalFrostColors.current.textSecondary,
-        modifier = Modifier.padding(top = FrostDimens.SectionGap),
-    )
+private fun SectionHeader(
+    text: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = FrostDimens.SectionGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            color = LocalFrostColors.current.textSecondary,
+        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(onClick = onAction) {
+                Text(text = actionLabel, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
 }
 
 @Composable
@@ -389,6 +547,8 @@ private fun InstallationCard(app: AppInstallation) {
 @Composable
 private fun DevSettingsMessage.asText(): String =
     when (this) {
+        DevSettingsMessage.ADDED -> stringResource(R.string.devsettings_added)
+        DevSettingsMessage.ADD_FAILED -> stringResource(R.string.devsettings_add_failed)
         DevSettingsMessage.DELETED -> stringResource(R.string.devsettings_deleted)
         DevSettingsMessage.DELETE_FAILED -> stringResource(R.string.devsettings_delete_failed)
         DevSettingsMessage.LOAD_FAILED -> stringResource(R.string.devsettings_load_failed)

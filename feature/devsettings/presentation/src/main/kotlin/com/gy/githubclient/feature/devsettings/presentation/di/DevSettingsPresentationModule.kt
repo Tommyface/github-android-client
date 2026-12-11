@@ -16,8 +16,10 @@ val devSettingsPresentationModule =
             DevSettingsViewModel(
                 listSshKeys = get(),
                 deleteSshKey = get(),
+                addSshKeyUseCase = get(),
                 listGpgKeys = get(),
                 deleteGpgKey = get(),
+                addGpgKeyUseCase = get(),
                 listInstallations = get(),
             )
         }

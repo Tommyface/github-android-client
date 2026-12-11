@@ -18,10 +18,17 @@ class DevSettingsRepositoryImpl(
     override suspend fun listSshKeys(): NetworkResult<List<SshKey>> =
         api.listSshKeys()
 
+    override suspend fun addSshKey(
+        title: String,
+        key: String,
+    ) = api.addSshKey(title = title, key = key)
+
     override suspend fun deleteSshKey(keyId: Long) = api.deleteSshKey(keyId)
 
     override suspend fun listGpgKeys(): NetworkResult<List<GpgKey>> =
         api.listGpgKeys()
+
+    override suspend fun addGpgKey(armoredPublicKey: String) = api.addGpgKey(armoredPublicKey)
 
     override suspend fun deleteGpgKey(keyId: Long) = api.deleteGpgKey(keyId)
 

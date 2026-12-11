@@ -41,6 +41,22 @@ class DevSettingsApi(
                 ).map { it.toDomain() }
         }
 
+    /** 新增 SSH 公钥：同一把公钥重复添加会 422，因此标记为非幂等，不自动重试。 */
+    suspend fun addSshKey(
+        title: String,
+        key: String,
+    ): MutationResult<SshKey> {
+        val request = AddSshKeyRequest(title = title, key = key)
+        return api.mutate(
+            spec = MutationSpec(action = "devsettings.ssh_key.add", target = "/user/keys", idempotent = false),
+            method = HttpMethod.Post,
+            path = "/user/keys",
+            body = GitHubJson.instance.encodeToString(AddSshKeyRequest.serializer(), request),
+        ) { response ->
+            GitHubJson.decode(SshKeyDto.serializer(), response.bodyAsText()).toDomain()
+        }
+    }
+
     suspend fun deleteSshKey(keyId: Long): MutationResult<Unit> =
         api.mutate(
             spec = MutationSpec(action = "devsettings.ssh_key.delete", target = "/user/keys/$keyId", dangerous = true),
@@ -57,6 +73,19 @@ class DevSettingsApi(
                 ).map { it.toDomain() }
         }
 
+    /** 新增 GPG 公钥：body 是 armored 文本，重复添加同样 422，非幂等。 */
+    suspend fun addGpgKey(armoredPublicKey: String): MutationResult<GpgKey> {
+        val request = AddGpgKeyRequest(armoredPublicKey = armoredPublicKey)
+        return api.mutate(
+            spec = MutationSpec(action = "devsettings.gpg_key.add", target = "/user/gpg_keys", idempotent = false),
+            method = HttpMethod.Post,
+            path = "/user/gpg_keys",
+            body = GitHubJson.instance.encodeToString(AddGpgKeyRequest.serializer(), request),
+        ) { response ->
+            GitHubJson.decode(GpgKeyDto.serializer(), response.bodyAsText()).toDomain()
+        }
+    }
+
     suspend fun deleteGpgKey(keyId: Long): MutationResult<Unit> =
         api.mutate(
             spec = MutationSpec(action = "devsettings.gpg_key.delete", target = "/user/gpg_keys/$keyId", dangerous = true),
@@ -72,6 +101,17 @@ class DevSettingsApi(
                 .map { it.toDomain() }
         }
 }
+
+@Serializable
+private data class AddSshKeyRequest(
+    val title: String,
+    val key: String,
+)
+
+@Serializable
+private data class AddGpgKeyRequest(
+    @SerialName("armored_public_key") val armoredPublicKey: String,
+)
 
 @Serializable
 private data class SshKeyDto(

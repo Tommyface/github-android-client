@@ -5,6 +5,64 @@
 
 ## [Unreleased]
 
+## [0.21.20] - 2026-12-12
+
+### 新增
+
+- **已安装 GitHub App 的详情页**：点开任意一个 App，能看到它当前能访问哪些仓库
+  （`GET /user/installations/{id}/repositories`），并逐个收回授权
+  （`DELETE /user/installations/{id}/repositories/{repoId}`）。收回只对「指定仓库」
+  授权的安装有效，「全部仓库」会返回 422，失败提示里直接点明了这个原因。
+
+### 说明（P1 的边界）
+
+- **GitHub App manifest flow 在纯客户端做不了**。创建 App 要求浏览器对
+  `github.com/settings/apps/new` 发一个 form POST，页面本身没有 manifest 输入框：
+  Custom Tabs 打不开 `file://` / `data:` 用于 form 提交，WebView 内走 GitHub 登录
+  违反 GitHub 的登录策略，托管 helper 页又需要后端。P1 因此只做了有 REST 支撑的
+  那一半——已安装 App 的授权管理。
+
+## [0.21.19] - 2026-12-11
+
+### 新增
+
+- **细粒度 PAT 模板页（P2）**：GitHub 至今没有创建 fine-grained PAT 的 API，但创建页
+  在 2025-08 支持了 query 参数预填。据此做了三套权限配方（只读浏览 / 日常开发 /
+  工作台全套），每套可「用模板创建」直接打开预填好的创建页，或「复制清单」拿一份
+  逐项对照的文本。
+
+- 参数按官方规范拼：`name`、`description`、`expires_in`，权限是**逐项独立参数**
+  （`&contents=read&actions=read`），不是打包成 `permissions=`。
+
+- 没有做 notifications 配方：fine-grained token 不支持通知端点，通知必须 classic PAT，
+  做了反而误导。
+
+## [0.21.18] - 2026-12-11
+
+### 新增
+
+- **新增 SSH / GPG 公钥**：补上 P0 缺的另一半。SSH 填「标题 + 公钥」走
+  `POST /user/keys`，GPG 粘 armored 公钥走 `POST /user/gpg_keys`，成功后把服务端
+  返回的对象直接追加进列表。
+
+- 本地只判明显不像的前缀（`ssh-` / `ecdsa-`、`-----BEGIN PGP PUBLIC KEY BLOCK-----`），
+  真正合法性交给 GitHub 的 422 兜底——前后缀规则会随算法演进变，客户端不适合当权威。
+
+- 两个新增都是 `idempotent = false`：重复添加同一把公钥本来就该 422，自动重试没有意义。
+
+## [0.21.17] - 2026-12-11
+
+### 新增
+
+- **开发者设置页（P0）**：设置页新增入口，落地 GitHub「Developer settings」中有公开
+  REST 的那部分——SSH 公钥列表与删除（`/user/keys`）、GPG 公钥列表与删除
+  （`/user/gpg_keys`）、已安装 GitHub App 列表（`/user/installations`）。
+
+- 删除是危险操作，走二次确认；页面底部写明细粒度 PAT 与 OAuth App 没有公开 API，
+  并给出网页端直达入口。
+
+- 新增 `feature:devsettings` 三层模块，未引入任何 feature 间横向依赖。
+
 ## [0.21.16] - 2026-12-11
 
 ### 修复（真因）

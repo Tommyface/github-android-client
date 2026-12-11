@@ -67,4 +67,42 @@
     <string name="inst_repo_removed">已移除</string>
     <string name="inst_repo_remove_failed">移除失败：该 App 可能授权的是全部仓库</string>
     <string name="inst_private_badge">私有仓库</string>
+
+    <!-- Manifest Flow：在本机创建 GitHub App -->
+    <string name="devsettings_manifest_entry">创建 GitHub App</string>
+    <string name="devsettings_manifest_entry_hint">在手机上直接建一个 GitHub App，私钥只留在这台设备。</string>
+    <string name="manifest_title">创建 GitHub App</string>
+    <string name="manifest_subtitle">Manifest Flow · 凭据留在本机</string>
+    <string name="manifest_intro">点下面按钮会打开浏览器，GitHub 页面上的 App 信息已经预填好，确认创建即可。私钥与 client_secret 会加密存在本机，不会上传到任何第三方。</string>
+    <string name="manifest_name_label">App 名称</string>
+    <string name="manifest_write_label">允许写入仓库内容</string>
+    <string name="manifest_write_hint">关闭时只有 contents 与 metadata 的读权限。</string>
+    <string name="manifest_start">在浏览器中创建</string>
+    <string name="manifest_preparing">正在准备回调端口…</string>
+    <string name="manifest_waiting">已打开浏览器，请在 GitHub 页面点「Create GitHub App」</string>
+    <string name="manifest_waiting_port">本机回调端口 %1$d</string>
+    <string name="manifest_waiting_hint">授权完成后浏览器会跳回本机，页面提示成功即可切回应用。</string>
+    <string name="manifest_exchanging">正在用一次性 code 换取凭据…</string>
+    <string name="manifest_success">App 已创建</string>
+    <string name="manifest_success_hint">凭据已加密保存。你可以在 GitHub 网页端继续调整它的权限，或安装到仓库。</string>
+    <string name="manifest_open_app">打开 App 页面</string>
+    <string name="manifest_again">再创建一个</string>
+    <string name="manifest_idle_hint">端口已释放，可以重新开始。</string>
+    <string name="manifest_retry">重试</string>
+    <string name="manifest_failed_hint">多半是浏览器中途退出，或 GitHub 页面被关掉了。</string>
+    <string name="manifest_created_section">本机已保存的 App</string>
+    <string name="manifest_created_empty">还没有在本机创建过 App。</string>
+    <string name="manifest_created_id">App ID %1$d</string>
+    <string name="manifest_delete_local">删除本机凭据</string>
+    <string name="manifest_delete_title">删除本机凭据？</string>
+    <string name="manifest_delete_body">只会删除这台设备上保存的 %1$s 凭据，GitHub 上的 App 本体不会被删除。删除后本机无法再用它换安装令牌。</string>
+    <string name="manifest_delete_confirm">删除</string>
+    <string name="manifest_fail_port">回调端口都被占用了，请关掉其它占用 8747–8750 的应用后重试。</string>
+    <string name="manifest_fail_timeout">等待超时，没有收到 GitHub 的回调。</string>
+    <string name="manifest_fail_state">回调校验失败：state 不匹配，已忽略这次结果。</string>
+    <string name="manifest_fail_denied">你在 GitHub 页面上取消了创建。</string>
+    <string name="manifest_fail_network">网络异常，没能连上 GitHub。</string>
+    <string name="manifest_fail_exchange">GitHub 拒绝了这次 code 兑换，code 可能已过期，请重新创建。</string>
+    <string name="manifest_fail_storage">凭据保存失败，本机的加密存储不可用。</string>
+    <string name="manifest_fail_cancelled">已取消。</string>
 </resources>

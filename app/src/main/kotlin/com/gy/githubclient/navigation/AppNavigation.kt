@@ -17,6 +17,7 @@ import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditScreen
 import com.gy.githubclient.feature.devsettings.presentation.DevSettingsScreen
 import com.gy.githubclient.feature.devsettings.presentation.InstallationDetailScreen
+import com.gy.githubclient.feature.devsettings.presentation.ManifestFlowScreen
 import com.gy.githubclient.feature.devsettings.presentation.PatTemplatesScreen
 import com.gy.githubclient.feature.discover.presentation.DiscoverScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseDetailScreen
@@ -86,6 +87,9 @@ sealed class Route(
 
     /** 细粒度 PAT 模板：预填权限的创建链接 + 对照清单。 */
     data object PatTemplates : Route("pat_templates")
+
+    /** GitHub App Manifest Flow：本机回环端口接住 code，再换凭据。 */
+    data object ManifestFlow : Route("manifest_flow")
 
     /** 单个 GitHub App 安装详情：可访问的仓库与逐个收回。 */
     data object InstallationDetail : Route("installation_detail/{id}?slug={slug}") {
@@ -489,6 +493,7 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 onOpenPatTemplates = { navController.navigate(Route.PatTemplates.path) },
                 onOpenInstallation = { id, slug -> navController.navigate(Route.InstallationDetail.route(id, slug)) },
+                onOpenManifestFlow = { navController.navigate(Route.ManifestFlow.path) },
             )
         }
         composable(
@@ -511,6 +516,9 @@ fun AppNavigation(
         }
         composable(Route.PatTemplates.path) {
             PatTemplatesScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Route.ManifestFlow.path) {
+            ManifestFlowScreen(onBack = { navController.popBackStack() })
         }
         composable(Route.AccountAdd.path) {
             // 已登录时追加账号：登录成功后新账号直接入列并设为活跃，返回设置页。

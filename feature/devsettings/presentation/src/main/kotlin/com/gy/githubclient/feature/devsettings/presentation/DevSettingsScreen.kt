@@ -65,6 +65,7 @@ fun DevSettingsScreen(
     onBack: () -> Unit,
     onOpenPatTemplates: () -> Unit,
     onOpenInstallation: (Long, String) -> Unit,
+    onOpenManifestFlow: () -> Unit,
     viewModel: DevSettingsViewModel = koinViewModel(),
 ) {
     // 无 API 的那部分（细粒度 PAT、OAuth App）只能交给网页端，这里统一开浏览器。
@@ -112,6 +113,7 @@ fun DevSettingsScreen(
                         onAddGpgKey = { showAddGpg = true },
                         onOpenPatTemplates = onOpenPatTemplates,
                         onOpenInstallation = onOpenInstallation,
+                        onOpenManifestFlow = onOpenManifestFlow,
                     )
             }
         }
@@ -353,6 +355,7 @@ private fun DevSettingsList(
     onAddGpgKey: () -> Unit,
     onOpenPatTemplates: () -> Unit,
     onOpenInstallation: (Long, String) -> Unit,
+    onOpenManifestFlow: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -428,6 +431,22 @@ private fun DevSettingsList(
                 CardText(text = stringResource(R.string.devsettings_pat_entry_hint))
                 TextButton(onClick = onOpenPatTemplates) {
                     Text(stringResource(R.string.devsettings_pat_entry))
+                }
+            }
+        }
+
+        // P1 真身：GitHub App Manifest Flow（本机回环回调版）。
+        item {
+            FrostCard {
+                Text(
+                    text = stringResource(R.string.devsettings_manifest_entry),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalFrostColors.current.textPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                CardText(text = stringResource(R.string.devsettings_manifest_entry_hint))
+                TextButton(onClick = onOpenManifestFlow) {
+                    Text(stringResource(R.string.devsettings_manifest_entry))
                 }
             }
         }

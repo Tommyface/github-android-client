@@ -5,6 +5,28 @@
 
 ## [Unreleased]
 
+## [0.21.21] - 2026-12-12
+
+### 新增
+
+- **GitHub App Manifest Flow（P1 真身）**：设置 → 开发者设置里新增「创建 GitHub App」，
+  可以在手机上直接建一个 GitHub App，不必再开电脑。
+  - 链路：本机占一个回环端口（8747 起顺延）→ 打开 GitHub Pages 上的静态中转页，
+    由它把 manifest 以 form POST 提交给 `settings/apps/new` → 用户在 GitHub 点创建 →
+    GitHub 跳回 `http://127.0.0.1:<port>/cb?code=…` → App 内极简 HTTP server 接住 code →
+    `POST /app-manifests/{code}/conversions` 换取 id / slug / 私钥 / client_secret。
+  - 私钥与 client_secret 走 Keystore 主密钥加密的独立存储（`app_credentials_prefs`），
+    不进 UI 状态、不进日志；页面只展示 slug 与 App ID，可随时删除本机凭据。
+  - 权限两档：默认 `contents:read + metadata:read`，打开「允许写入仓库内容」则 `contents:write`。
+  - 回调带 state 校验，不匹配的请求直接丢弃；端口被占用会顺延并在全部失败时给出明确提示。
+
+### 说明（实测结论，修正 0.21.20 的判断）
+
+- 之前判定「manifest flow 纯客户端做不了」是**对了一半**：form POST 确实只能在浏览器里发，
+  但 GitHub 接受 `http://127.0.0.1:<port>` 作为 `redirect_url`，且 `conversions` 端点免认证。
+  因此不需要自建后端，只要一个静态中转页 + 本机回环端口就能闭环。
+- 已用真实账号跑通端到端：conversions 返回 201，私钥签出的 App JWT 调 `GET /app` 返回 200。
+
 ## [0.21.20] - 2026-12-12
 
 ### 新增

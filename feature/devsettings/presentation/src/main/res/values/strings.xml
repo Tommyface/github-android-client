@@ -41,4 +41,19 @@
     <string name="devsettings_add_confirm">确认添加</string>
     <string name="devsettings_added">已添加</string>
     <string name="devsettings_add_failed">添加失败，请检查公钥格式与 Token 权限</string>
+    <string name="devsettings_pat_entry">Token 模板（预填权限）</string>
+    <string name="devsettings_pat_entry_hint">细粒度 PAT 无法在 App 里创建，但创建页支持用链接预填权限；这里给几套现成配方。</string>
+    <string name="pat_title">Token 模板</string>
+    <string name="pat_subtitle">预填权限的 fine-grained PAT 创建链接</string>
+    <string name="pat_hint">点「用模板创建」会在浏览器打开 GitHub 创建页，名称、描述、有效期和权限都已预填；点「复制清单」可拿一份对照文本，方便手动逐项勾选。</string>
+    <string name="pat_readonly_title">只读浏览</string>
+    <string name="pat_readonly_desc">看仓库代码、Issue、Releases 与 Actions 日志，不能改动任何东西。</string>
+    <string name="pat_developer_title">日常开发</string>
+    <string name="pat_developer_desc">能推代码、开 PR、提 Issue，并读取 Actions 日志。</string>
+    <string name="pat_workbench_title">工作台全套</string>
+    <string name="pat_workbench_desc">在上面基础上加仓库设置读取，以及 SSH / GPG 公钥读写——本应用的「开发者设置」页需要这两个账户级权限。</string>
+    <string name="pat_copy">复制清单</string>
+    <string name="pat_create">用模板创建</string>
+    <string name="pat_copied">权限清单已复制</string>
+    <string name="pat_expires">有效期 %1$d 天</string>
 </resources>

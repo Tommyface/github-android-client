@@ -16,6 +16,7 @@ import com.gy.githubclient.core.domain.link.GitHubLink
 import com.gy.githubclient.feature.auth.presentation.LoginScreen
 import com.gy.githubclient.feature.auth.presentation.PermissionAuditScreen
 import com.gy.githubclient.feature.devsettings.presentation.DevSettingsScreen
+import com.gy.githubclient.feature.devsettings.presentation.PatTemplatesScreen
 import com.gy.githubclient.feature.discover.presentation.DiscoverScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseDetailScreen
 import com.gy.githubclient.feature.discover.presentation.ReleaseListScreen
@@ -81,6 +82,9 @@ sealed class Route(
 
     /** 开发者设置：SSH / GPG 公钥、已安装 GitHub App。 */
     data object DevSettings : Route("dev_settings")
+
+    /** 细粒度 PAT 模板：预填权限的创建链接 + 对照清单。 */
+    data object PatTemplates : Route("pat_templates")
 
     /** 已登录状态下追加账号：复用登录页，成功后返回设置页。 */
     data object AccountAdd : Route("account_add")
@@ -462,7 +466,13 @@ fun AppNavigation(
             )
         }
         composable(Route.DevSettings.path) {
-            DevSettingsScreen(onBack = { navController.popBackStack() })
+            DevSettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenPatTemplates = { navController.navigate(Route.PatTemplates.path) },
+            )
+        }
+        composable(Route.PatTemplates.path) {
+            PatTemplatesScreen(onBack = { navController.popBackStack() })
         }
         composable(Route.AccountAdd.path) {
             // 已登录时追加账号：登录成功后新账号直接入列并设为活跃，返回设置页。

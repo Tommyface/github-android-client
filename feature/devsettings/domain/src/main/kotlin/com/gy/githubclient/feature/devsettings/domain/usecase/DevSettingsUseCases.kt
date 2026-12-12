@@ -66,3 +66,20 @@ class ListInstallationsUseCase(
 ) {
     suspend operator fun invoke() = repository.listInstallations()
 }
+
+/** 把仓库加回某个安装。 */
+class AddInstallationRepoUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke(
+        installationId: Long,
+        repoId: Long,
+    ) = repository.addInstallationRepo(installationId = installationId, repoId = repoId)
+}
+
+/** 拉用户仓库作为「可加回」候选池，差集在表现层算（需要已授权列表）。 */
+class ListUserReposUseCase(
+    private val repository: DevSettingsRepository,
+) {
+    suspend operator fun invoke() = repository.listUserRepos()
+}

@@ -105,4 +105,17 @@
     <string name="manifest_fail_exchange">GitHub 拒绝了这次 code 兑换，code 可能已过期，请重新创建。</string>
     <string name="manifest_fail_storage">凭据保存失败，本机的加密存储不可用。</string>
     <string name="manifest_fail_cancelled">已取消。</string>
+
+    <!-- 安装详情：把仓库加回 App -->
+    <string name="inst_detail_add">添加仓库</string>
+    <string name="inst_add_title">把仓库加回这个 App</string>
+    <string name="inst_add_hint">只列出你可见、但还没授权给它的仓库。加回后它能立即访问该仓库。</string>
+    <string name="inst_add_loading">正在加载你的仓库…</string>
+    <string name="inst_add_search">搜索仓库</string>
+    <string name="inst_add_empty">没有可添加的仓库了。</string>
+    <string name="inst_add_action">添加</string>
+    <string name="inst_add_close">关闭</string>
+    <string name="inst_add_load_failed">加载仓库列表失败。可能是网络问题，或 Token 缺少「GitHub App installation repository access」权限（需要在 Token 设置里给 Write）。</string>
+    <string name="inst_repo_added">已加回</string>
+    <string name="inst_repo_add_failed">添加失败：该 App 可能授权的是全部仓库（无需逐个添加），或 Token 缺少「GitHub App installation repository access」权限</string>
 </resources>

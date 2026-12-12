@@ -44,3 +44,14 @@ data class InstalledRepo(
     val fullName: String,
     val isPrivate: Boolean,
 )
+
+/**
+ * 可以加给某个安装的仓库候选（`GET /user/repos` 减去已授权的部分）。
+ *
+ * GitHub 没有「列出未授权仓库」的端点，只能拉用户自己的仓库再在本地做差集。
+ */
+data class RepoCandidate(
+    val id: Long,
+    val fullName: String,
+    val isPrivate: Boolean,
+)

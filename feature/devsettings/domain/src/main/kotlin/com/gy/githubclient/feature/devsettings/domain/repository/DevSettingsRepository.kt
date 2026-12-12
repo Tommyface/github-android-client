@@ -10,6 +10,7 @@ import com.gy.githubclient.core.mutation.MutationResult
 import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
 import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
 import com.gy.githubclient.feature.devsettings.domain.model.InstalledRepo
+import com.gy.githubclient.feature.devsettings.domain.model.RepoCandidate
 import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 
 /**
@@ -43,4 +44,17 @@ interface DevSettingsRepository {
         installationId: Long,
         repoId: Long,
     ): MutationResult<Unit>
+
+    /**
+     * 把单个仓库加回安装（`PUT /user/installations/{id}/repositories/{repoId}`，成功返回 204）。
+     *
+     * 与移除对称，只对「指定仓库」授权的安装有效；`all` 会 422。
+     */
+    suspend fun addInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ): MutationResult<Unit>
+
+    /** 当前用户可见的仓库（`GET /user/repos`），用于算出可加回安装的候选。 */
+    suspend fun listUserRepos(): NetworkResult<List<RepoCandidate>>
 }

@@ -9,6 +9,7 @@ import com.gy.githubclient.core.domain.network.NetworkResult
 import com.gy.githubclient.feature.devsettings.data.remote.DevSettingsApi
 import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
 import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
+import com.gy.githubclient.feature.devsettings.domain.model.RepoCandidate
 import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 import com.gy.githubclient.feature.devsettings.domain.repository.DevSettingsRepository
 
@@ -41,4 +42,11 @@ class DevSettingsRepositoryImpl(
 
     override suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
         api.listInstallations()
+
+    override suspend fun addInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ) = api.addInstallationRepo(installationId = installationId, repoId = repoId)
+
+    override suspend fun listUserRepos(): NetworkResult<List<RepoCandidate>> = api.listUserRepos()
 }

@@ -13,6 +13,7 @@ import com.gy.githubclient.feature.download.domain.usecase.CancelDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ClearCompletedDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadStatsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadsUseCase
+import com.gy.githubclient.feature.download.domain.usecase.ReconcileDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RemoveDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RetryDownloadUseCase
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
  * 异常会从协程冒到主线程，表现为**打开页面即闪退**，且页面越有用越像「这个功能坏了」。
  * 现在的约定：读失败退回空态、点失败不带走进程；真因交给崩溃留痕去记。
  */
+@Suppress("LongParameterList") // 用例按 Koin 注入平铺，沿用 DevSettingsViewModel 的先例
 class DownloadViewModel(
     observeDownloads: ObserveDownloadsUseCase,
     observeStats: ObserveDownloadStatsUseCase,
@@ -37,7 +39,13 @@ class DownloadViewModel(
     private val retry: RetryDownloadUseCase,
     private val remove: RemoveDownloadUseCase,
     private val clearCompleted: ClearCompletedDownloadsUseCase,
+    private val reconcile: ReconcileDownloadsUseCase,
 ) : ViewModel() {
+    init {
+        // 进页面先对账：把被系统回收的「进行中」任务标成失败，并清掉挂着的孤儿通知。
+        launchSafely { reconcile() }
+    }
+
     val tasks: StateFlow<List<DownloadTask>> =
         observeDownloads()
             .catch { emit(emptyList()) }

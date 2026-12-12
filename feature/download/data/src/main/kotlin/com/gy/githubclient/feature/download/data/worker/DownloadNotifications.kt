@@ -17,6 +17,9 @@ object DownloadNotifications {
     private const val CHANNEL_NAME = "下载"
     const val NOTIFICATION_ID_BASE = 2000
 
+    /** 通知 id 落在 [BASE, BASE + SPAN) 的都属于下载渠道，用于识别孤儿通知。 */
+    const val NOTIFICATION_ID_SPAN = 10_000
+
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -44,5 +47,6 @@ object DownloadNotifications {
         .setProgress(100, percent ?: 0, indeterminate || percent == null)
         .build()
 
-    fun idFor(taskId: String): Int = NOTIFICATION_ID_BASE + (taskId.hashCode().takeIf { it >= 0 } ?: -taskId.hashCode()) % 10000
+    fun idFor(taskId: String): Int =
+        NOTIFICATION_ID_BASE + (taskId.hashCode().takeIf { it >= 0 } ?: -taskId.hashCode()) % NOTIFICATION_ID_SPAN
 }

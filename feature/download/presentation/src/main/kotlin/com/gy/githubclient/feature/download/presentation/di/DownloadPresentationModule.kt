@@ -13,6 +13,6 @@ import org.koin.dsl.module
 /** download presentation 层 DI。 */
 val downloadPresentationModule =
     module {
-        viewModel { DownloadViewModel(get(), get(), get(), get(), get(), get()) }
+        viewModel { DownloadViewModel(get(), get(), get(), get(), get(), get(), get()) }
         viewModel { MirrorSettingsViewModel(get(), get(), get()) }
     }

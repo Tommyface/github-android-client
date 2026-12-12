@@ -29,6 +29,7 @@ import com.gy.githubclient.feature.download.domain.usecase.MeasureMirrorLatencie
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadStatsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveMirrorSettingsUseCase
+import com.gy.githubclient.feature.download.domain.usecase.ReconcileDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RemoveDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RetryDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.SetMirrorPreferenceUseCase
@@ -135,6 +136,7 @@ val downloadDataModule =
         factory { RetryDownloadUseCase(get<DownloadManager>()) }
         factory { RemoveDownloadUseCase(get<DownloadManager>()) }
         factory { ClearCompletedDownloadsUseCase(get<DownloadManager>()) }
+        factory { ReconcileDownloadsUseCase(get<DownloadManager>()) }
         factory { ObserveMirrorSettingsUseCase(get<MirrorRepository>()) }
         factory { MeasureMirrorLatenciesUseCase(get<MirrorRepository>()) }
         factory { SetMirrorPreferenceUseCase(get<MirrorRepository>()) }

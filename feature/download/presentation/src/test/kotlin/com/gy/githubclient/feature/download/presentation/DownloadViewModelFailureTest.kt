@@ -8,6 +8,7 @@ package com.gy.githubclient.feature.download.presentation
 import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 import com.gy.githubclient.feature.download.domain.model.DownloadStats
 import com.gy.githubclient.feature.download.domain.model.DownloadTask
+import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import com.gy.githubclient.feature.download.domain.usecase.CancelDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ClearCompletedDownloadsUseCase
@@ -91,7 +92,7 @@ class DownloadViewModelFailureTest {
 
         override suspend fun getTask(id: String): DownloadTask? = null
 
-        override suspend fun reconcile() = Unit
+        override suspend fun reconcile() = ReconcileReport()
 
         override suspend fun enqueue(request: DownloadRequest): String = "task-id"
 

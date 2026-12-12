@@ -9,6 +9,7 @@
     <string name="mirror_settings">镜像设置</string>
     <string name="stats">进行中 %1$d · 已完成 %2$d · 失败 %3$d</string>
     <string name="clear_completed">清空已完成记录</string>
+    <string name="cleanup_orphan_notifications">清理通知栏残留下载</string>
     <string name="empty_tasks">暂无下载任务\n在「发现」中选择 Release 资产即可开始下载</string>
 
     <string name="status_queued">排队中</string>

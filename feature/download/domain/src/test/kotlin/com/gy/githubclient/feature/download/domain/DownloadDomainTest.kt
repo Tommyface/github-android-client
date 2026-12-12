@@ -9,6 +9,7 @@ import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 import com.gy.githubclient.feature.download.domain.model.DownloadStats
 import com.gy.githubclient.feature.download.domain.model.DownloadStatus
 import com.gy.githubclient.feature.download.domain.model.DownloadTask
+import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import com.gy.githubclient.feature.download.domain.usecase.CancelDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.EnqueueDownloadUseCase
@@ -44,7 +45,7 @@ class DownloadDomainTest {
 
             override suspend fun getTask(id: String): DownloadTask? = null
 
-            override suspend fun reconcile() = Unit
+            override suspend fun reconcile() = ReconcileReport()
 
             override suspend fun enqueue(req: DownloadRequest): String {
                 lastEnqueued = req

@@ -56,3 +56,9 @@ data class DownloadStats(
     val failed: Int,
     val totalBytesDownloaded: Long,
 )
+
+/** 一次对账的结果：被回收的任务数、清掉的通知数。 */
+data class ReconcileReport(
+    val markedInterrupted: Int = 0,
+    val notificationsCleared: Int = 0,
+)

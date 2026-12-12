@@ -74,11 +74,17 @@ fun DownloadScreen(
 
         if (tasks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.empty_tasks),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = frost.textTertiary,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(R.string.empty_tasks),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = frost.textTertiary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = viewModel::onCleanupOrphanNotifications) {
+                        Text(stringResource(R.string.cleanup_orphan_notifications))
+                    }
+                }
             }
             return@Column
         }

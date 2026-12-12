@@ -63,6 +63,14 @@ class DownloadViewModel(
 
     fun onClearCompleted() = launchSafely { clearCompleted() }
 
+    /**
+     * 手动清一次通知栏里的残留下载。
+     *
+     * 自动对账只在进页面时跑一次；用户若在页面已经打开的情况下通知还在，
+     * 说明那次对账没生效（枚举被 ROM 限制等），给他一个能反复点的按钮而不是干等。
+     */
+    fun onCleanupOrphanNotifications() = launchSafely { reconcile() }
+
     /** 事件不抛给进程：取消要重抛，其余吞掉——点了没反应好过整页闪退。 */
     private fun launchSafely(block: suspend () -> Unit) {
         viewModelScope.launch {

@@ -61,4 +61,5 @@ data class DownloadStats(
 data class ReconcileReport(
     val markedInterrupted: Int = 0,
     val notificationsCleared: Int = 0,
+    val cancelledGhostWorks: Int = 0,
 )

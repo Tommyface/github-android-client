@@ -57,6 +57,10 @@ interface DownloadDao {
     @Query("DELETE FROM download_tasks WHERE status IN ('DONE','FAILED','CANCELLED')")
     suspend fun clearCompleted()
 
+    /** 全部任务 id（含终态）。用于判断「库里到底还有没有这条任务」。 */
+    @Query("SELECT id FROM download_tasks")
+    suspend fun allIds(): List<String>
+
     /** 非终态任务（进行中/排队），用于和 WorkManager 的实际状态对账。 */
     @Query("SELECT * FROM download_tasks WHERE status NOT IN ('DONE','FAILED','CANCELLED')")
     suspend fun getActive(): List<DownloadTaskEntity>

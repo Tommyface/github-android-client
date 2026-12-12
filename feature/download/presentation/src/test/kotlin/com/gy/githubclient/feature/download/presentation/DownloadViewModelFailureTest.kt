@@ -13,6 +13,7 @@ import com.gy.githubclient.feature.download.domain.usecase.CancelDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ClearCompletedDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadStatsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.ObserveDownloadsUseCase
+import com.gy.githubclient.feature.download.domain.usecase.ReconcileDownloadsUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RemoveDownloadUseCase
 import com.gy.githubclient.feature.download.domain.usecase.RetryDownloadUseCase
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,7 @@ class DownloadViewModelFailureTest {
                     retry = RetryDownloadUseCase(manager),
                     remove = RemoveDownloadUseCase(manager),
                     clearCompleted = ClearCompletedDownloadsUseCase(manager),
+                    reconcile = ReconcileDownloadsUseCase(manager),
                 )
 
             val tasksJob = launch { viewModel.tasks.collect {} }
@@ -88,6 +90,8 @@ class DownloadViewModelFailureTest {
             }
 
         override suspend fun getTask(id: String): DownloadTask? = null
+
+        override suspend fun reconcile() = Unit
 
         override suspend fun enqueue(request: DownloadRequest): String = "task-id"
 

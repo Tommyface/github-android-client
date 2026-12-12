@@ -141,6 +141,8 @@ private class FakeDownloadManager(
 
     override suspend fun getTask(id: String) = throw NotImplementedError()
 
+    override suspend fun reconcile() = Unit
+
     override suspend fun cancel(id: String) = throw NotImplementedError()
 
     override suspend fun retry(id: String) = throw NotImplementedError()

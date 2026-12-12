@@ -44,6 +44,8 @@ class DownloadDomainTest {
 
             override suspend fun getTask(id: String): DownloadTask? = null
 
+            override suspend fun reconcile() = Unit
+
             override suspend fun enqueue(req: DownloadRequest): String {
                 lastEnqueued = req
                 return "task-1"

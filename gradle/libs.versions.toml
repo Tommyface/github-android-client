@@ -28,7 +28,7 @@ lifecycle = "2.8.7"
 work = "2.10.0"
 coreKtx = "1.15.0"
 securityCrypto = "1.1.0"
-zxingCore = "3.5.3"
+zxingCore = "3.5.4"
 
 # 崩溃捕获（ACRA 仅本地留痕，不引入任何网络上报 sender）
 # 5.13.1+ 用 Kotlin 2.2 编译，与工程 Kotlin 2.0.21 不兼容，锁定 5.12.0。

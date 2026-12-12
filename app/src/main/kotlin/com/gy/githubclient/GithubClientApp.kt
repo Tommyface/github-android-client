@@ -12,10 +12,16 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.gy.githubclient.di.appModules
 import com.gy.githubclient.diagnostics.StartupCrashDiag
+import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import com.gy.githubclient.platform.diagnostics.CrashRecorder
 import com.gy.githubclient.platform.diagnostics.StructuredLogger
 import com.gy.githubclient.update.UpdateCheckWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import java.util.concurrent.TimeUnit
 
@@ -57,6 +63,18 @@ class GithubClientApp : Application() {
             throw it
         }
         runCatching { scheduleUpdateCheck() }
+        runCatching { sweepOrphanDownloads() }
+    }
+
+    /**
+     * 启动即清扫下载区的遗留状态。
+     *
+     * 用户不会主动去点「下载管理」，所以对账不能只挂在那个页面的 ViewModel 上：
+     * 一条跨版本存活下来的幽灵下载，会在通知栏一直挂着进度，直到有人进那个页面才可能被处理。
+     */
+    private fun sweepOrphanDownloads() {
+        val manager = runCatching { GlobalContext.get().get<DownloadManager>() }.getOrNull() ?: return
+        appScope.launch { runCatching { manager.reconcile() } }
     }
 
     /** 自更新检查：每 6 小时一次，KEEP 策略避免重复排队；304 条件请求零配额消耗。 */
@@ -68,6 +86,8 @@ class GithubClientApp : Application() {
             .getInstance(this)
             .enqueueUniquePeriodicWork(UPDATE_CHECK_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
     }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private companion object {
         const val UPDATE_CHECK_WORK_NAME = "update_check"

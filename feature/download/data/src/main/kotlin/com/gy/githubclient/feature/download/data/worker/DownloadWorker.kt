@@ -5,6 +5,7 @@
 
 package com.gy.githubclient.feature.download.data.worker
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -38,6 +39,18 @@ class DownloadWorker(
 
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.failure()
+        // 幽灵 work 防护：work 的入参全在 inputData 里，不依赖 Room，所以一条「库里已经
+        // 没有记录」的旧 work 照样会跑完、照样贴通知，变成谁也看不见、也取消不掉的下载。
+        // 每次调度先确认库里还有这条任务，没有就立刻收摊并把通知撤掉。
+        val record = runCatching { dao.getById(taskId) }.getOrNull()
+        if (record == null || record.status in TERMINAL_STATUSES) {
+            runCatching {
+                applicationContext
+                    .getSystemService(NotificationManager::class.java)
+                    ?.cancel(DownloadNotifications.idFor(taskId))
+            }
+            return Result.failure()
+        }
         val url = inputData.getString(KEY_URL) ?: return Result.failure()
         val fileName = inputData.getString(KEY_FILE_NAME) ?: return Result.failure()
         val assetId = inputData.getLong(KEY_ASSET_ID, 0L)
@@ -259,6 +272,9 @@ class DownloadWorker(
     private fun now(): String = Clock.System.now().toString()
 
     companion object {
+        val TERMINAL_STATUSES =
+            setOf(DownloadStatus.DONE.name, DownloadStatus.FAILED.name, DownloadStatus.CANCELLED.name)
+
         const val KEY_TASK_ID = "taskId"
         const val KEY_URL = "url"
         const val KEY_FILE_NAME = "fileName"

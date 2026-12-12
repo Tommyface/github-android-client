@@ -22,6 +22,7 @@ import com.gy.githubclient.feature.download.domain.model.DownloadTask
 import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -112,15 +113,47 @@ class DownloadManagerImpl(
 
     override suspend fun reconcile(): ReconcileReport =
         withContext(Dispatchers.IO) {
-            // 顺序很重要：先清通知，再对账任务状态。
-            // 通知清理不依赖 WorkManager 查询，否则查询一失败就连孤儿通知都清不掉。
+            // 顺序：先摸 WorkManager 里还活着的 work，杀掉库里已经没有记录的幽灵 work，
+            // 再清通知，最后才对账任务状态。任何一步失败都不影响后面的步骤。
+            val liveWorkIds = liveWorkIds()
+            val ghosts = if (liveWorkIds == null) 0 else cancelGhostWorks(liveWorkIds)
+            if (ghosts > 0) delay(CANCEL_GRACE_MS) // 等 worker 真正停下，否则它会把通知又贴回来
             val cleared = runCatching { clearStaleNotifications() }.getOrDefault(0)
-            val liveWorkIds = liveWorkIds() ?: return@withContext ReconcileReport(notificationsCleared = cleared)
-            val active = runCatching { dao.getActive() }.getOrDefault(emptyList())
-            val interrupted = active.filterNot { it.id in liveWorkIds }
+            if (liveWorkIds == null) {
+                return@withContext ReconcileReport(
+                    notificationsCleared = cleared,
+                    cancelledGhostWorks = ghosts,
+                )
+            }
+            val interrupted =
+                runCatching { dao.getActive() }
+                    .getOrDefault(emptyList())
+                    .filterNot { task -> task.id in liveWorkIds }
             interrupted.forEach { stale -> markInterrupted(stale.id) }
-            ReconcileReport(markedInterrupted = interrupted.size, notificationsCleared = cleared)
+            ReconcileReport(
+                markedInterrupted = interrupted.size,
+                notificationsCleared = cleared,
+                cancelledGhostWorks = ghosts,
+            )
         }
+
+    /**
+     * 取消「WorkManager 里还活着、但库里已经没有这条任务」的 work，返回取消条数。
+     *
+     * WorkManager 的 work 是持久化的：跨版本覆盖安装、清过应用数据之后，
+     * 旧 work 依然会被重新调度执行。而 `DownloadWorker` 的全部入参都来自 work 自带的
+     * inputData，不依赖 Room，于是它会照常下载、照常贴通知——用户看到的就是
+     * 「通知栏有两条 15% 的下载，下载管理里 0 个任务，点哪都取消不掉」。
+     * 通知能 cancel 掉一瞬间，但 worker 下一个进度回调立刻又贴回来，所以必须先把 work 杀掉。
+     */
+    private suspend fun cancelGhostWorks(liveWorkIds: Set<String>): Int {
+        val known = runCatching { dao.allIds() }.getOrDefault(emptyList()).toSet()
+        val ghostIds = liveWorkIds.filterNot { it in known }
+        ghostIds.forEach { id ->
+            runCatching { workManager.cancelWorkById(UUID.fromString(id)) }
+        }
+        return ghostIds.size
+    }
 
     /** 未结束的 work id 集合；查询失败或超时返回 null（表示这次对账不可信）。 */
     private suspend fun liveWorkIds(): Set<String>? =
@@ -177,6 +210,7 @@ class DownloadManagerImpl(
         const val TAG_DOWNLOAD = "release_download"
         const val INTERRUPTED_REASON = "任务已中断（进程被系统回收），请重试"
         const val QUERY_TIMEOUT_SECONDS = 3L
+        const val CANCEL_GRACE_MS = 800L
 
         val DOWNLOAD_NOTIFICATION_RANGE =
             DownloadNotifications.NOTIFICATION_ID_BASE until

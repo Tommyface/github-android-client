@@ -14,6 +14,7 @@ import com.gy.githubclient.feature.devsettings.data.remote.DevSettingsApi
 import com.gy.githubclient.feature.devsettings.domain.repository.DevSettingsRepository
 import com.gy.githubclient.feature.devsettings.domain.repository.ManifestFlowRepository
 import com.gy.githubclient.feature.devsettings.domain.usecase.AddGpgKeyUseCase
+import com.gy.githubclient.feature.devsettings.domain.usecase.AddInstallationRepoUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.AddSshKeyUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.AwaitManifestCallbackUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.DeleteCreatedAppUseCase
@@ -25,6 +26,7 @@ import com.gy.githubclient.feature.devsettings.domain.usecase.ListGpgKeysUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListInstallationReposUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListInstallationsUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ListSshKeysUseCase
+import com.gy.githubclient.feature.devsettings.domain.usecase.ListUserReposUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.PrepareManifestFlowUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.ReleaseManifestCallbackUseCase
 import com.gy.githubclient.feature.devsettings.domain.usecase.RemoveInstallationRepoUseCase
@@ -44,6 +46,8 @@ val devSettingsDataModule =
         factory { ListInstallationsUseCase(get()) }
         factory { ListInstallationReposUseCase(get()) }
         factory { RemoveInstallationRepoUseCase(get()) }
+        factory { AddInstallationRepoUseCase(get()) }
+        factory { ListUserReposUseCase(get()) }
 
         // Manifest Flow：回环 server 必须是单例（端口与 socket 状态跨调用共享），
         // 凭据保险库同理，否则每次取出的都是不同实例。

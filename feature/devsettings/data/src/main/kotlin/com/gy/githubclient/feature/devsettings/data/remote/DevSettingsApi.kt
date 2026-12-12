@@ -13,6 +13,7 @@ import com.gy.githubclient.core.mutation.MutationSpec
 import com.gy.githubclient.feature.devsettings.domain.model.AppInstallation
 import com.gy.githubclient.feature.devsettings.domain.model.GpgKey
 import com.gy.githubclient.feature.devsettings.domain.model.InstalledRepo
+import com.gy.githubclient.feature.devsettings.domain.model.RepoCandidate
 import com.gy.githubclient.feature.devsettings.domain.model.SshKey
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
@@ -124,6 +125,45 @@ class DevSettingsApi(
             path = "/user/installations/$installationId/repositories/$repoId",
         ) { }
 
+    /**
+     * 把仓库加回安装（`PUT /user/installations/{id}/repositories/{repoId}`，成功 204）。
+     *
+     * fine-grained PAT 需要「GitHub App installation repository access: write」这个仓库权限，
+     * 缺权限时 GitHub 返回 403，错误由服务端判定。
+     */
+    suspend fun addInstallationRepo(
+        installationId: Long,
+        repoId: Long,
+    ): MutationResult<Unit> =
+        api.mutate(
+            spec =
+                MutationSpec(
+                    action = "devsettings.installation.repo.add",
+                    target = "/user/installations/$installationId/repositories/$repoId",
+                ),
+            method = HttpMethod.Put,
+            path = "/user/installations/$installationId/repositories/$repoId",
+        ) { }
+
+    /**
+     * 用户可见的仓库（`GET /user/repos`）。
+     *
+     * GitHub 没有「未授权仓库」端点，只能拉全量再和已授权列表做差集；
+     * 最多取 3 页（300 个），自用账号足够，避免一次点开仓库选择器打几十个请求。
+     */
+    suspend fun listUserRepos(): NetworkResult<List<RepoCandidate>> =
+        when (
+            val result =
+                api.requestAllPages(path = "/user/repos?per_page=100&sort=updated", maxPages = 3) { response ->
+                    GitHubJson
+                        .decode(ListSerializer(UserRepoDto.serializer()), response.bodyAsText())
+                        .map { it.toDomain() }
+                }
+        ) {
+            is NetworkResult.Success -> NetworkResult.Success(result.data.items)
+            is NetworkResult.Failure -> result
+        }
+
     suspend fun listInstallations(): NetworkResult<List<AppInstallation>> =
         api.request(path = "/user/installations") { response ->
             GitHubJson
@@ -214,6 +254,15 @@ private data class InstallationRepoDto(
     @SerialName("private") val isPrivate: Boolean = false,
 ) {
     fun toDomain() = InstalledRepo(id = id, fullName = fullName, isPrivate = isPrivate)
+}
+
+@Serializable
+private data class UserRepoDto(
+    val id: Long,
+    @SerialName("full_name") val fullName: String = "",
+    @SerialName("private") val isPrivate: Boolean = false,
+) {
+    fun toDomain() = RepoCandidate(id = id, fullName = fullName, isPrivate = isPrivate)
 }
 
 @Serializable

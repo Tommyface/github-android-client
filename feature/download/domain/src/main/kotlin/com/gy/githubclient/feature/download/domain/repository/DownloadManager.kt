@@ -22,6 +22,15 @@ interface DownloadManager {
 
     suspend fun getTask(id: String): DownloadTask?
 
+    /**
+     * 与 WorkManager、通知栏对账：
+     * - 库里的「进行中」任务若在 WorkManager 中已不存在（进程被系统回收），标记为失败；
+     * - 通知栏里还挂着、但库里已无对应进行中任务的孤儿通知，直接取消。
+     *
+     * 没有这一步时，进程被杀留下的任务会永远停在「进行中」，通知也永远停在某个百分比。
+     */
+    suspend fun reconcile()
+
     /** 提交下载请求：落库 + 入队后台任务，返回任务 id。 */
     suspend fun enqueue(request: DownloadRequest): String
 

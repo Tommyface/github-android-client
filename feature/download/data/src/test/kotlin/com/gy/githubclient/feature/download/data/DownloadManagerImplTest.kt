@@ -27,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * DownloadManagerImpl 全方法真实执行：内存 Room + Robolectric 初始化的 WorkManager，
@@ -159,5 +161,48 @@ class DownloadManagerImplTest {
             dao.updateStatus(second, DownloadStatus.FAILED.name, "boom", "2026-01-02T00:00:00Z")
             val stats = manager.observeStats().first()
             assertEquals(DownloadStats(active = 1, done = 0, failed = 1, totalBytesDownloaded = 300), stats)
+        }
+
+    /**
+     * v0.21.23 的场景复现：进程被系统回收后，库里的任务还停在「进行中」，
+     * 但 WorkManager 里已经没有任何对应 work —— 这时必须标记失败，否则永远转圈。
+     */
+    @Test
+    fun reconcileMarksInterruptedTaskFailed() =
+        runTest {
+            val id = manager.enqueue(request)
+            // 用 workId 直接取消，模拟 WorkManager 里该 work 已经结束（DB 状态不动）
+            WorkManager
+                .getInstance(context)
+                .cancelWorkById(UUID.fromString(id))
+                .result
+                .get(5, TimeUnit.SECONDS)
+            manager.reconcile()
+            val task = manager.getTask(id)
+            assertEquals(DownloadStatus.FAILED, task?.status)
+            assertTrue(task?.error?.contains("中断") == true)
+        }
+
+    /** 反向保护：work 还活着时，对账不能把正常任务误判为中断。 */
+    @Test
+    fun reconcileKeepsQueuedTaskWhenWorkStillExists() =
+        runTest {
+            val id = manager.enqueue(request)
+            manager.reconcile()
+            assertEquals(DownloadStatus.QUEUED, manager.getTask(id)?.status)
+        }
+
+    /** work 的 id 必须等于任务 id，否则界面上点取消取不掉真正的下载。 */
+    @Test
+    fun enqueueBindsWorkIdToTaskId() =
+        runTest {
+            val id = manager.enqueue(request)
+            val workIds =
+                WorkManager
+                    .getInstance(context)
+                    .getWorkInfosByTag("release_download")
+                    .get(5, TimeUnit.SECONDS)
+                    .map { it.id.toString() }
+            assertTrue(workIds.contains(id))
         }
 }

@@ -62,3 +62,15 @@ class ClearCompletedDownloadsUseCase(
 ) {
     suspend operator fun invoke() = manager.clearCompleted()
 }
+
+/**
+ * 进下载页时对账一次：回收被系统打断的任务、清掉孤儿通知。
+ *
+ * 这是 v0.21.23 的修复点——用户遇到的现象是「通知栏挂着两条 15% 的下载，
+ * 下载管理里却是 0 个任务」，因为进程被回收后通知没人取消，库里也找不到对应记录。
+ */
+class ReconcileDownloadsUseCase(
+    private val manager: DownloadManager,
+) {
+    suspend operator fun invoke() = manager.reconcile()
+}

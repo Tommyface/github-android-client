@@ -19,6 +19,7 @@ import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 import com.gy.githubclient.feature.download.domain.model.DownloadStats
 import com.gy.githubclient.feature.download.domain.model.DownloadStatus
 import com.gy.githubclient.feature.download.domain.model.DownloadTask
+import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /** 下载任务管理门面：Room 持久化 + WorkManager 入队。 */
 class DownloadManagerImpl(
@@ -108,22 +110,24 @@ class DownloadManagerImpl(
         workManager.enqueue(work)
     }
 
-    override suspend fun reconcile() {
+    override suspend fun reconcile(): ReconcileReport =
         withContext(Dispatchers.IO) {
-            // WorkManager 查不出来时不碰数据库：宁可什么都不修，也不要误把所有任务标成失败。
-            val liveWorkIds = liveWorkIds() ?: return@withContext
+            // 顺序很重要：先清通知，再对账任务状态。
+            // 通知清理不依赖 WorkManager 查询，否则查询一失败就连孤儿通知都清不掉。
+            val cleared = runCatching { clearStaleNotifications() }.getOrDefault(0)
+            val liveWorkIds = liveWorkIds() ?: return@withContext ReconcileReport(notificationsCleared = cleared)
             val active = runCatching { dao.getActive() }.getOrDefault(emptyList())
-            active.filterNot { it.id in liveWorkIds }.forEach { stale -> markInterrupted(stale.id) }
-            cancelOrphanNotifications()
+            val interrupted = active.filterNot { it.id in liveWorkIds }
+            interrupted.forEach { stale -> markInterrupted(stale.id) }
+            ReconcileReport(markedInterrupted = interrupted.size, notificationsCleared = cleared)
         }
-    }
 
-    /** 未结束的 work id 集合；查询失败返回 null（表示这次对账不可信）。 */
+    /** 未结束的 work id 集合；查询失败或超时返回 null（表示这次对账不可信）。 */
     private suspend fun liveWorkIds(): Set<String>? =
         runCatching {
             workManager
                 .getWorkInfosByTag(TAG_DOWNLOAD)
-                .get()
+                .get(QUERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .filterNot { it.state.isFinished }
                 .mapTo(mutableSetOf()) { it.id.toString() }
         }.getOrNull()
@@ -140,27 +144,39 @@ class DownloadManagerImpl(
     }
 
     /**
-     * 清掉「库里没有对应任务」的下载通知。
+     * 清掉「库里没有对应进行中任务」的下载通知，返回清掉的条数。
      *
-     * 判定靠 id 区间（[NOTIFICATION_ID_BASE, BASE + SPAN)）而不是渠道名，
-     * 这样在 API 24/25 上也能用（低版本没有 Notification.getChannelId）。
+     * 两条路径：
+     * 1. 能枚举到活动通知 → 精确取消（渠道名或 id 区间命中、且不在 keep 集合里）；
+     * 2. 枚举为空且库里确实没有进行中任务 → 按 id 区间兜底扫一遍。
+     *    部分定制 ROM 的 `getActiveNotifications()` 会返回空数组，这条兜底是给它们留的。
      */
-    private suspend fun cancelOrphanNotifications() {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val keep =
-            runCatching { dao.getActive() }.getOrDefault(emptyList()).mapTo(mutableSetOf()) { task ->
-                DownloadNotifications.idFor(task.id)
-            }
+    private suspend fun clearStaleNotifications(): Int {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return 0
+        val keep = activeNotificationIds()
         val posted = runCatching { manager.activeNotifications.toList() }.getOrDefault(emptyList())
-        posted
-            .filter { it.id in DOWNLOAD_NOTIFICATION_RANGE }
-            .filterNot { it.id in keep }
-            .forEach { stale -> runCatching { manager.cancel(stale.tag, stale.id) } }
+        val stale = posted.filter { DownloadNotifications.isDownloadNotification(it) }.filterNot { it.id in keep }
+        if (stale.isNotEmpty()) {
+            stale.forEach { postedNotification ->
+                runCatching { manager.cancel(postedNotification.tag, postedNotification.id) }
+            }
+            return stale.size
+        }
+        if (posted.isEmpty() && keep.isEmpty()) {
+            DOWNLOAD_NOTIFICATION_RANGE.forEach { id -> runCatching { manager.cancel(null, id) } }
+        }
+        return 0
     }
+
+    private suspend fun activeNotificationIds(): Set<Int> =
+        runCatching { dao.getActive() }
+            .getOrDefault(emptyList())
+            .mapTo(mutableSetOf()) { task -> DownloadNotifications.idFor(task.id) }
 
     private companion object {
         const val TAG_DOWNLOAD = "release_download"
         const val INTERRUPTED_REASON = "任务已中断（进程被系统回收），请重试"
+        const val QUERY_TIMEOUT_SECONDS = 3L
 
         val DOWNLOAD_NOTIFICATION_RANGE =
             DownloadNotifications.NOTIFICATION_ID_BASE until

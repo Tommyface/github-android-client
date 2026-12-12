@@ -15,6 +15,7 @@ import com.gy.githubclient.core.domain.update.UpdateLevel
 import com.gy.githubclient.core.domain.update.UpdateOutcome
 import com.gy.githubclient.core.domain.update.UpdateSkipLedger
 import com.gy.githubclient.feature.download.domain.model.DownloadRequest
+import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import com.gy.githubclient.feature.download.domain.repository.DownloadManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -141,7 +142,7 @@ private class FakeDownloadManager(
 
     override suspend fun getTask(id: String) = throw NotImplementedError()
 
-    override suspend fun reconcile() = Unit
+    override suspend fun reconcile() = ReconcileReport()
 
     override suspend fun cancel(id: String) = throw NotImplementedError()
 

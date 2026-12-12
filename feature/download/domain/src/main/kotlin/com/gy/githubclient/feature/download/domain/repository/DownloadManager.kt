@@ -8,6 +8,7 @@ package com.gy.githubclient.feature.download.domain.repository
 import com.gy.githubclient.feature.download.domain.model.DownloadRequest
 import com.gy.githubclient.feature.download.domain.model.DownloadStats
 import com.gy.githubclient.feature.download.domain.model.DownloadTask
+import com.gy.githubclient.feature.download.domain.model.ReconcileReport
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,7 +30,7 @@ interface DownloadManager {
      *
      * 没有这一步时，进程被杀留下的任务会永远停在「进行中」，通知也永远停在某个百分比。
      */
-    suspend fun reconcile()
+    suspend fun reconcile(): ReconcileReport
 
     /** 提交下载请求：落库 + 入队后台任务，返回任务 id。 */
     suspend fun enqueue(request: DownloadRequest): String
